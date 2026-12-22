@@ -1,11 +1,23 @@
 # Windows programs through Wine. Impossible SDK programs are ordinary Windows .exe files.
-{ lib, pkgs, profile, ... }:
+{ lib, options, pkgs, profile, ... }:
 let
   wine = pkgs.wineWow64Packages.stable; # Wine 11, uses NTSYNC
   # yabridge is tied to its own older Wine. Keep its plugins in a separate prefix.
   wineVst = pkgs.writeShellScriptBin "wine-vst" ''
     export WINEPREFIX="''${WINEPREFIX:-$HOME/.wine-vst}"
     exec ${pkgs.wineWow64Packages.yabridge}/bin/wine "$@"
+  '';
+  # Windows parts for one of the two folders. winetricks has to use the Wine of that folder.
+  parts = pkgs.writeShellScriptBin "nixdaw-winetricks" ''
+    case "$1" in
+      linux) wine=${pkgs.wineWow64Packages.yabridge} WINEPREFIX="''${NIXDAW_VST_PREFIX:-$HOME/.wine-vst}" ;;
+      windows) wine=${wine} WINEPREFIX="''${WINEPREFIX:-$HOME/.wine}" ;;
+      *) echo "usage: nixdaw-winetricks linux|windows PART..." >&2; exit 2 ;;
+    esac
+    shift
+    export WINEPREFIX WINE="$wine/bin/wine" WINESERVER="$wine/bin/wineserver" WINEDEBUG=-all
+    export WINEDLLOVERRIDES="mscoree,mshtml="
+    exec ${pkgs.winetricks}/bin/winetricks --unattended "$@"
   '';
   selawik = pkgs.callPackage ../pkgs/selawik.nix { };
 
@@ -104,10 +116,20 @@ let
     ++ [
       {
         name = "names.json";
-        path = pkgs.writeText "names.json" (builtins.toJSON (map (item: { inherit (item) name file; }) profile.plugins));
+        path = pkgs.writeText "names.json" (
+          builtins.toJSON {
+            installers = profile.plugins;
+            inherit (profile.windows) parts;
+          }
+        );
       }
     ]
   );
+  # The live system starts from nothing every time, so there it runs at every start.
+  live = options ? isoImage;
+  firstStart =
+    (profile.windows.parts != [ ] || lib.any (item: item.firstStart or false) profile.plugins)
+    && (!live || profile.windows.installLive);
 in
 lib.mkIf profile.windows.enable {
   fonts.packages = [ selawik ];
@@ -119,6 +141,7 @@ lib.mkIf profile.windows.enable {
     nixdawWine
     wineOpen
     pkgs.winetricks
+    parts
     pluginInstaller
     (pkgs.makeDesktopItem {
       name = "nixdaw-plugin-installer";
@@ -143,7 +166,21 @@ lib.mkIf profile.windows.enable {
       value.source = ../payload + "/${app.file}";
     }) profile.apps
   )
-  // lib.optionalAttrs (profile.plugins != [ ]) { "nixdaw/plugins".source = pluginFiles; };
+  // lib.optionalAttrs (profile.plugins != [ ] || profile.windows.parts != [ ]) {
+    "nixdaw/plugins".source = pluginFiles;
+  }
+  // lib.optionalAttrs firstStart {
+    "xdg/autostart/nixdaw-first-start.desktop".text = ''
+      [Desktop Entry]
+      Type=Application
+      Name=Install the chosen Windows programs
+      Exec=${pluginInstaller}/bin/nixdaw-plugins first-start
+      Icon=system-software-install
+      NoDisplay=true
+      OnlyShowIn=KDE;
+      X-KDE-autostart-phase=2
+    '';
+  };
 
   # Let "./program.exe" start in Wine.
   boot.binfmt.registrations.windows-exe = {

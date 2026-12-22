@@ -71,3 +71,25 @@ jobs:
         with:
           name: screenshots
           path: nixdaw/test-output/
+
+  first-start:
+    name: Windows programs install by themselves
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.boot)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v32
+        with:
+          enable_kvm: true
+      - name: Make room
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+      - run: scripts/test-first-start.sh --memory 8192
+        working-directory: nixdaw
+        env:
+          PARTS: vcrun2022 vcrun2013 vcrun2010 corefonts d3dcompiler_47 dxvk
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: first-start
+          path: nixdaw/test-output/

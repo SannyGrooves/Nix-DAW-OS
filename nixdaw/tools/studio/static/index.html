@@ -91,6 +91,11 @@
   .ticks { max-height: 380px; overflow: auto; border-top: 1px solid var(--line); }
   .ticks td:first-child, .ticks th:first-child { width: 30px; padding-right: 4px; }
   .ticks td { overflow-wrap: anywhere; }
+  .ticks small.kind { color: var(--muted, inherit); }
+  @media (max-width: 640px) { #pluggedList td:nth-child(3) { display: none; } }
+  .ticks .itself { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-top: 6px; }
+  .ticks .itself label.tick { margin: 0; gap: 6px; }
+  .ticks .itself select, .ticks .itself input[type=text] { width: auto; margin: 0; padding: 4px 8px; flex: 1 1 150px; max-width: 260px; }
   .ticks td:nth-child(4) { white-space: nowrap; }
   .ticks input[type=checkbox] { width: 17px; height: 17px; margin: 1px 0 0 2px; accent-color: var(--accent); }
   .ticks small { display: block; color: var(--warn); }
@@ -357,8 +362,8 @@
       <label class="tick" data-when="windows.enable=true"><input type="checkbox" data-key="windows.vstBridge"><span><strong>Windows VST plug-ins in Linux programs</strong> Through yabridge.</span></label>
     </div>
     <div class="card" data-when="windows.enable=true">
-      <h3>Plug-in installers</h3>
-      <p>Add the installers of your Windows plug-ins, many at a time. On DAW-OS, <strong>Install Windows plug-ins</strong> in the Start menu runs them one after another.</p>
+      <h3>Installers</h3>
+      <p>Add the installers of your Windows plug-ins and music programs, many at a time. Choose which ones DAW-OS installs by itself at the first start. For the others, open <strong>Install Windows plug-ins</strong> in its Start menu.</p>
       <div class="drop" id="plugDrop">
         <button type="button" id="plugChoose">Choose files</button>
         <button type="button" id="plugFolder">Choose a folder</button>
@@ -381,11 +386,27 @@
         <div class="bulk">
           <label class="tick"><input type="checkbox" id="pluggedAll"><span>Select all</span></label>
           <p class="hint" id="pluggedCount"></p>
+          <button type="button" id="pluggedSilent">Install by itself</button>
+          <button type="button" id="pluggedWait">Start it myself</button>
           <button type="button" id="pluggedRemove">Remove selected</button>
         </div>
         <div class="ticks"><table id="pluggedList"></table></div>
+        <label class="tick"><input type="checkbox" data-key="windows.installLive"><span><strong>Also when DAW-OS runs from the USB stick</strong> It forgets everything at a restart, so there it installs them at every start, into memory. Turn this off for many or large programs.</span></label>
+        <p class="hint">Installing by itself asks nothing: it takes each installer's standard choices and accepts its licence terms for you. It starts at the first sign-in, one after another, and a notification shows how far it is.</p>
       </div>
       <p class="hint">The files make the ISO larger. They stay on this computer and never go into git, but anyone who has the ISO can copy them, and most plug-ins may not be passed on. yabridge runs 64-bit plug-ins only.</p>
+    </div>
+    <div class="card" data-when="windows.enable=true">
+      <h3>Helpers: Windows parts</h3>
+      <p>Some installers and plug-ins need these. Wine has its own version of most of them, so add one only when something does not work without it. DAW-OS downloads them from their makers at the first start, which needs internet, and accepts their licence terms for you.</p>
+      <div data-set="windows.parts">
+        <label class="tick"><input type="checkbox" value="vcrun2022"><span><strong>Visual C++ 2015-2022</strong> The one most plug-ins ask for.</span></label>
+        <label class="tick"><input type="checkbox" value="vcrun2013"><span><strong>Visual C++ 2013</strong> For older plug-ins.</span></label>
+        <label class="tick"><input type="checkbox" value="vcrun2010"><span><strong>Visual C++ 2010</strong> For older plug-ins.</span></label>
+        <label class="tick"><input type="checkbox" value="corefonts"><span><strong>Microsoft fonts</strong> Arial, Times New Roman and others, when text looks wrong.</span></label>
+        <label class="tick"><input type="checkbox" value="d3dcompiler_47"><span><strong>Direct3D compiler</strong> When a plug-in window stays black.</span></label>
+        <label class="tick"><input type="checkbox" value="dxvk"><span><strong>DXVK</strong> Draws Direct3D windows through Vulkan. Needs a graphics card with Vulkan 1.3.</span></label>
+      </div>
     </div>
     <div class="card" data-when="windows.enable=true">
       <h3>Programs in the Start menu</h3>
@@ -562,6 +583,7 @@ function changes() {
     put(el.dataset.key, now);
   });
   for (const [path, list] of Object.entries(lists)) put(path, list);
+  document.querySelectorAll("[data-set]").forEach((box) => put(box.dataset.set, [...box.querySelectorAll("input:checked")].map((el) => el.value)));
   return found;
 }
 const dirty = () => state && Object.keys(changes()).length > 0;
@@ -571,6 +593,7 @@ function fill() {
     if (el.type === "checkbox") el.checked = value; else el.value = el.type === "color" ? value.toLowerCase() : value;
   });
   document.querySelectorAll("[data-list]").forEach((box) => { lists[box.dataset.list] = [...get(state.profile, box.dataset.list)]; drawList(box); });
+  document.querySelectorAll("[data-set] input").forEach((el) => { el.checked = get(state.profile, el.closest("[data-set]").dataset.set).includes(el.value); });
   branding = { ...state.profile.branding };
 }
 function touched() {
@@ -752,10 +775,37 @@ function drawPlugins() {
   const list = state.plugins;
   picked = new Set([...picked].filter((file) => list.some((p) => p.file === file)));
   $("plugged").hidden = !list.length;
-  const count = () => { $("pluggedRemove").disabled = !ticks("pluggedAll", "pluggedCount", list, (p) => picked.has(p.file), "on the image selected") || !!sending; };
+  const count = () => {
+    const none = !ticks("pluggedAll", "pluggedCount", list, (p) => picked.has(p.file), "on the image selected") || !!sending;
+    for (const id of ["pluggedSilent", "pluggedWait", "pluggedRemove"]) $(id).disabled = none;
+  };
   $("pluggedList").replaceChildren(...list.map((p) => node("tr", {}, tickBox(p.name, picked.has(p.file), (on) => { on ? picked.add(p.file) : picked.delete(p.file); count(); }),
-    node("td", {}, p.name), node("td", {}, p.file), node("td", {}, p.present ? size(p.bytes) : "file missing"))));
+    node("td", {}, p.name, p.present ? itself(p) : null), node("td", {}, p.file, p.kind ? node("small", { class: "kind" }, p.kind === "unknown kind" ? "Unknown kind" : p.kind) : null), node("td", {}, p.present ? size(p.bytes) : "file missing"))));
   count();
+}
+/* The choices for one installer: by itself or not, for which programs, and its switches. */
+function itself(p) {
+  const box = node("input", { type: "checkbox", "aria-label": `Install ${p.name} by itself` });
+  box.checked = p.firstStart;
+  box.onchange = () => change([p.file], { firstStart: box.checked });
+  const line = node("div", { class: "itself" }, node("label", { class: "tick" }, box, node("span", {}, "Install by itself")));
+  if (!p.firstStart) return line;
+  const target = node("select", { "aria-label": `Where ${p.name} goes` }, ...[["linux", "For Linux music programs"], ["windows", "For Windows programs"], ["both", "For both"]].map(([value, text]) => node("option", { value }, text)));
+  target.value = p.target;
+  target.onchange = () => change([p.file], { target: target.value });
+  const usual = p.silent?.map((s) => s.includes(" ") ? s.replace(/^(\/v)?(.*)$/, '$1"$2"') : s).join(" ");
+  const switches = node("input", { type: "text", "aria-label": `Silent switches of ${p.name}`, placeholder: usual || "Silent switches, such as /S", spellcheck: "false" });
+  switches.value = p.switches;
+  switches.onchange = () => change([p.file], { switches: switches.value.trim() });
+  line.append(target, switches);
+  if (!usual && !p.switches) line.append(node("small", { class: "paid", style: "flex-basis:100%" }, "Its silent switches are not known. Look for “silent install” at its maker and type them here."));
+  return line;
+}
+async function change(files, set) {
+  const { ok, data } = await call("POST", "/api/plugins/change", JSON.stringify({ files, set }));
+  await reload();
+  $("plugResult").textContent = ok ? "" : problems(data);
+  $("plugResult").className = "result" + (ok ? "" : " bad");
 }
 /* fetch() cannot say how much of a file is sent; this can. */
 function send(path, file, moved) {
@@ -803,6 +853,8 @@ $("plugStop").onclick = () => sending?.stop();
 $("foundCancel").onclick = () => { found = []; drawFound(); };
 $("foundAll").onclick = () => { const on = $("foundAll").checked; found.forEach((f) => { f.ticked = on; }); drawFound(); };
 $("pluggedAll").onclick = () => { picked = new Set($("pluggedAll").checked ? state.plugins.map((p) => p.file) : []); drawPlugins(); };
+$("pluggedSilent").onclick = () => change([...picked], { firstStart: true });
+$("pluggedWait").onclick = () => change([...picked], { firstStart: false });
 $("pluggedRemove").onclick = async () => {
   const files = [...picked];
   if (!await ask(`Remove ${files.length} installer${files.length === 1 ? "" : "s"}?`, "They are deleted from the project's payload/plugins folder. Your own copies stay.", "Remove")) return;
@@ -1097,7 +1149,7 @@ tabs.forEach((tab, i) => {
   };
 });
 
-$("settings").addEventListener("input", (event) => { if (event.target.dataset.key) touched(); });
+$("settings").addEventListener("input", (event) => { if (event.target.dataset.key || event.target.closest("[data-set]")) touched(); });
 window.addEventListener("beforeunload", (event) => { if (dirty() || sending) event.preventDefault(); });
 
 (async function () {

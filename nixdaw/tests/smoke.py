@@ -382,11 +382,52 @@ def check_programs(sh, check, profile):
               f"{len(there or [])} of {len(profile['plugins'])}")
 
 
+def check_first_start(sh, check, qmp, out_dir, slow, profile):
+    """What was marked in the ISO builder installs by itself at the first sign-in."""
+    marked = [p for p in profile["plugins"] if p.get("firstStart")]
+    if not marked and not profile["windows"]["parts"]:
+        return
+    folder = "~/.local/share/nixdaw"
+    end = time.time() + 600 * slow + 300 * len(profile["windows"]["parts"])
+    busy = False
+    while time.time() < end:
+        _, out = sh(f"cat {folder}/first-start.log; ls {folder}")
+        if not busy and "installing" in out:
+            busy = True
+            time.sleep(2)
+            qmp.screenshot(os.path.join(out_dir, "first-start.png"))
+        if re.search(r"\d+ of \d+ installed\.", out):
+            break
+        time.sleep(5)
+    time.sleep(3 * slow)
+    qmp.screenshot(os.path.join(out_dir, "first-start-done.png"))
+    print(out, flush=True)
+    _, notes = sh(f"tr -d '\\n' < {folder}/plugins.json")
+    try:
+        known = json.loads(next(line for line in notes.splitlines() if line.startswith("{")))
+    except (ValueError, StopIteration):
+        known = {}
+    bridge = profile["windows"]["vstBridge"]
+    for item in marked:
+        target = item.get("target", "linux")
+        places = ["linux", "windows"] if target == "both" else [target]
+        places = list(dict.fromkeys(p if bridge else "windows" for p in places))
+        # An installer of an unknown kind has to be left alone, not run without anyone watching.
+        ok = item["file"] != "odd.exe"
+        found = {place: known.get(f"{place}:{item['file']}", {}).get("ok") for place in places}
+        check(f"{item['name']} {'installed by itself' if ok else 'waits for the person'}", all(v is ok for v in found.values()), str(found))
+    for part in profile["windows"]["parts"]:
+        found = {key: value.get("ok") for key, value in known.items() if key.endswith(f":part:{part}")}
+        check(f"the Windows part {part} is there", bool(found) and all(found.values()), str(found))
+    status, _ = sh("nixdaw-plugins first-start", 120)
+    check("a second sign-in installs nothing again", status == 0)
+
+
 DEFAULTS = {
     "branding": {"name": "DAW-OS", "version": "1.0", "volumeId": "DAWOS", "fileName": "daw-os", "menuLabel": "Live"},
     "tuning": {"power": "maximum", "dawMode": True},
     "tray": {"latencyChecker": True},
-    "windows": {"enable": True},
+    "windows": {"enable": True, "vstBridge": True, "parts": [], "installLive": True},
     "audio": {"server": "pipewire"},
     "locale": {"timeZone": "Europe/Amsterdam", "language": "en_US", "keyboard": "us"},
     "taskbar": {"pinned": ["org.kde.dolphin", "firefox", "org.kde.konsole", "systemsettings"]},
@@ -562,6 +603,9 @@ def main():
                 check_latency_checker(sh, check, qmp, args.out, slow)
                 check_latency_tray(sh, check, qmp, args.out, slow, profile["tray"]["latencyChecker"])
             check_desktop(sh, check, qmp, args.out, slow)
+
+        if profile["windows"]["enable"] and profile["windows"]["installLive"]:
+            check_first_start(sh, check, qmp, args.out, slow, profile)
 
         status, out = sh("systemctl --failed --no-legend; systemctl --user --failed --no-legend")
         failed = [line for line in out.splitlines() if line.strip()]

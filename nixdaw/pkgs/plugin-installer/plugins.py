@@ -7,18 +7,23 @@
         --for windows    for Windows music programs that run in Wine
         --ask            show every installer's own windows instead of its standard choices
     nixdaw-plugins sync                        only make installed plug-ins known to yabridge
+    nixdaw-plugins first-start                 what the ISO builder marked for the first start:
+                                               Windows parts and installers, without questions
 """
 import argparse
 import datetime
+import fcntl
 import json
-import mmap
 import os
 import shutil
 import signal
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
+
+from kinds import WORDS, kind, silent  # next to this file
 
 IMAGE = Path(os.environ.get("NIXDAW_PLUGINS", "/etc/nixdaw/plugins"))
 # Where Windows installers put plug-ins, below drive_c.
@@ -26,24 +31,20 @@ PLACES = [
     "Program Files/Common Files/VST3", "Program Files/Common Files/CLAP", "Program Files/Common Files/VST2", "Program Files/Common Files/VST",
     "Program Files/VstPlugins", "Program Files/VSTPlugins", "Program Files/Steinberg/VstPlugins", "Program Files/Steinberg/VSTPlugins",
 ]
-QUIET = {"inno": ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-"], "nsis": ["/S"]}
-WORDS = {"msi": "Windows Installer", "inno": "Inno Setup", "nsis": "NSIS", "other": "unknown kind"}
+TARGETS = ("linux", "windows")
+TRIES = 3  # sign-ins, before the first start gives up on something
+LIMIT = int(os.environ.get("NIXDAW_INSTALL_LIMIT", 20 * 60))  # seconds for one installer that nobody watches
+PARTS = {
+    "vcrun2022": "Visual C++ 2015-2022", "vcrun2013": "Visual C++ 2013", "vcrun2010": "Visual C++ 2010",
+    "corefonts": "Microsoft fonts", "d3dcompiler_47": "Direct3D compiler", "dxvk": "DXVK",
+}
+log = None  # a file, during the first start
 
 
-def kind(path):
-    """The program that made the installer. It decides how to install without questions."""
-    with open(path, "rb") as file:
-        start = file.read(8)
-        if start == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1":
-            return "msi"
-        if start[:2] != b"MZ":
-            return None
-        with mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as data:
-            if data.find(b"\xef\xbe\xad\xdeNullsoftInst") >= 0:
-                return "nsis"
-            if data.find(b"Inno Setup Setup Data") >= 0 or data.find(b"JR.Inno.Setup") >= 0:
-                return "inno"
-    return "other"
+def say(text):
+    print(text, flush=True)
+    if log:
+        print(text, file=log, flush=True)
 
 
 def prefix(target):
@@ -87,30 +88,44 @@ def notes():
         return {}
 
 
-def note(path, target, ok):
+def note(key, **values):
     file = notes_file()
     file.parent.mkdir(parents=True, exist_ok=True)
     data = notes()
-    data[f"{target}:{path.name}"] = {"when": datetime.datetime.now().isoformat(timespec="minutes"), "ok": ok}
+    data[key] = {"when": datetime.datetime.now().isoformat(timespec="minutes"), **values}
     temporary = file.with_name(file.name + ".part")
     temporary.write_text(json.dumps(data, indent=2) + "\n")
     temporary.replace(file)
 
 
-def on_image():
-    """The installers on this image. names.json holds the names given in the ISO builder."""
+def image():
+    """What the ISO builder put here: the installers, and the Windows parts for the first start."""
     try:
-        listed = json.loads((IMAGE / "names.json").read_text())
+        found = json.loads((IMAGE / "names.json").read_text())
     except (OSError, ValueError):
-        return []
-    return [{"name": entry["name"], "path": str(IMAGE / entry["file"])} for entry in listed]
+        found = {}
+    for entry in found.get("installers", []):
+        entry["path"] = str(IMAGE / entry["file"])
+    return {"installers": [], "parts": [], **found}
 
 
-def command(path, sort, quiet):
-    windows = "Z:" + str(path).replace("/", "\\")
+def one_at_a_time():
+    """Two installers at once in one Windows folder get in each other's way."""
+    file = notes_file().with_name("installing.lock")
+    file.parent.mkdir(parents=True, exist_ok=True)
+    lock = open(file, "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        say("Another installation is busy. This one starts after it.")
+        fcntl.flock(lock, fcntl.LOCK_EX)
+    return lock
+
+
+def command(path, sort, switches):
     if sort == "msi":
-        return ["msiexec", "/i", windows, *(["/qn", "/norestart"] if quiet else [])]
-    return [str(path), *(QUIET.get(sort, []) if quiet else [])]
+        return ["msiexec", "/i", "Z:" + str(path).replace("/", "\\"), *switches]
+    return [str(path), *switches]
 
 
 def run(argv, environment, output=subprocess.DEVNULL, limit=None):
@@ -142,7 +157,7 @@ def run(argv, environment, output=subprocess.DEVNULL, limit=None):
 def prepare(target):
     """Make the Windows folder first, without its questions about .NET and web pages."""
     if not (prefix(target) / "drive_c/windows/system32").is_dir():
-        print("Making the Windows folder. This takes a minute.", flush=True)
+        say("Making the Windows folder. This takes a minute.")
         quiet = {**os.environ, "WINEDLLOVERRIDES": "mscoree,mshtml=", "WINEDEBUG": "-all"}
         run([loader(target), "wineboot", "--init"], quiet)
 
@@ -151,30 +166,142 @@ def loader(target):
     return "wine-vst" if target == "linux" else "nixdaw-wine"
 
 
-def install(path, target, quiet):
+def install(path, target, quiet, limit=None):
     path = Path(path).absolute()
+    entry = next((e for e in image()["installers"] if e["path"] == str(path)), {})
     if not path.is_file():
-        print(f"{path.name}: the file is not there.", flush=True)
+        say(f"{path.name}: the file is not there.")
         return False
     sort = kind(path)
     if sort is None:
-        print(f"{path.name}: this is not a Windows installer.", flush=True)
+        say(f"{path.name}: this is not a Windows installer.")
+        return False
+    switches = silent(sort, entry.get("switches", "")) if quiet else None
+    if switches is None and limit:
+        say(f"{path.name}: it has to ask its questions. Open Install Windows plug-ins for this one.")
         return False
     prepare(target)
     before = plugins(target)
-    windows = not quiet or sort == "other"
-    print(f"{path.name}: installing ({WORDS[sort]}).{' Follow its window.' if windows else ''}", flush=True)
-    code = run([loader(target), *command(path, sort, quiet)], {**os.environ, "WINEDEBUG": "-all"})
-    ok = code == 0 or (sort == "msi" and code == 3010 & 255)  # 3010: done, wants a restart
+    say(f"{path.name}: installing ({WORDS[sort]}).{' Follow its window.' if switches is None else ''}")
+    code = run([loader(target), *command(path, sort, switches or [])], {**os.environ, "WINEDEBUG": "-all"}, limit=limit)
+    # 3010: done, wants a restart. Linux keeps the last eight bits of it.
+    ok = code == 0 or (sort in ("msi", "burn", "advanced", "installshield") and code == 3010 & 255)
     new = sorted({p.stem for p in plugins(target) - before})
-    if not ok:
-        print(f"{path.name}: the installer stopped with code {code}." + ("" if windows else " Try again with its own windows."), flush=True)
+    if limit and code == -signal.SIGKILL:
+        say(f"{path.name}: stopped, because it was not ready after {limit // 60} minutes.")
+    elif not ok:
+        say(f"{path.name}: the installer stopped with code {code}." + ("" if switches is None else " Try again with its own windows."))
     elif new:
-        print(f"{path.name}: installed. New: {', '.join(new)}.", flush=True)
+        say(f"{path.name}: installed. New: {', '.join(new)}.")
+    elif target == "windows":
+        say(f"{path.name}: installed.")
     else:
-        print(f"{path.name}: the installer finished, but no new 64-bit plug-in was found.", flush=True)
-    note(path, target, ok)
+        say(f"{path.name}: the installer finished, but no new 64-bit plug-in was found.")
+    note(f"{target}:{path.name}", ok=ok, sha256=entry.get("sha256"), tries=tries(f"{target}:{path.name}", entry) + 1)
     return ok
+
+
+def tries(key, entry):
+    """How often this very file was tried. Another file under the same name starts at 0."""
+    known = notes().get(key, {})
+    return known.get("tries", 1) if known and known.get("sha256") == entry.get("sha256") else 0
+
+
+def waiting(key, entry):
+    done = tries(key, entry)
+    return done < TRIES and not (done and notes()[key].get("ok"))
+
+
+def wanted(entry):
+    """For which programs: Linux ones through yabridge, Windows ones, or both."""
+    places = TARGETS if entry.get("target") == "both" else (entry.get("target", "linux"),)
+    return list(dict.fromkeys(t if t != "linux" or has_yabridge() else "windows" for t in places))
+
+
+def online():
+    """Is there a way out? No test connection to anyone."""
+    try:
+        routes = Path(os.environ.get("NIXDAW_ROUTES", "/proc/net/route")).read_text().splitlines()[1:]
+    except OSError:
+        return False
+    return any(line.split()[1] == "00000000" for line in routes if len(line.split()) > 1)
+
+
+class Notice:
+    """One notification that changes, instead of one for every installer."""
+    number = ""
+
+    def show(self, title, text, percent=None, stays=False):
+        argv = ["notify-send", "--print-id", "--app-name=Install Windows plug-ins", "--icon=system-software-install",
+                f"--expire-time={0 if stays or percent is not None else 10000}"]
+        if self.number:
+            argv.append(f"--replace-id={self.number}")
+        if percent is not None:
+            argv.append(f"--hint=int:value:{percent}")
+        try:
+            done = subprocess.run([*argv, title, text], capture_output=True, text=True, timeout=10, check=False)
+            self.number = done.stdout.strip() or self.number
+        except (OSError, subprocess.TimeoutExpired):
+            pass  # the log has it too
+
+
+def first_start():
+    """Runs at every sign-in, and does only what is still to do."""
+    global log
+    found = image()
+    marked = [e for e in found["installers"] if e.get("firstStart")]
+    used = [t for t in TARGETS if any(t in wanted(e) for e in marked)] or wanted({})
+    parts = [(t, p) for t in used for p in found["parts"] if waiting(f"{t}:part:{p}", {})]
+    files = [(t, e) for e in marked for t in wanted(e) if waiting(f"{t}:{e['file']}", e)]
+    if not parts and not files:
+        return 0
+    time.sleep(float(os.environ.get("NIXDAW_SETTLE", 15)))  # let the desktop come up first
+    notes_file().parent.mkdir(parents=True, exist_ok=True)
+    notice = Notice()
+    with open(notes_file().with_name("first-start.log"), "a") as log, one_at_a_time():
+        say(f"-- {datetime.datetime.now().isoformat(' ', 'minutes')}")
+        need = 3 * sum(os.stat(e["path"]).st_size for _, e in files if os.path.exists(e["path"])) + (2 << 30)
+        free = shutil.disk_usage(Path.home()).free
+        if free < need:
+            say(f"Not started: this needs about {need / 2**30:.0f} GB of free space, and there is {free / 2**30:.0f} GB.")
+            notice.show("Windows programs not installed", f"There is too little free space. They need about {need / 2**30:.0f} GB.", stays=True)
+            return 1
+        total, done, failed, later = len(parts) + len(files), 0, [], False
+        if parts:
+            notice.show("Installing your Windows programs", "Waiting for the internet connection", 0)
+            end = time.time() + float(os.environ.get("NIXDAW_ONLINE", 120))
+            while not online() and time.time() < end:
+                time.sleep(2)
+            if not online():
+                say("No internet connection. The Windows parts come at the next sign-in.")
+                total, parts, later = total - len(parts), [], True
+        for number, (target, what) in enumerate([*parts, *files]):
+            name = PARTS.get(what, what) if isinstance(what, str) else what["name"]
+            notice.show("Installing your Windows programs", f"{number + 1} of {total}: {name}", number * 100 // total)
+            if isinstance(what, str):
+                key = f"{target}:part:{what}"
+                prepare(target)
+                say(f"{name}: installing.")
+                ok = run(["nixdaw-winetricks", target, what], None, log, LIMIT) == 0
+                say(f"{name}: {'installed' if ok else 'not installed'}.")
+                note(key, ok=ok, sha256=None, tries=tries(key, {}) + 1)
+            else:
+                key = f"{target}:{what['file']}"
+                ok = install(what["path"], target, True, LIMIT)
+                if not tries(key, what):  # refused before it ran, so another try cannot help
+                    note(key, ok=False, sha256=what["sha256"], tries=TRIES)
+            done += ok
+            if not ok and name not in failed:
+                failed.append(name)
+        if any(target == "linux" for target, _ in files) and not sync("linux"):
+            failed.append("yabridge")
+        say(f"{done} of {total} installed." + (f" Not installed: {', '.join(failed)}." if failed else ""))
+        after = " The Windows parts follow when there is internet." if later else ""
+        if failed:
+            notice.show("Some Windows programs are not installed", f"{', '.join(failed)}. Open Install Windows plug-ins to try again.{after}", stays=True)
+        else:
+            notice.show("Your Windows programs are installed", f"{done} of {total} are ready.{after}")
+    return 1 if failed else 0
 
 
 def sync(target):
@@ -191,7 +318,7 @@ def sync(target):
     with tempfile.TemporaryFile("w+") as output:
         code = run(["yabridgectl", "sync"], None, output, 300)
         output.seek(0)
-        print(output.read().strip(), flush=True)
+        say(output.read().strip())
     return code == 0
 
 
@@ -199,29 +326,32 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("list")
+    commands.add_parser("first-start")
     for name in ("install", "sync"):
         sub = commands.add_parser(name)
-        sub.add_argument("--for", dest="target", choices=("linux", "windows"), default="linux" if has_yabridge() else "windows")
+        sub.add_argument("--for", dest="target", choices=TARGETS, default="linux" if has_yabridge() else "windows")
         if name == "install":
             sub.add_argument("files", nargs="*")
             sub.add_argument("--all", action="store_true", help="everything on this image")
             sub.add_argument("--ask", action="store_true")
             sub.add_argument("--no-sync", action="store_true", help="the window syncs once, at the end")
     args = parser.parse_args()
+    if args.command == "first-start":
+        return first_start()
     if args.command == "list":
         known = notes()
-        for entry in (found := on_image()):
-            name = Path(entry["path"]).name
-            entry["installed"] = [t for t in ("linux", "windows") if known.get(f"{t}:{name}", {}).get("ok")]
+        for entry in (found := image()["installers"]):
+            entry["installed"] = [t for t in TARGETS if known.get(f"{t}:{entry['file']}", {}).get("ok")]
         print(json.dumps({"yabridge": has_yabridge(), "installers": found}))
         return 0
     if args.command == "sync":
         return 0 if sync(args.target) else 1
-    files = [e["path"] for e in on_image()] * args.all + args.files
+    files = [e["path"] for e in image()["installers"]] * args.all + args.files
     if not files:
         parser.error("name the installers, or use --all")
-    failed = [Path(f).name for f in files if not install(f, args.target, not args.ask)]
-    synced = args.no_sync or sync(args.target)
+    with one_at_a_time():
+        failed = [Path(f).name for f in files if not install(f, args.target, not args.ask)]
+        synced = args.no_sync or sync(args.target)
     if len(files) > 1:
         print(f"{len(files) - len(failed)} of {len(files)} installed." + (f" Not installed: {', '.join(failed)}." if failed else ""))
     return 0 if synced and not failed else 1

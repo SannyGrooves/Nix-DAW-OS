@@ -1,4 +1,5 @@
 """Bulk installing, with a stand-in for Wine that notes how it was called."""
+import hashlib
 import json
 import os
 import signal
@@ -8,6 +9,8 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+
+import kinds
 
 HERE = Path(__file__).resolve().parent
 MSI = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\0" * 64
@@ -26,7 +29,7 @@ what = " ".join(sys.argv[1:])
 if "slow" in what:
     (home / "started").touch()
     time.sleep(60)
-if "wineboot" not in what and "empty" not in what:
+if "wineboot" not in what and "empty" not in what and "winetricks" not in sys.argv[0]:
     folder = prefix / "drive_c/Program Files/Common Files/VST3"
     folder.mkdir(parents=True, exist_ok=True)
     file = [a for a in sys.argv if a.endswith((".exe", ".msi"))][0]
@@ -41,15 +44,18 @@ class Plugins(unittest.TestCase):
         self.home = Path(self.folder.name)
         bin = self.home / "bin"
         bin.mkdir()
-        for name in ("wine-vst", "nixdaw-wine"):
+        for name in ("wine-vst", "nixdaw-wine", "nixdaw-winetricks"):
             (bin / name).write_text(WINE.format(python=sys.executable))
         (bin / "yabridgectl").write_text(f"#!/bin/sh\necho yabridgectl \"$@\" >> {self.home}/yabridge\n"
                                          "echo it speaks\nsleep 20 &\n")  # as Wine's server does
+        (bin / "notify-send").write_text(f"#!/bin/sh\necho \"$@\" >> {self.home}/notices\necho 7\n")
         for path in bin.iterdir():
             path.chmod(0o755)
         self.image = self.home / "image"
         self.image.mkdir()
-        self.environment = {**os.environ, "HOME": str(self.home), "PATH": f"{bin}:{os.environ['PATH']}", "NIXDAW_PLUGINS": str(self.image)}
+        self.environment = {**os.environ, "HOME": str(self.home), "PATH": f"{bin}:{os.environ['PATH']}", "NIXDAW_PLUGINS": str(self.image),
+                            "NIXDAW_SETTLE": "0", "NIXDAW_ONLINE": "0", "NIXDAW_ROUTES": str(self.home / "routes")}
+        (self.home / "routes").write_text("Iface Destination\neth0 00000000 0202000A\n")
         for name in ("XDG_DATA_HOME", "WINEPREFIX", "NIXDAW_VST_PREFIX"):
             self.environment.pop(name, None)
 
@@ -61,8 +67,12 @@ class Plugins(unittest.TestCase):
         for name, content in files.items():
             file = name.replace("_", ".")
             (self.image / file).write_bytes(content)
-            names.append({"name": name.split("_")[0].title(), "file": file})
-        (self.image / "names.json").write_text(json.dumps(names))
+            names.append({"name": name.split("_")[0].title(), "file": file, "sha256": hashlib.sha256(content).hexdigest()})
+        self.describe(names)
+        return names
+
+    def describe(self, installers, parts=()):
+        (self.image / "names.json").write_text(json.dumps({"installers": installers, "parts": list(parts)}))
 
     def ask(self, *arguments):
         done = subprocess.run([sys.executable, HERE / "plugins.py", *arguments], env=self.environment, capture_output=True, text=True, timeout=30)
@@ -139,6 +149,64 @@ class Plugins(unittest.TestCase):
 
     def test_an_image_without_installers(self):
         self.assertEqual(json.loads(self.ask("list")[1]), {"yabridge": True, "installers": []})
+
+    def test_the_first_start_does_what_was_marked_and_does_it_once(self):
+        synth, delay, odd, later = self.put(synth_exe=INNO, delay_exe=NSIS, odd_exe=b"MZ" + b"\0" * 100, later_exe=NSIS)
+        synth.update(firstStart=True, target="both")
+        delay.update(firstStart=True, switches='/S /D=C:\\Delay /v"/a b"', target="windows")
+        odd.update(firstStart=True)
+        self.describe([synth, delay, odd, later], ["vcrun2022"])
+        code, out = self.ask("first-start")
+        self.assertEqual(code, 1)
+        self.assertEqual([c for c in self.calls() if "wineboot" not in c], [
+            ["nixdaw-winetricks", "linux", "vcrun2022"],
+            ["nixdaw-winetricks", "windows", "vcrun2022"],
+            ["wine-vst", f"{self.image}/synth.exe", "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-"],
+            ["nixdaw-wine", f"{self.image}/synth.exe", "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-"],
+            ["nixdaw-wine", f"{self.image}/delay.exe", "/S", "/D=C:\\Delay", "/v/a b"],
+        ])
+        self.assertIn("5 of 6 installed. Not installed: Odd.", out)
+        self.assertIn("odd.exe: it has to ask its questions.", out)
+        self.assertIn("5 of 6 installed", (self.home / ".local/share/nixdaw/first-start.log").read_text())
+        notices = (self.home / "notices").read_text().splitlines()
+        self.assertIn("6 of 6: Odd", notices[-2])
+        self.assertIn("--replace-id=7", notices[-1])
+        self.assertEqual(self.ask("first-start"), (0, ""))
+        synth["sha256"] = "0" * 64  # another version under the same name
+        self.describe([synth, delay, odd, later], ["vcrun2022"])
+        self.assertIn("2 of 2 installed.", self.ask("first-start")[1])
+
+    def test_the_first_start_gives_up_after_three_sign_ins(self):
+        broken, = self.put(broken_exe=NSIS)
+        self.describe([{**broken, "firstStart": True}])
+        self.assertEqual([self.ask("first-start")[0] for _ in range(4)], [1, 1, 1, 0])
+        self.assertEqual(len([c for c in self.calls() if "/S" in c]), 3)
+
+    def test_without_internet_the_parts_wait_and_the_rest_goes_on(self):
+        (self.home / "routes").write_text("Iface Destination\n")
+        synth, = self.put(synth_exe=INNO)
+        self.describe([{**synth, "firstStart": True}], ["corefonts"])
+        code, out = self.ask("first-start")
+        self.assertEqual(code, 0)
+        self.assertIn("The Windows parts come at the next sign-in.", out)
+        self.assertIn("1 of 1 installed.", out)
+        (self.home / "routes").write_text("Iface Destination\neth0 00000000\n")
+        self.assertIn("Microsoft fonts: installed.", self.ask("first-start")[1])
+
+    def test_an_installer_that_never_ends_is_stopped(self):
+        slow, synth = self.put(slow_exe=INNO, synth_exe=INNO)
+        self.describe([{**slow, "firstStart": True}, {**synth, "firstStart": True}])
+        self.environment["NIXDAW_INSTALL_LIMIT"] = "2"
+        _, out = self.ask("first-start")
+        self.assertIn("slow.exe: stopped", out)
+        self.assertIn("1 of 2 installed. Not installed: Slow.", out)
+
+    def test_kinds(self):
+        for sort, content in {"nsis": NSIS, "inno": INNO, "msi": MSI, "burn": b"MZ" + b"\0" * 400 + b".wixburn8", "other": b"MZ",
+                              "installshield": b"MZ" + "InstallShield".encode("utf-16-le"), "advanced": b"MZ Advanced Installer", None: b"#!"}.items():
+            (self.home / "x").write_bytes(content)
+            self.assertEqual(kinds.kind(self.home / "x"), sort)
+        self.assertEqual(kinds.split('/s  /v"/qn /l \'x\'" ""'), ["/s", "/v/qn /l 'x'", ""])
 
 
 if __name__ == "__main__":

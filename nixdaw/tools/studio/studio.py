@@ -27,6 +27,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.append(str(HERE.parents[1] / "pkgs" / "plugin-installer"))
+import kinds  # noqa: E402  the same look at installers as on DAW-OS itself
 sys.path.insert(0, str(HERE))
 import history  # noqa: E402
 import packages  # noqa: E402
@@ -89,6 +91,7 @@ class Project:
         self.profile = self.root / "profile.json"
         self.lock = threading.RLock()
         self.checksums = {}
+        self.kinds = {}
 
     def read(self):
         data = json.loads(self.profile.read_text())
@@ -174,7 +177,7 @@ class Project:
             number, wanted = 2, file
             while wanted.lower() in taken:  # every maker calls it setup.exe
                 wanted, number = f"{stem}-{number}{dot}{ending}", number + 1
-            entry = {"name": name, "file": wanted, "sha256": sha256}
+            entry = {**(same[0] if same else {}), "name": name, "file": wanted, "sha256": sha256}
             problem = rules.plugins([p for p in plugins if p not in same] + [entry])
             if problem:
                 raise Refused({"plugin": problem})
@@ -200,12 +203,37 @@ class Project:
             for file in files:
                 (self.root / "payload" / "plugins" / file).unlink(missing_ok=True)
 
+    def change_plugins(self, files, values):
+        """The same settings for one or many installers. Values as usual are left out of the profile."""
+        usual = {"firstStart": False, "target": "linux", "switches": ""}
+        if not isinstance(values, dict) or not values or not set(values) <= set(usual):
+            raise Refused({"plugin": "nothing to change"})
+        with self.lock:
+            data = json.loads(self.profile.read_text())
+            plugins = data.get("plugins", [])
+            if not isinstance(files, list) or not files or not all(f in [p["file"] for p in plugins] for f in files):
+                raise Refused({"plugin": "no such installer"})
+            changed = [{**p, **values} if p["file"] in files else p for p in plugins]
+            problem = rules.plugins(changed)
+            if problem:
+                raise Refused({"plugin": problem})
+            data["plugins"] = [{k: v for k, v in p.items() if k not in usual or v != usual[k]} for p in changed]
+            self._write(data)
+
     def plugins(self):
         found = []
         for plugin in json.loads(self.profile.read_text()).get("plugins", []):
             path = self.root / "payload" / "plugins" / plugin["file"]
             present = path.is_file()
-            found.append({**plugin, "present": present, "bytes": path.stat().st_size if present else 0})
+            entry = {"firstStart": False, "target": "linux", "switches": "", **plugin, "present": present, "bytes": 0, "kind": "", "silent": None}
+            if present:
+                stat = path.stat()
+                key = (str(path), stat.st_size, stat.st_mtime_ns)
+                if key not in self.kinds:
+                    self.kinds[key] = kinds.kind(path) or "other"
+                sort = self.kinds[key]
+                entry.update(bytes=stat.st_size, kind=kinds.WORDS[sort], silent=kinds.silent(sort))
+            found.append(entry)
         return found
 
     def load(self, source):
@@ -227,6 +255,9 @@ class Project:
         found += [f"The plug-in installer {p['file']} is missing. Add it again or remove it from the list." for p in plugins if not p["present"]]
         if plugins and profile.get("windows", {}).get("enable") is False:
             found.append("Windows programs are off, so the plug-in installers are not on the image.")
+        found += [f"{p['name']} cannot install by itself: its silent switches are not known. Type them on the page Windows programs, "
+                  "or start it from Install Windows plug-ins on DAW-OS."
+                  for p in plugins if p["firstStart"] and p["present"] and not p["switches"] and p["silent"] is None]
         ends = SUPPORT_ENDS.get(".".join(packages.locked(self.root).get("name", "").removeprefix("nixos-").split(".")[:2]))
         if ends:
             days = (datetime.date.fromisoformat(ends) - datetime.date.today()).days
@@ -542,6 +573,12 @@ class Handler(BaseHTTPRequestHandler):
                 if job.running():
                     return self.answer(409, busy)
                 project.remove_plugins(json.loads(data).get("files"))
+                return self.answer(200, {})
+            if method == "POST" and path == "/api/plugins/change":
+                if job.running():
+                    return self.answer(409, busy)
+                asked = json.loads(data)
+                project.change_plugins(asked.get("files"), asked.get("set"))
                 return self.answer(200, {})
             if method == "POST" and path == "/api/restore":
                 if job.running():

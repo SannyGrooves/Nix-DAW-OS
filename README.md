@@ -112,6 +112,7 @@ These documents describe how to build it. They were written on 22 December 2026 
 | [features.md](features.md) | What must the graphical ISO builder tool do? |
 | [development-prompt.md](development-prompt.md) | How does an AI coding agent build the ISO builder app from the working version? |
 | [development-prompt-daw-os.md](development-prompt-daw-os.md) | What does an AI coding agent build for the whole design, phase by phase? Includes the audio, performance and legacy hardware requirements |
+| [reference/](reference/README.md) | How are Impossible OS and its SDK built, and how is the OS built on Windows with WSL? |
 
 ### The four decisions behind the design
 

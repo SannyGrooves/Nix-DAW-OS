@@ -14,6 +14,9 @@ in
   security.rtkit.enable = true;
   services.pulseaudio.enable = false;
   hardware.alsa.enablePersistence = true; # keep mixer levels after a restart
+  # For a card it does not know, restoring gives an error after setting usable levels.
+  # Without the "-" the service then counts as failed and never saves the levels.
+  systemd.services.alsa-store.serviceConfig.ExecStart = lib.mkForce "-${lib.getExe' pkgs.alsa-utils "alsactl"} restore -gU";
 
   services.pipewire = {
     enable = !jack2;

@@ -27,7 +27,7 @@ stdenv.mkDerivation {
   buildPhase = ''
     runHook preBuild
     $CXX -std=c++17 -O2 -fPIC -DREPORT_COMMAND='"${report}"' tray.cpp -o nixdaw-latency-tray \
-      $(pkg-config --cflags --libs Qt6Widgets)
+      $(pkg-config --cflags --libs Qt6Widgets Qt6DBus)
     runHook postBuild
   '';
   doCheck = true;

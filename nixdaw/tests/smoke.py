@@ -255,6 +255,9 @@ def check_latency_tray(sh, check, qmp, out_dir, slow, wanted):
                    "pgrep -f nixdaw-latency-tray", 100)
     check("the tray icon starts with the desktop", status == 0)
 
+    # The icon waits for Plasma's tray, which comes late on a slow computer.
+    sh("for i in $(seq 1 60); do busctl --user get-property org.kde.StatusNotifierWatcher /StatusNotifierWatcher "
+       "org.kde.StatusNotifierWatcher RegisteredStatusNotifierItems | grep -q '\"' && break; sleep 2; done", 150)
     # Find the icon among the ones Plasma's tray knows about.
     _, out = sh(
         "for item in $(busctl --user get-property org.kde.StatusNotifierWatcher /StatusNotifierWatcher "

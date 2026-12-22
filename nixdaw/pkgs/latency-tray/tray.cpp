@@ -6,6 +6,7 @@
 //   nixdaw-latency-tray                      show the icon
 //   nixdaw-latency-tray --status [...]       print what the menu would say (used by the tests)
 #include <QtCore>
+#include <QtDBus>
 #include <QtWidgets>
 
 #include <cstdio>
@@ -125,12 +126,22 @@ QIcon trayIcon() {
     return QIcon(picture);
 }
 
+// Qt looks for a tray once, when the icon is made. On a slow start the desktop's tray is
+// not there yet, and the icon would stay away for the whole session.
+void waitForTray() {
+    const QString watcher = "org.kde.StatusNotifierWatcher";
+    QDBusConnectionInterface *bus = QDBusConnection::sessionBus().interface();
+    for (int second = 0; bus && second < 300 && !bus->isServiceRegistered(watcher); ++second)
+        QThread::sleep(1);
+}
+
 int showTray(int argc, char **argv, const Options &options) {
     QApplication app(argc, argv);
     app.setApplicationName("nixdaw-latency-tray");
     app.setDesktopFileName("nixdaw-latency-checker");
     app.setQuitOnLastWindowClosed(false);
 
+    waitForTray();
     QSystemTrayIcon tray(trayIcon());
     tray.setToolTip("Latency Checker");
 

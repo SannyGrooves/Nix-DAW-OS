@@ -20,13 +20,15 @@ wsl --install -d Ubuntu
 wsl --version
 ```
 
-WSL gives its virtual machine half of the PC's memory by default, with nested virtualisation on. To change this, create `%UserProfile%\.wslconfig`:
+WSL may use half of the PC's memory, and during a build it does: Linux keeps the files it reads in memory. In Task Manager that is `vmmemWSL`. If Windows gets slow, create `%UserProfile%\.wslconfig` and then run `wsl --shutdown`, which stops everything in WSL:
 
 ```ini
 [wsl2]
-memory=12GB
-nestedVirtualization=true
+memory=8GB
+processors=4
 ```
+
+8 GB is enough to build. The boot test starts a computer of 4.6 GB inside it, and the installation test one of 6 GB. ([Microsoft's list of settings](https://learn.microsoft.com/windows/wsl/wsl-config))
 
 Enable systemd inside Ubuntu (`/etc/wsl.conf`):
 

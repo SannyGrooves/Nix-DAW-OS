@@ -50,6 +50,7 @@ Windows: **Settings > Apps > ISO DAW Builder**. Linux: `~/iso-daw-builder/instal
 | You see | Do this |
 | --- | --- |
 | "uses WSL 1" | Run the command it shows in PowerShell, then install again |
+| Windows gets slow, `vmmemWSL` uses much memory | Limit WSL: guide 01 in `docs/`, step 1 |
 | The browser stays empty | Look at the builder's own window; its last lines give the reason |
 | The boot test is very slow | Turn on virtualisation in the PC's firmware settings. Until then use the quick test |
 | "The disk is full" | **Maintain > Clean up** |

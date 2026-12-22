@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Remove ISO DAW Builder. Exported ISO files elsewhere, and Nix itself, stay.
+#   uninstall.sh [--everything] [--yes]     --everything also removes your settings and history
+set -euo pipefail
+target=$(cd "$(dirname "$0")/../.." && pwd -P)
+everything=false
+yes=false
+for option in "$@"; do
+  case "$option" in
+    --everything) everything=true ;;
+    --yes) yes=true ;;
+    *) echo "unknown option: $option" >&2; exit 2 ;;
+  esac
+done
+[ -f "$target/tools/studio/studio.py" ] && [ -f "$target/VERSION" ] || { echo "Stopped: $target is not the builder." >&2; exit 1; }
+if [ "$(git -C "$target" rev-parse --show-toplevel 2>/dev/null)" != "$target" ]; then
+  echo "Stopped: $target is part of a larger project. Remove it by hand." >&2
+  exit 1
+fi
+if ! $yes; then
+  if $everything; then what="$target, with your settings, pictures, programs and history"; else what="the program in $target; your settings are kept in $target-settings"; fi
+  read -r -p "Remove $what? [y/N] " answer </dev/tty
+  [[ $answer == [yYjJ]* ]] || { echo "Nothing was removed."; exit 0; }
+fi
+cd /
+if ! $everything; then
+  keep="$target-settings"
+  [ ! -e "$keep" ] || keep="$keep-$(date +%Y%m%d-%H%M%S)"
+  mkdir -p "$keep"
+  for item in profile.json flake.lock payload branding .studio/history dist; do
+    if [ -e "$target/$item" ]; then
+      mkdir -p "$keep/$(dirname "$item")"
+      mv "$target/$item" "$keep/$item"
+    fi
+  done
+  echo "Your settings are in $keep."
+fi
+rm -rf "$target"
+rm -f "$HOME/.local/bin/iso-daw-builder" "$HOME/.local/share/applications/iso-daw-builder.desktop"
+echo "Removed. To free the disk space of old builds, run: nix store gc"

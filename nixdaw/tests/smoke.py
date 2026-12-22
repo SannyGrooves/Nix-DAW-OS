@@ -3,7 +3,10 @@
 
     python3 tests/smoke.py result/iso/NAME.iso --ovmf DIR [--qemu PATH] [--out DIR]
 
-Use the ISO from `nix build .#iso-test`: only that one has a serial console.
+Works with the release ISO too: the emulator asks systemd, through the firmware tables,
+for a login on the serial port. A real computer never gets that request. The ISO from
+`nix build .#iso-test` also carries a stand-in for a Windows DAW, so it runs more checks.
+What is checked follows profile.json.
 Uses the Python standard library only.
 """
 
@@ -92,7 +95,7 @@ class Qmp:
         self.cmd("send-key", keys=[{"type": "qcode", "data": n} for n in names])
 
 
-def check_tuning(sh, check):
+def check_tuning(sh, check, profile):
     """The low-latency settings, the ASIO driver and DAW mode (modules/performance.nix)."""
     _, out = sh("cat /proc/cmdline")
     check("low-latency boot settings", all(w in out.split() for w in ("threadirqs", "preempt=full", "rcu_nocbs=all")), out.strip())
@@ -100,9 +103,30 @@ def check_tuning(sh, check):
     _, out = sh("sysctl -n vm.swappiness vm.compaction_proactiveness | tr '\\n' ' '")
     check("memory settings", out.split()[-2:] == ["10", "0"], out.strip())
 
+    tuning = profile["tuning"]
+    maximum = tuning["power"] == "maximum"
+    if maximum:
+        _, out = sh("cat /proc/cmdline")
+        wanted = ("intel_idle.max_cstate=1", "processor.max_cstate=1", "usbcore.autosuspend=-1", "pcie_aspm.policy=performance")
+        check("maximum performance boot settings", all(w in out.split() for w in wanted), out.strip())
+        _, out = sh("cat /sys/module/usbcore/parameters/autosuspend; cat /sys/module/snd_hda_intel/parameters/power_save")
+        check("USB and sound cards never sleep", out.split()[-2:] == ["-1", "0"], " ".join(out.split()))
+        status, _ = sh("systemctl is-active power-profiles-daemon")
+        check("nothing sets the processor back to balanced", status != 0)
+
+    if not maximum and not tuning["dawMode"]:
+        status, _ = sh("systemctl is-active nixdaw-dawmode")
+        check("DAW mode is left out, as the profile says", status != 0)
+        return
     idle = "nixdaw-dawmode status | tr -d ' \\n'"
     status, out = sh(f"systemctl is-active nixdaw-dawmode; {idle}", 120)
-    check("DAW mode service runs and waits", status == 0 and '"active":false' in out, " ".join(out.split()))
+    if maximum:
+        # The service is on from the start. Switch it off, to see that it can put things back.
+        check("sound comes first from the start", status == 0 and '"active":true' in out, " ".join(out.split()))
+        sh("nixdaw-dawmode off", 60)
+        sh(f"for i in $(seq 1 30); do {idle} | grep -q '\"active\":false' && break; sleep 2; done", 150)
+    else:
+        check("DAW mode service runs and waits", status == 0 and '"active":false' in out, " ".join(out.split()))
 
     # What the settings look like now, to compare after DAW mode.
     threads = "ps -eLo rtprio=,comm= | grep -E 'irq/[0-9]+-.*(snd|xhci|ehci)'"
@@ -115,22 +139,26 @@ def check_tuning(sh, check):
         sh(f"for i in $(seq 1 30); do {idle} | grep -q '\"active\":{active}' && break; sleep 2; done", 150)
         return sh(idle)[1]
 
+    rest = "off" if maximum else "auto"  # the setting in which nothing is tuned
     before = priorities()
     check("sound interrupt threads exist", bool(before) and "90" not in before, " ".join(before))
 
+    if maximum:
+        sh("nixdaw-dawmode auto", 60)
     # A program called "reaper" stands in for REAPER.
     # The copy is read-only, so a second run on the same machine has to remove it first.
     sh("rm -f /tmp/reaper; cp $(readlink -f $(command -v bash)) /tmp/reaper && systemd-run --user --collect --unit=fake-reaper /tmp/reaper -c 'sleep 900; true'", 120)
+    sh(f"for i in $(seq 1 30); do {idle} | grep -q REAPER && break; sleep 2; done", 150)
     out = wait_for("true")
-    check("a program called reaper switches DAW mode on", '"active":true' in out and '"REAPER"' in out, out.strip())
+    check("a program called reaper is recognised", '"active":true' in out and '"REAPER"' in out, out.strip())
     now = priorities()
     check("sound interrupts run at priority 90", bool(now) and set(now) == {"90"}, " ".join(now))
     _, out = sh(latency)
     check("deep sleep is held off", out.split()[-1:] == ["10"], out.strip())
 
-    sh("systemctl --user stop fake-reaper", 120)
+    sh(f"systemctl --user stop fake-reaper; nixdaw-dawmode {rest}", 120)
     out = wait_for("false")
-    check("DAW mode switches off when it closes", '"active":false' in out, out.strip())
+    check("DAW mode switches off", '"active":false' in out, out.strip())
     check("interrupt priorities are put back", priorities() == before, " ".join(priorities()))
     _, out = sh(latency)
     check("sleep limit is released", out.split()[-1:] != ["10"], out.strip())
@@ -140,8 +168,8 @@ def check_tuning(sh, check):
     out = wait_for("true")
     check("DAW mode can be switched on by hand", status == 0 and '"mode":"on"' in out and '"active":true' in out, out.strip())
     status, _ = sh("nixdaw-dawmode auto", 60)
-    out = wait_for("false")
-    check("and back to automatic", status == 0 and '"mode":"auto"' in out and '"active":false' in out, out.strip())
+    out = wait_for("true" if maximum else "false")
+    check("and back to automatic", status == 0 and '"mode":"auto"' in out and f'"active":{"true" if maximum else "false"}' in out, out.strip())
 
     # The ASIO test program stands in for FL Studio, under its file name, through Wine.
     status, _ = sh("test -e /etc/nixdaw-test/asio-probe.exe")
@@ -158,6 +186,7 @@ def check_tuning(sh, check):
        "/run/current-system/sw/bin/nixdaw-wine /tmp/FL64.exe 90", 120)
     status, out = sh("for i in $(seq 1 100); do grep -q 'probe: ' /tmp/probe.log 2>/dev/null && break; sleep 3; done; cat /tmp/probe.log", 400)
     check("WineASIO opens and starts", "probe: running" in out, " ".join(out.split())[-200:])
+    sh(f"for i in $(seq 1 30); do {idle} | grep -q FLStudio && break; sleep 2; done", 150)
     out = wait_for("true")
     check("a Windows DAW under Wine is detected", '"FLStudio"' in out, out.strip())
     # Only the program's own threads: PipeWire's are realtime anyway.
@@ -167,7 +196,8 @@ def check_tuning(sh, check):
     status, out = sh("for i in $(seq 1 100); do grep -q 'callbacks in' /tmp/probe.log && break; sleep 3; done; cat /tmp/probe.log", 400)
     found = re.search(r"probe: (\d+) callbacks", out)
     check("audio callbacks arrive", bool(found) and int(found.group(1)) > 0, " ".join(out.split())[-120:])
-    wait_for("false")
+    if not maximum:
+        wait_for("false")
 
     _, out = sh("nixdaw-latency-check --seconds 5 2>&1 || true; sudo nixdaw-latency-check --seconds 5 2>&1", 200)
     check("the latency check times wake-ups", bool(re.search(r"core +0: average +\d+ us", out)), " ".join(out.split())[-300:])
@@ -215,10 +245,10 @@ def check_latency_checker(sh, check, qmp, out_dir, slow):
     sh("systemctl --user stop fake-play; pkill -f firefox; pkill -f nixdaw-latency-report; true", 60)
 
 
-def check_latency_tray(sh, check, qmp, out_dir, slow):
+def check_latency_tray(sh, check, qmp, out_dir, slow, wanted):
     """The icon next to the clock (modules/tray.nix), using the same D-Bus calls Plasma makes."""
     status, _ = sh("test -e /etc/xdg/autostart/nixdaw-latency-tray.desktop")
-    if not tray_wanted():
+    if not wanted:
         check("the tray icon is left out, as the profile says", status != 0)
         return
     status, _ = sh("for i in $(seq 1 30); do pgrep -f nixdaw-latency-tray >/dev/null && break; sleep 2; done; "
@@ -279,17 +309,74 @@ def check_branding(sh, check, brand):
     check("the About page is branded", status == 0)
 
 
-def tray_wanted():
-    profile = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "profile.json")
-    with open(profile) as f:
-        return json.load(f).get("tray", {}).get("latencyChecker", True)
+def check_desktop(sh, check, qmp, out_dir, slow):
+    """The About page and the Windows-style shortcuts."""
+    sh("systemd-run --user --collect --unit=about /run/current-system/sw/bin/kcmshell6 kcm_about-distro", 60)
+    status, _ = sh("for i in $(seq 1 30); do pgrep -f '[k]cm_about-distro' >/dev/null && break; sleep 2; done; pgrep -f '[k]cm_about-distro'", 100)
+    check("the About page opens", status == 0)
+    time.sleep(25 * slow)
+    qmp.screenshot(os.path.join(out_dir, "about.png"))
+    sh("systemctl --user stop about; true", 60)
+
+    # Windows-style shortcuts, pressed on the virtual keyboard.
+    for shot, keys, process in (
+        ("shortcut-explorer", ("meta_l", "e"), "dolphin"),
+        ("shortcut-taskmanager", ("ctrl", "shift", "esc"), "plasma-systemmonitor"),
+        ("shortcut-settings", ("meta_l", "i"), "systemsettings"),
+        ("shortcut-snip", ("meta_l", "shift", "s"), "spectacle"),
+    ):
+        # A program that is already running would make this check pass without the shortcut.
+        check(f"{process} is closed before its shortcut", sh(f"pgrep -f {process}")[0] != 0)
+        qmp.keys(*keys)
+        status, _ = sh(f"for i in $(seq 1 30); do pgrep -f {process} >/dev/null && break; sleep 2; done; pgrep -f {process}", 100)
+        check(f"shortcut {'+'.join(keys)} opens {process}", status == 0)
+        time.sleep(10 * slow)
+        qmp.screenshot(os.path.join(out_dir, f"{shot}.png"))
+        sh(f"pkill -f {process}; true")
+
+    time.sleep(3 * slow)
+    qmp.keys("meta_l")
+    time.sleep(10 * slow)
+    qmp.screenshot(os.path.join(out_dir, "start-menu.png"))
 
 
-def load_branding():
-    profile = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "profile.json")
-    with open(profile) as f:
-        given = json.load(f).get("branding", {})
-    return {"name": "DAW-OS", "version": "1.0", "volumeId": "DAWOS", "fileName": "daw-os", "menuLabel": "Live", **given}
+def check_programs(sh, check, profile):
+    """Settings that decide which programs and settings are on the image."""
+    status, out = sh("ss -Hltn | grep -vE '127[.]0[.]0[.]|\\[::1\\]'; systemctl is-active sshd")
+    check("no SSH server, nothing listens for the network", "active" not in out.split() and ":22 " not in out, " ".join(out.split())[:200])
+    _, out = sh("ffmpeg -hide_banner -encoders 2>/dev/null | grep -oE 'libmp3lame|libx264 |libopus|flac ' | sort -u | tr '\\n' ' '", 120)
+    check("FFmpeg has the usual codecs", all(c in out for c in ("libmp3lame", "libopus", "flac")), out.strip())
+    locale = profile["locale"]
+    _, out = sh("readlink /etc/localtime; . /etc/locale.conf; echo $LANG; cat /etc/xdg/kxkbrc")
+    layout = locale["keyboard"].split(":")[0]
+    check("time zone, language and keyboard", locale["timeZone"] in out and f"{locale['language']}.UTF-8" in out
+          and f"LayoutList={layout}" in out, " ".join(out.split()))
+    _, out = sh("cat ~/.config/plasma-org.kde.plasma.desktop-appletsrc")
+    wanted = ",".join(f"applications:{name}.desktop" for name in profile["taskbar"]["pinned"])
+    check("the chosen programs are pinned to the taskbar", wanted in out, wanted)
+    for app in profile["apps"]:
+        entry = "/run/current-system/sw/share/applications/nixdaw-" + app["file"].replace(".", "-") + ".desktop"
+        status, _ = sh(f"grep -qxF 'Name={app['name']}' {entry} && test -s /etc/nixdaw/apps/{app['file']}")
+        check(f"{app['name']} is in the Start menu", status == 0, app["file"])
+
+
+DEFAULTS = {
+    "branding": {"name": "DAW-OS", "version": "1.0", "volumeId": "DAWOS", "fileName": "daw-os", "menuLabel": "Live"},
+    "tuning": {"power": "maximum", "dawMode": True},
+    "tray": {"latencyChecker": True},
+    "windows": {"enable": True},
+    "audio": {"server": "pipewire"},
+    "locale": {"timeZone": "Europe/Amsterdam", "language": "en_US", "keyboard": "us"},
+    "taskbar": {"pinned": ["org.kde.dolphin", "firefox", "org.kde.konsole", "systemsettings"]},
+}
+
+
+def load_profile(path=None):
+    path = path or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "profile.json")
+    with open(path) as f:
+        given = json.load(f)
+    merged = {key: {**value, **given.get(key, {})} for key, value in DEFAULTS.items()}
+    return {**merged, "apps": given.get("apps", []), "packages": given.get("packages", [])}
 
 
 def main():
@@ -299,9 +386,14 @@ def main():
     ap.add_argument("--qemu", default="qemu-system-x86_64")
     ap.add_argument("--out", default="test-output")
     ap.add_argument("--memory", default="4608")
+    ap.add_argument("--profile", help="the profile.json the ISO was built from (default: the project's)")
+    ap.add_argument("--firmware", choices=("uefi", "bios"), default="uefi")
+    ap.add_argument("--result", help="write the outcome of every check to this JSON file")
+    ap.add_argument("--quick", action="store_true", help="only boot, desktop, sound and no failed services")
     ap.add_argument("--keep", action="store_true", help="leave the VM running and print how to reach it")
     args = ap.parse_args()
 
+    profile = load_profile(args.profile)
     os.makedirs(args.out, exist_ok=True)
     tmp = tempfile.mkdtemp(prefix="nixdaw-test-")
     nvram = os.path.join(tmp, "vars.fd")
@@ -318,8 +410,8 @@ def main():
         "-cpu", "host" if kvm else "max",
         "-smp", "2" if not kvm else "4",
         "-m", args.memory,
-        "-drive", f"if=pflash,format=raw,readonly=on,file={args.ovmf}/FV/OVMF_CODE.fd",
-        "-drive", f"if=pflash,format=raw,file={nvram}",
+        # Ask systemd for a login on the serial port, whatever the ISO's boot menu says.
+        "-smbios", "type=11,value=io.systemd.credential:getty.ttys.serial=ttyS0",
         "-cdrom", args.iso,
         "-vga", "none", "-device", "virtio-vga,xres=1280,yres=800",
         "-device", "qemu-xhci", "-device", "usb-tablet",
@@ -329,13 +421,18 @@ def main():
         "-serial", f"unix:{serial_path},server=on,wait=off",
         "-qmp", f"unix:{qmp_path},server=on,wait=off",
     ]
+    if args.firmware == "uefi":
+        qemu += [
+            "-drive", f"if=pflash,format=raw,readonly=on,file={args.ovmf}/FV/OVMF_CODE.fd",
+            "-drive", f"if=pflash,format=raw,file={nvram}",
+        ]
     print("KVM" if kvm else "no KVM: emulating, this is slow", flush=True)
     proc = subprocess.Popen(qemu)
     results = []
     started = time.time()
 
     def check(name, ok, detail=""):
-        results.append(ok)
+        results.append({"name": name, "ok": bool(ok), "detail": str(detail)[:400]})
         print(f"[{'PASS' if ok else 'FAIL'}] {name}" + (f": {detail}" if detail else ""), flush=True)
 
     try:
@@ -353,6 +450,9 @@ def main():
         def sh(command, timeout=60):
             return serial.run(command, timeout * slow)
 
+        status, out = sh("test -d /sys/firmware/efi && echo uefi || echo bios")
+        check("starts through the chosen firmware", args.firmware in out, out.strip())
+
         status, out = sh("uname -r")
         check("kernel", status == 0, out.splitlines()[-1] if out else "")
 
@@ -368,8 +468,10 @@ def main():
         status, out = sh("cat /sys/module/drm/parameters/panic_screen")
         check("panic screen is a QR code", "qr_code" in out, out.strip())
 
+        windows = profile["windows"]["enable"]
         status, out = sh("cat /proc/sys/fs/binfmt_misc/windows-exe | head -3")
-        check(".exe files are registered to Wine", "enabled" in out, " ".join(out.split()))
+        check(".exe files start in Wine" if windows else "Wine is left out, as the profile says",
+              ("enabled" in out) == windows, " ".join(out.split()))
 
         # Wait for the desktop.
         status, out = sh("for i in $(seq 1 120); do pgrep -f 'bin/plasmashell' >/dev/null && break; sleep 5; done; pgrep -f 'bin/plasmashell'", 700)
@@ -377,20 +479,31 @@ def main():
         time.sleep(20 * slow)
         qmp.screenshot(os.path.join(args.out, "desktop.png"))
 
-        status, out = sh("systemctl --user is-active pipewire.socket pipewire wireplumber; pw-metadata -n settings 0 2>/dev/null | grep -E 'clock.(rate|quantum)'", 120)
-        check("PipeWire is running", "active" in out and "clock.quantum" in out, " ".join(out.split()))
+        pipewire = profile["audio"]["server"] == "pipewire"
+        if pipewire:
+            status, out = sh("systemctl --user is-active pipewire.socket pipewire wireplumber; pw-metadata -n settings 0 2>/dev/null | grep -E 'clock.(rate|quantum)'", 120)
+            check("PipeWire is running", "active" in out and "clock.quantum" in out, " ".join(out.split()))
 
-        # Inside a VM PipeWire raises the quantum to at least 1024 by itself, so check the file.
-        status, out = sh("cat /etc/pipewire/pipewire.conf.d/92-nixdaw-latency.conf")
-        check("latency settings are installed", "default.clock.quantum" in out, " ".join(out.split()))
+            # Inside a VM PipeWire raises the quantum to at least 1024 by itself, so check the file.
+            status, out = sh("cat /etc/pipewire/pipewire.conf.d/92-nixdaw-latency.conf")
+            quantum = profile["audio"].get("quantum", 128)
+            check("latency settings are installed", re.search(rf'default.clock.quantum"?\s*[:=]\s*{quantum}\b', out) is not None, " ".join(out.split()))
+        else:
+            status, out = sh("systemctl is-active jack; jack_lsp", 120)
+            check("the JACK server owns the sound card", status == 0 and "system:playback_1" in out, " ".join(out.split())[:200])
 
         status, out = sh("ls /run/current-system/sw/lib/lv2 | head -5; ls /run/current-system/sw/lib/lv2 | wc -l")
         check("audio plugins are visible", status == 0 and "lv2" in out, " ".join(out.split()))
 
-        status, out = sh("wine --version")
-        check("Wine version", status == 0, out.strip().splitlines()[-1] if out else "")
+        if windows:
+            status, out = sh("wine --version")
+            check("Wine version", status == 0, out.strip().splitlines()[-1] if out else "")
+
+        check_programs(sh, check, profile)
 
         status, out = sh("ls /etc/nixdaw/apps 2>/dev/null")
+        if args.quick:
+            out = ""
         if "hello-console.exe" in out:
             env = "export WINEDLLOVERRIDES='mscoree,mshtml=' WINEDEBUG=-all"
             status, out = sh(f"{env}; nixdaw-wine /etc/nixdaw/apps/hello-console.exe", 600)
@@ -402,7 +515,7 @@ def main():
             status, out = sh("cp /etc/nixdaw/apps/hello-console.exe /tmp/direct.exe && chmod 755 /tmp/direct.exe && /tmp/direct.exe", 300)
             check("running ./program.exe works", status == 0 and "Hello" in out, out.strip()[-200:])
 
-        if "gallery.exe" in out or sh("test -e /etc/nixdaw/apps/gallery.exe")[0] == 0:
+        if not args.quick and sh("test -e /etc/nixdaw/apps/gallery.exe")[0] == 0:
             sh("systemd-run --user --collect --setenv=WINEDEBUG=-all --setenv=WINEDLLOVERRIDES=mscoree,mshtml= /run/current-system/sw/bin/nixdaw-wine /etc/nixdaw/apps/gallery.exe", 60)
             status, out = sh("for i in $(seq 1 60); do pgrep -f 'gallery[.]exe' >/dev/null && break; sleep 3; done; pgrep -f 'gallery[.]exe'", 300)
             time.sleep(25 * slow)
@@ -414,38 +527,13 @@ def main():
             check("Wine uses NTSYNC", any(int(n) > 0 for n in re.findall(r"^\d+$", out, re.M)), " ".join(out.split()))
             sh("pkill -f 'gallery[.]exe'; true")
 
-        check_tuning(sh, check)
-        check_latency_checker(sh, check, qmp, args.out, slow)
-        check_latency_tray(sh, check, qmp, args.out, slow)
-
-        check_branding(sh, check, load_branding())
-        sh("systemd-run --user --collect --unit=about /run/current-system/sw/bin/kcmshell6 kcm_about-distro", 60)
-        status, _ = sh("for i in $(seq 1 30); do pgrep -f '[k]cm_about-distro' >/dev/null && break; sleep 2; done; pgrep -f '[k]cm_about-distro'", 100)
-        check("the About page opens", status == 0)
-        time.sleep(25 * slow)
-        qmp.screenshot(os.path.join(args.out, "about.png"))
-        sh("systemctl --user stop about; true", 60)
-
-        # Windows-style shortcuts, pressed on the virtual keyboard.
-        for shot, keys, process in (
-            ("shortcut-explorer", ("meta_l", "e"), "dolphin"),
-            ("shortcut-taskmanager", ("ctrl", "shift", "esc"), "plasma-systemmonitor"),
-            ("shortcut-settings", ("meta_l", "i"), "systemsettings"),
-            ("shortcut-snip", ("meta_l", "shift", "s"), "spectacle"),
-        ):
-            # A program that is already running would make this check pass without the shortcut.
-            check(f"{process} is closed before its shortcut", sh(f"pgrep -f {process}")[0] != 0)
-            qmp.keys(*keys)
-            status, _ = sh(f"for i in $(seq 1 30); do pgrep -f {process} >/dev/null && break; sleep 2; done; pgrep -f {process}", 100)
-            check(f"shortcut {'+'.join(keys)} opens {process}", status == 0)
-            time.sleep(10 * slow)
-            qmp.screenshot(os.path.join(args.out, f"{shot}.png"))
-            sh(f"pkill -f {process}; true")
-
-        time.sleep(3 * slow)
-        qmp.keys("meta_l")
-        time.sleep(10 * slow)
-        qmp.screenshot(os.path.join(args.out, "start-menu.png"))
+        check_branding(sh, check, profile["branding"])
+        if not args.quick:
+            check_tuning(sh, check, profile)
+            if pipewire:
+                check_latency_checker(sh, check, qmp, args.out, slow)
+                check_latency_tray(sh, check, qmp, args.out, slow, profile["tray"]["latencyChecker"])
+            check_desktop(sh, check, qmp, args.out, slow)
 
         status, out = sh("systemctl --failed --no-legend; systemctl --user --failed --no-legend")
         failed = [line for line in out.splitlines() if line.strip()]
@@ -477,8 +565,14 @@ def main():
             proc.kill()
         shutil.rmtree(tmp, ignore_errors=True)
 
-    print(f"{results.count(True)} passed, {results.count(False)} failed")
-    return 0 if results and all(results) else 1
+    passed = sum(r["ok"] for r in results)
+    failed = len(results) - passed
+    if args.result:
+        with open(args.result, "w") as f:
+            json.dump({"iso": os.path.basename(args.iso), "firmware": args.firmware, "quick": args.quick,
+                       "kvm": kvm, "passed": passed, "failed": failed, "checks": results}, f, indent=2)
+    print(f"{passed} passed, {failed} failed")
+    return 0 if results and not failed else 1
 
 
 if __name__ == "__main__":

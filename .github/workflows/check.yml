@@ -1,0 +1,67 @@
+name: Check
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      boot:
+        description: Build the test image and start it
+        type: boolean
+        default: true
+  schedule:
+    - cron: "0 3 * * 1" # Monday night: the boot test
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 -m unittest discover -s tools/studio/tests
+        working-directory: nixdaw
+      - run: python3 -m unittest discover -s tests
+        working-directory: nixdaw/pkgs/nixdaw-tuning
+      - run: python3 -m unittest discover -s installer/tests
+        working-directory: nixdaw
+
+  windows:
+    name: Windows installer
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: installer/windows/tests/run.ps1
+        shell: powershell
+        working-directory: nixdaw
+
+  evaluate:
+    name: All systems evaluate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v32
+      - run: scripts/check-systems.sh
+        working-directory: nixdaw
+
+  boot:
+    name: The image starts
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.boot)
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v32
+        with:
+          enable_kvm: true
+      - name: Make room
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+      - run: scripts/test-iso.sh
+        working-directory: nixdaw
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots
+          path: nixdaw/test-output/

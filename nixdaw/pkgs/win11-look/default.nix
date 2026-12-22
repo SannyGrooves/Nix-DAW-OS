@@ -5,6 +5,7 @@
   runCommand,
   writeText,
   mode ? "dark",
+  pinned ? [ ],
 }:
 let
   dark = mode == "dark";
@@ -51,12 +52,7 @@ let
 
     var tasks = panel.addWidget("org.kde.plasma.icontasks");
     tasks.currentConfigGroup = ["General"];
-    tasks.writeConfig("launchers", [
-      "applications:org.kde.dolphin.desktop",
-      "applications:firefox.desktop",
-      "applications:org.kde.konsole.desktop",
-      "applications:systemsettings.desktop"
-    ]);
+    tasks.writeConfig("launchers", ${builtins.toJSON (map (name: "applications:${name}.desktop") pinned)});
 
     panel.addWidget("org.kde.plasma.panelspacer");
     panel.addWidget("org.kde.plasma.systemtray");

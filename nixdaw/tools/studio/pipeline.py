@@ -1,0 +1,416 @@
+#!/usr/bin/env python3
+"""The builder's long jobs. The page starts these; they also work from a terminal.
+
+    python3 tools/studio/pipeline.py preview
+    python3 tools/studio/pipeline.py export --out FOLDER [--test full|quick|none]
+    python3 tools/studio/pipeline.py update [--test full|quick|none]
+    python3 tools/studio/pipeline.py clean --keep 3 --yes
+
+Run it from the folder that holds profile.json. Lines that start with "::" are progress
+for the page.
+"""
+import argparse
+import datetime
+import hashlib
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import history  # noqa: E402
+import packages  # noqa: E402
+
+NIX = ["nix", "--extra-experimental-features", "nix-command flakes"]
+GIB = 1024 ** 3
+STORE_NEEDS = 20 * GIB  # first build: 3.5 GiB of downloads, 11 GiB unpacked, an ISO of 4.5
+OUT_NEEDS = 5 * GIB
+BLOCKED = 3  # exit code: the boot test failed, so nothing was exported
+
+HEAVY = {
+    "the Linux kernel": r"-linux-[0-9][0-9.]*(-rt[0-9]*)?\.drv$",
+    "Firefox": r"-firefox-unwrapped-",
+    "Chromium": r"-chromium-unwrapped-|-qtwebengine-[0-9]",
+    "Wine": r"-wine[a-zA-Z0-9]*-[0-9]",
+    "a compiler (LLVM, GCC or Rust)": r"-(llvm|clang|gcc|rustc)-[0-9][0-9.]*\.drv$",
+    "Ardour": r"-ardour-[0-9]",
+}
+
+
+class Failed(Exception):
+    def __init__(self, message, code=1):
+        super().__init__(message)
+        self.code = code
+
+
+def tell(**message):
+    print("::" + json.dumps(message), flush=True)
+
+
+def step(name, state, note=""):
+    tell(step=name, state=state, note=note)
+
+
+def run(argv, **options):
+    """Run a command and show its output. Returns the exit code."""
+    return subprocess.run(argv, **options).returncode
+
+
+def output(argv, **options):
+    done = subprocess.run(argv, capture_output=True, text=True, **options)
+    if done.returncode != 0:
+        print(done.stderr.strip(), flush=True)
+        raise Failed(explain(done.stderr))
+    return done.stdout.strip()
+
+
+def explain(text):
+    """A plain sentence for the messages Nix gives most."""
+    for pattern, answer in (
+        (r"profile\.json: no package named ([^\s'\"]+)", r"There is no package named \1. Search for the right name under Linux programs."),
+        (r"profile\.json: ([^\n]+)", r"\1."),
+        (r"[Uu]nfree licen[sc]e", "One of the packages is proprietary. Allow proprietary packages under Linux programs, or remove it."),
+        (r"No space left on device", "The disk is full. Use Clean up under Maintain, or free some space."),
+        (r"payload/([^\s'\"]+)' does not exist", r"The program \1 is in the list, but its file is missing. Add it again."),
+        (r"unused option", "A kernel option cannot be used in this combination."),
+        (r"unable to download|Could not resolve host", "A download failed. Check the internet connection and try again."),
+    ):
+        found = re.search(pattern, text or "")
+        if found:
+            return found.expand(answer)
+    return "Nix stopped with an error. The last lines of the log say why."
+
+
+def track(project):
+    """A flake inside a git repository only sees files that git knows."""
+    if run(["git", "-C", str(project), "rev-parse"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) != 0:
+        return
+    paths = [p for p in ("profile.json", "payload", "branding") if (project / p).exists()]
+    if run(["git", "-C", str(project), "add", "-A", "--", *paths]) != 0:
+        raise Failed("Git could not add your files. Is another Git program busy in this folder?")
+
+
+def commit(project):
+    done = subprocess.run(["git", "-C", str(project), "rev-parse", "HEAD"], capture_output=True, text=True)
+    return done.stdout.strip() if done.returncode == 0 else None
+
+
+def free(path):
+    path = Path(path)
+    while not path.exists():
+        path = path.parent
+    return shutil.disk_usage(path).free
+
+
+def preflight(out=None, store=Path("/nix/store")):
+    step("preflight", "running")
+    if not shutil.which("nix"):
+        raise Failed("Nix is not installed. See docs/01-setup-windows11.md.")
+    print(output([*NIX, "--version"]), flush=True)
+    room = free(store)
+    if room < OUT_NEEDS:
+        raise Failed(f"Only {room / GIB:.0f} GiB free for building. An ISO alone needs 5. Use Clean up under Maintain.")
+    note = "" if room > STORE_NEEDS else f"{room / GIB:.0f} GiB free; a first build uses about 20"
+    if out is not None:
+        try:
+            out.mkdir(parents=True, exist_ok=True)
+            probe = out / ".daw-os-write-test"
+            probe.write_bytes(b"")
+            probe.unlink()
+        except OSError as error:
+            raise Failed(f"Cannot write to {out}: {error.strerror}.")
+        if free(out) < OUT_NEEDS:
+            raise Failed(f"Only {free(out) / GIB:.1f} GiB free in {out}. The ISO needs about 5.")
+    step("preflight", "done", note)
+
+
+def check(project):
+    step("check", "running")
+    path = output([*NIX, "eval", "--raw", ".#packages.x86_64-linux.iso.drvPath"], cwd=project)
+    step("check", "done")
+    return path
+
+
+def read_dry_run(text):
+    """What `nix build --dry-run` says, as numbers."""
+    build = re.search(r"(\d+) derivations will be built", text) or re.search(r"(this) derivation will be built", text)
+    fetch = re.search(r"([\d.]+ [KMG]iB) download, ([\d.]+ [KMG]iB) unpacked", text)
+    listed = re.findall(r"^\s+(/nix/store/\S+\.drv)$", text, re.M)
+    heavy = [name for name, pattern in HEAVY.items() if any(re.search(pattern, path) for path in listed)]
+    return {
+        "build": 0 if not build else 1 if build.group(1) == "this" else int(build.group(1)),
+        "download": fetch.group(1) if fetch else "0 MiB",
+        "unpacked": fetch.group(2) if fetch else "0 MiB",
+        "heavy": heavy,
+    }
+
+
+def preview(project):
+    track(project)
+    check(project)
+    step("preview", "running")
+    done = subprocess.run([*NIX, "build", ".#iso", "--dry-run", "--no-link"], cwd=project, capture_output=True, text=True)
+    if done.returncode != 0:
+        print(done.stderr, flush=True)
+        raise Failed(explain(done.stderr))
+    result = read_dry_run(done.stderr)
+    result["free"] = free("/nix/store")
+    print(f"To download: {result['download']} ({result['unpacked']} unpacked). To build here: {result['build']} small parts.")
+    for name in result["heavy"]:
+        print(f"This compiles {name}, which can take hours.")
+    step("preview", "done")
+    tell(result=result)
+
+
+def build(project, target="iso", link="result-iso"):
+    step("build", "running")
+    process = subprocess.Popen([*NIX, "build", f".#{target}", "-o", link, "--print-build-logs"],
+                               cwd=project, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+    tail = []
+    for line in process.stdout:
+        print(line, end="", flush=True)
+        tail = (tail + [line])[-60:]
+    if process.wait() != 0:
+        raise Failed(explain("".join(tail)))
+    found = sorted((project / link / "iso").glob("*.iso"))
+    if len(found) != 1:
+        raise Failed("The build ended, but there is no ISO in it.")
+    step("build", "done")
+    return found[0].resolve()
+
+
+def tested_file(project, iso):
+    return project / ".studio" / "tests" / (iso.parts[3] if iso.parts[:3] == ("/", "nix", "store") else iso.name) / "result.json"
+
+
+def boot_test(project, iso, kind, override=False):
+    """Start the ISO that will be exported, in an emulator. Returns the entry for the record."""
+    if kind == "none":
+        step("test", "skipped", "not tested")
+        return {"run": False, "kind": "none", "passed": 0, "failed": 0, "overridden": False}
+    step("test", "running")
+    file = tested_file(project, iso)
+    result = None
+    if file.is_file():
+        earlier = json.loads(file.read_text())
+        # The same image was tested before. A quick test does not count as a full one.
+        if (kind == "quick" or not earlier["quick"]) and (override or not earlier["failed"]):
+            result = earlier
+            print("This exact image was tested before; using that result.", flush=True)
+    if result is None:
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.unlink(missing_ok=True)
+        ovmf = output([*NIX, "build", ".#ovmf", "--no-link", "--print-out-paths"], cwd=project).split()[0]
+        qemu = output([*NIX, "build", ".#qemu", "--no-link", "--print-out-paths"], cwd=project).split()[0]
+        argv = [sys.executable, "tests/smoke.py", str(iso), "--ovmf", ovmf, "--qemu", f"{qemu}/bin/qemu-system-x86_64",
+                "--out", str(file.parent), "--result", str(file)]
+        run(argv + (["--quick"] if kind == "quick" else []), cwd=project)
+        if not file.is_file():
+            raise Failed("The boot test stopped before it had a result.")
+        result = json.loads(file.read_text())
+    failed = [c["name"] for c in result["checks"] if not c["ok"]]
+    if failed and not override:
+        step("test", "failed", f"{len(failed)} of {len(result['checks'])} checks failed")
+        tell(blocked=failed, screenshots=str(file.parent))
+        raise Failed("The boot test failed, so nothing was exported: " + "; ".join(failed[:5]) + ".", BLOCKED)
+    note = f"{result['passed']} of {len(result['checks'])} checks passed"
+    step("test", "done", note + (", exported anyway" if failed else ""))
+    return {"run": True, "kind": "quick" if result["quick"] else "full", "firmware": result["firmware"],
+            "passed": result["passed"], "failed": result["failed"], "failedChecks": failed, "overridden": bool(failed)}
+
+
+def copy_checked(source, target):
+    """Copy under a temporary name, read it back, then rename. Returns SHA-256 and size."""
+    part = target.with_name(target.name + ".part")
+    try:
+        digest = hashlib.sha256()
+        with open(source, "rb") as src, open(part, "wb") as dst:
+            while chunk := src.read(8 << 20):
+                digest.update(chunk)
+                dst.write(chunk)
+            dst.flush()
+            os.fsync(dst.fileno())
+        again = hashlib.sha256()
+        with open(part, "rb") as src:
+            while chunk := src.read(8 << 20):
+                again.update(chunk)
+        if again.digest() != digest.digest():
+            raise Failed("The copy differs from the built image. Check the disk, then try again.")
+        os.replace(part, target)
+    except OSError as error:
+        raise Failed(f"The ISO could not be copied: {error.strerror}.")
+    finally:
+        part.unlink(missing_ok=True)
+    return digest.hexdigest(), target.stat().st_size
+
+
+def write(path, text):
+    temporary = path.with_name(path.name + ".part")
+    try:
+        temporary.write_text(text)
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def export(project, out, test, override, replace):
+    preflight(out)
+    step("save", "running")
+    track(project)
+    step("save", "done")
+    check(project)
+    iso = build(project)
+    target = out / iso.name
+    if target.exists() and not replace:
+        tell(exists=str(target))
+        raise Failed(f"{target} exists already. Give a new version number, or allow replacing it.", 4)
+    # The profile as it was built, in case someone saves during the test.
+    profile = json.loads((project / "profile.json").read_text())
+    outcome = boot_test(project, iso, test, override)
+    step("publish", "running")
+    sha256, size = copy_checked(iso, target)
+    step("publish", "done")
+    step("record", "running")
+    release = packages.locked(project)
+    record = {
+        "iso": target.name, "sha256": sha256, "bytes": size,
+        "built": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
+        "nixpkgs": release.get("name"), "nixpkgsRev": release.get("revision"),
+        "projectCommit": commit(project), "profile": profile, "test": outcome,
+    }
+    write(out / f"{target.name}.sha256", f"{sha256}  {target.name}\n")
+    write(out / f"{target.name}.json", json.dumps(record, indent=2, ensure_ascii=False) + "\n")
+    history.add(project, "export", record, folder=str(out))
+    step("record", "done")
+    print(f"ISO:      {target}\nChecksum: {target}.sha256\nRecord:   {target}.json", flush=True)
+    tell(result={"iso": str(target), "sha256": sha256, "bytes": size, "test": outcome})
+
+
+def candidate_folder(project):
+    return project / ".studio" / "candidate"
+
+
+def update(project, test):
+    """Newer packages in a copy of the project. The project itself does not change."""
+    preflight()
+    folder = candidate_folder(project)
+    if folder.exists():
+        shutil.rmtree(folder)
+    step("lock", "running")
+    shutil.copytree(project, folder, symlinks=True, ignore=shutil.ignore_patterns(
+        ".studio", ".git", "result*", "dist", "test-output", "__pycache__", "*.iso"))
+    if run([*NIX, "flake", "update", "--flake", f"path:{folder}"]) != 0:
+        raise Failed("Nix could not look for newer packages. Check the internet connection.")
+    before, after = packages.locked(project), packages.locked(folder)
+    if (project / "flake.lock").read_bytes() == (folder / "flake.lock").read_bytes():
+        shutil.rmtree(folder)
+        step("lock", "done", "nothing newer")
+        tell(result={"newer": False})
+        return
+    step("lock", "done", f"{before.get('name')} to {after.get('name')}")
+
+    def system(where):
+        return output([*NIX, "build", f"path:{where}#nixosConfigurations.iso.config.system.build.toplevel",
+                       "--no-link", "--print-out-paths"])
+
+    step("compare", "running")
+    changes = output([*NIX, "store", "diff-closures", system(project), system(folder)])
+    changes = re.sub(r"\x1b\[[0-9;]*m", "", changes).splitlines()
+    print("\n".join(changes), flush=True)
+    step("compare", "done", f"{len(changes)} packages changed")
+    iso = build(folder)
+    outcome = boot_test(project, iso, test, override=True)  # a failure is shown, not hidden
+    result = {"newer": True, "from": before, "to": after, "changes": changes, "test": outcome}
+    write(folder / "candidate.json", json.dumps(result))
+    tell(result=result)
+
+
+def keep(project):
+    folder = candidate_folder(project)
+    if not (folder / "candidate.json").is_file():
+        raise Failed("There is no update to keep.")
+    details = json.loads((folder / "candidate.json").read_text())
+    history.add(project, "before update", {"nixpkgs": packages.locked(project).get("name")})
+    write(project / "flake.lock", (folder / "flake.lock").read_text())
+    shutil.rmtree(folder)
+    return details
+
+
+def discard(project):
+    shutil.rmtree(candidate_folder(project), ignore_errors=True)
+
+
+def clean(project, keep_isos, yes):
+    old = history.old_isos(project, keep_isos)
+    for file in old:
+        print(f"old ISO: {file} ({file.stat().st_size / GIB:.1f} GiB)")
+    if not yes:
+        print("Nothing removed. Add --yes to remove these and unused files of Nix.")
+        return
+    before = free("/nix/store")
+    step("clean", "running")
+    for file in old:
+        for path in (file, file.with_name(file.name + ".sha256"), file.with_name(file.name + ".json")):
+            path.unlink(missing_ok=True)
+    for link in project.glob("result*"):
+        if link.is_symlink():
+            link.unlink()
+    if run([*NIX, "store", "gc"]) != 0:
+        raise Failed("Nix could not clean up. The last lines of the log say why.")
+    gained = max(0, free("/nix/store") - before)
+    step("clean", "done", f"{gained / GIB:.1f} GiB freed")
+    tell(result={"isos": [str(f) for f in old], "freed": gained})
+
+
+def main():
+    # Stop, from the page or Ctrl+C, must still run the clean-up of half-written files.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--project", type=Path, default=Path.cwd())
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("check", help="are the settings valid?")
+    commands.add_parser("preview", help="what would a build download and compile?")
+    sub = commands.add_parser("export", help="build, test and copy the ISO")
+    sub.add_argument("--out", type=Path, default=Path("dist"))
+    sub.add_argument("--test", choices=("full", "quick", "none"), default="full")
+    sub.add_argument("--override", action="store_true", help="export even when the boot test fails")
+    sub.add_argument("--replace", action="store_true", help="replace an ISO with the same name")
+    sub = commands.add_parser("update", help="try newer packages without changing the project")
+    sub.add_argument("--test", choices=("full", "quick", "none"), default="full")
+    commands.add_parser("keep", help="keep the update that was tried")
+    commands.add_parser("discard", help="throw it away")
+    sub = commands.add_parser("clean", help="remove old ISO files and unused files of Nix")
+    sub.add_argument("--keep", type=int, default=3)
+    sub.add_argument("--yes", action="store_true")
+    args = parser.parse_args()
+    project = args.project.resolve()
+    try:
+        if args.command == "check":
+            track(project)
+            check(project)
+        elif args.command == "preview":
+            preview(project)
+        elif args.command == "export":
+            export(project, (project / args.out).resolve(), args.test, args.override, args.replace)
+        elif args.command == "update":
+            track(project)
+            update(project, args.test)
+        elif args.command == "keep":
+            keep(project)
+        elif args.command == "discard":
+            discard(project)
+        elif args.command == "clean":
+            clean(project, args.keep, args.yes)
+    except Failed as error:
+        tell(error=str(error))
+        print(str(error), file=sys.stderr, flush=True)
+        return error.code
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

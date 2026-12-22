@@ -1,0 +1,150 @@
+#!/usr/bin/env bash
+# Install or update ISO DAW Builder on Linux, or inside WSL on Windows.
+#   install.sh [--target FOLDER] [--yes]
+# Run it again to update: your settings, pictures, programs and history stay.
+set -euo pipefail
+
+target="$HOME/iso-daw-builder"
+yes=false
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --target) target=$2; shift 2 ;;
+    --yes) yes=true; shift ;;
+    --source) source_dir=$2; shift 2 ;;
+    *) echo "unknown option: $1" >&2; exit 2 ;;
+  esac
+done
+source_dir=${source_dir:-$(cd "$(dirname "$0")/../.." && pwd)}
+
+say() { printf '%s\n' "$*"; }
+stop() { printf 'Stopped: %s\n' "$*" >&2; exit 1; }
+agree() {
+  $yes && return 0
+  local answer
+  read -r -p "$1 [y/N] " answer </dev/tty || return 1
+  [[ $answer == [yYjJ]* ]]
+}
+
+[ "$(uname -m)" = x86_64 ] || stop "this needs a 64-bit Intel or AMD computer."
+[ -f "$source_dir/flake.nix" ] && [ -f "$source_dir/tools/studio/studio.py" ] || stop "$source_dir does not hold the builder."
+case "$target" in
+  /mnt/[a-z]/*) stop "choose a folder in the Linux file system, such as ~/iso-daw-builder. Under /mnt a build is slow and fails." ;;
+esac
+[ "$(id -u)" != 0 ] || [ -n "${IDB_ALLOW_ROOT:-}" ] || stop "run this as your own user, not as root."
+
+# 1. Tools
+missing=()
+for tool in git python3 curl xz; do
+  command -v "$tool" >/dev/null || missing+=("$tool")
+done
+if [ ${#missing[@]} -gt 0 ]; then
+  command -v apt-get >/dev/null || stop "install these first: ${missing[*]}"
+  agree "These tools are missing: ${missing[*]}. Install them with apt?" || stop "nothing was changed."
+  sudo apt-get update
+  sudo apt-get install -y git python3 curl xz-utils
+fi
+python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))' || stop "Python 3.10 or newer is needed (Ubuntu 22.04 or newer has it)."
+
+# 2. Nix
+profile=/nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh
+single="$HOME/.nix-profile/etc/profile.d/nix.sh"
+for file in "$profile" "$single"; do
+  if ! command -v nix >/dev/null && [ -f "$file" ]; then
+    set +u; . "$file"; set -u
+  fi
+done
+if ! command -v nix >/dev/null; then
+  say "Nix builds the ISO. Its official installer from nixos.org makes a folder /nix and needs your password."
+  agree "Download and install Nix now?" || stop "nothing was changed."
+  script=$(mktemp)
+  curl --proto '=https' --tlsv1.2 -fsSL https://nixos.org/nix/install -o "$script"
+  if [ -d /run/systemd/system ]; then
+    sh "$script" --daemon --yes
+  else
+    # Without systemd (an older WSL setting) there is nothing to run the Nix service.
+    sh "$script" --no-daemon --yes
+  fi
+  rm -f "$script"
+fi
+
+# 3. The project
+mine=(profile.json payload branding)
+newer_lock() { # the lock with the newest packages wins
+  python3 - "$1" "$2" <<'PY'
+import json, sys
+def date(path):
+    try:
+        lock = json.load(open(path))
+        return lock["nodes"][lock["nodes"][lock["root"]]["inputs"]["nixpkgs"]]["locked"].get("lastModified", 0)
+    except (OSError, ValueError, KeyError):
+        return -1
+sys.exit(0 if date(sys.argv[1]) > date(sys.argv[2]) else 1)
+PY
+}
+commit() {
+  git -C "$target" add -A
+  git -C "$target" -c user.name="ISO DAW Builder" -c user.email=builder@localhost commit -q --allow-empty -m "$1"
+}
+
+kept=$(mktemp -d)
+trap 'rm -rf "$kept"' EXIT
+if [ -e "$target" ]; then
+  [ -f "$target/tools/studio/studio.py" ] || stop "$target exists and is something else. Choose another folder with --target."
+  [ "$(cd "$target" && pwd -P)" != "$(cd "$source_dir" && pwd -P)" ] || stop "that is the folder this installer runs from."
+  say "Updating $target. Your settings, pictures, programs and history stay."
+  [ -d "$target/.git" ] || git -C "$target" init -q
+  commit "Before the update of $(date +%F)" # everything can be found back in git
+  for item in "${mine[@]}"; do
+    [ ! -e "$target/$item" ] || cp -a "$target/$item" "$kept/"
+  done
+  ! newer_lock "$target/flake.lock" "$source_dir/flake.lock" || cp "$target/flake.lock" "$kept/"
+  # Files of the earlier version that the new one no longer has must go.
+  git -C "$target" ls-files -z | (cd "$target" && xargs -0 rm -f --)
+else
+  say "Installing in $target."
+  mkdir -p "$target"
+  git -C "$target" init -q
+fi
+(cd "$source_dir" && tar -cf - --exclude=./.git --exclude=./.studio --exclude='./result*' --exclude=./dist \
+  --exclude=./test-output --exclude=__pycache__ .) | tar -xf - -C "$target" --no-same-owner --no-same-permissions
+for item in "$kept"/*; do
+  [ -e "$item" ] || continue
+  rm -rf "${target:?}/$(basename "$item")"
+  cp -a "$item" "$target/"
+done
+# A copy that came through Windows has lost the Linux file rights, perhaps also the line endings.
+git -C "$target" add -A
+git -C "$target" ls-files -z | (cd "$target" && xargs -0 chmod 644 --)
+find "$target" -path "$target/.git" -prune -o -type f \( -name '*.sh' -o -name '*.py' -o -name '*.nix' -o -name '*.json' \) -not -path '*/.studio/*' -print0 \
+  | xargs -0 sed -i 's/\r$//'
+find "$target/scripts" "$target/installer/linux" -name '*.sh' -exec chmod 755 {} +
+git -C "$target" config core.fileMode true
+commit "ISO DAW Builder $(cat "$target/VERSION")"
+
+# 4. A command to start it
+mkdir -p "$HOME/.local/bin"
+printf '#!/bin/sh\nexec "%s/installer/linux/start.sh" "$@"\n' "$target" >"$HOME/.local/bin/iso-daw-builder"
+chmod 755 "$HOME/.local/bin/iso-daw-builder"
+if [ -z "${WSL_DISTRO_NAME:-}" ]; then
+  mkdir -p "$HOME/.local/share/applications"
+  cat >"$HOME/.local/share/applications/iso-daw-builder.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=ISO DAW Builder
+Comment=Edit DAW-OS and export a bootable ISO
+Exec=$HOME/.local/bin/iso-daw-builder --open
+Terminal=true
+Categories=Development;AudioVideo;
+EOF
+fi
+
+# 5. Hardware virtualisation makes the boot test take minutes instead of an hour
+if [ -e /dev/kvm ] && [ ! -w /dev/kvm ]; then
+  if agree "Let your user use hardware virtualisation, for a quick boot test?"; then
+    sudo usermod -aG kvm "$(id -un)"
+    say "This works after you log in again (on Windows: after 'wsl --shutdown')."
+  fi
+fi
+free=$(df -Pk "$target" | awk 'NR==2 {print int($4 / 1048576)}')
+[ "$free" -ge 40 ] || say "Note: only $free GiB is free. A first build uses about 20, and each ISO about 5."
+say "Ready. Start it with: ~/.local/bin/iso-daw-builder"

@@ -2,7 +2,8 @@
 { lib, pkgs, profile, ... }:
 let
   tuning = pkgs.callPackage ../pkgs/nixdaw-tuning { };
-  inherit (profile.tuning) dawMode tickless extraDaws;
+  inherit (profile.tuning) dawMode tickless extraDaws idlePolling;
+  maximum = profile.tuning.power == "maximum";
   realtime = profile.kernel == "realtime";
 
   latencyChecker = pkgs.makeDesktopItem {
@@ -24,20 +25,42 @@ in
   ]
   ++ lib.optional (!realtime) "preempt=full"
   # Stops the timer tick on a core that runs a single task. Off unless asked for.
-  ++ lib.optional tickless "nohz_full=all";
+  ++ lib.optional tickless "nohz_full=all"
+  ++ lib.optionals maximum [
+    "intel_idle.max_cstate=1" # Intel: light sleep (C1) only
+    "processor.max_cstate=1" # AMD and older processors
+    "usbcore.autosuspend=-1" # USB devices never sleep
+    "pcie_aspm.policy=performance" # no power saving on PCI Express links
+    "workqueue.power_efficient=0"
+    "nmi_watchdog=0" # one periodic interrupt less
+    "skew_tick=1" # cores do not all tick at the same moment
+  ]
+  ++ lib.optional idlePolling "idle=poll";
+
+  # Sound chips that fall asleep between takes click when they wake.
+  boot.extraModprobeConfig = lib.mkIf maximum ''
+    options snd_hda_intel power_save=0 power_save_controller=N
+    options snd_ac97_codec power_save=0
+  '';
 
   boot.kernel.sysctl = {
     "vm.swappiness" = 10; # keep samples and plugins in memory
     "vm.compaction_proactiveness" = 0; # no memory reshuffling in the background
   };
 
-  # With DAW mode the processor saves power as usual until a music program starts.
-  powerManagement.cpuFreqGovernor = lib.mkIf (!dawMode) (lib.mkDefault "performance");
+  # On "automatic" with DAW mode, the processor saves power as usual until a music
+  # program starts.
+  powerManagement.cpuFreqGovernor = lib.mkIf (maximum || !dawMode) (lib.mkDefault "performance");
+  # This service would set the processor back to "balanced".
+  services.power-profiles-daemon.enable = lib.mkIf maximum (lib.mkForce false);
 
-  environment.etc."nixdaw/dawmode.json".text = builtins.toJSON { extra = extraDaws; };
+  environment.etc."nixdaw/dawmode.json".text = builtins.toJSON {
+    extra = extraDaws;
+    always = maximum; # sound interrupts go first from the start
+  };
   environment.systemPackages = [ tuning latencyChecker pkgs.rt-tests ];
 
-  systemd.services.nixdaw-dawmode = lib.mkIf dawMode {
+  systemd.services.nixdaw-dawmode = lib.mkIf (dawMode || maximum) {
     description = "Tune the machine while a music program runs";
     wantedBy = [ "multi-user.target" ];
     serviceConfig = {

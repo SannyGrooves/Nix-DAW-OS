@@ -75,7 +75,9 @@ class Files(unittest.TestCase):
 
     def test_save_refuses_other_sections(self):
         with self.assertRaises(studio.Refused):
-            self.project.save({"audio": {"quantum": 32}})
+            self.project.save({"schema": 2})
+        with self.assertRaises(studio.Refused):
+            self.project.save({"weather": {}})
 
     def test_bad_value_leaves_the_file_untouched(self):
         before = (self.root / "profile.json").read_text()
@@ -158,7 +160,7 @@ class Server(unittest.TestCase):
         self.server = studio.make_server(
             self.root, token="secret", port=0,
             check_command=say + ["check", "0"],
-            export_command=lambda out: say + [out, "30" if out.endswith("slow") else "0"],
+            export_command=lambda out, *options: say + [out, "30" if out.endswith("slow") else "0"],
         )
         self.port = self.server.server_address[1]
         threading.Thread(target=self.server.serve_forever, daemon=True).start()

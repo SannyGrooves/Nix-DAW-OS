@@ -1,72 +1,58 @@
 #!/usr/bin/env python3
-"""DAW-OS Studio: brand the operating system and export a bootable ISO.
+"""DAW-OS Studio: edit the operating system and export a bootable ISO.
 
-A local web page over profile.json and the branding/ folder. It changes nothing else.
+A local web page over profile.json, branding/ and payload/. It keeps its own notes in
+.studio/ and never edits a .nix file.
 Start it with scripts/studio.sh and open the address it prints.
 """
 import argparse
 import collections
+import datetime
+import hashlib
 import hmac
+import io
 import json
 import os
 import re
 import secrets
 import signal
 import subprocess
+import sys
 import tempfile
 import threading
+import time
 import urllib.parse
+import zoneinfo
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-LIMIT = 10 * 1024 * 1024  # largest upload
+sys.path.insert(0, str(HERE))
+import history  # noqa: E402
+import packages  # noqa: E402
+import pipeline  # noqa: E402
+import rules  # noqa: E402
+import share  # noqa: E402
+from rules import Refused  # noqa: E402
 
-DEFAULTS = {
-    "name": "DAW-OS",
-    "version": "1.0",
-    "volumeId": "DAWOS",
-    "fileName": "daw-os",
-    "menuLabel": "Live",
-    "website": "https://github.com/SannyGrooves/Nix-DAW-OS",
-    "logo": "",
-    "wallpaper": "",
-    "bootImage": "",
-}
+LIMIT = 10 * 1024 * 1024  # largest picture or request
+BIG = 1024 * 1024 * 1024  # largest program or settings zip
+ZONES = zoneinfo.available_timezones()  # empty on a system without the time zone files
+SUPPORT_ENDS = {"26.11": "2027-06-30"}
 
-# Tools that can be put in the system tray of the image.
-TRAY = {"latencyChecker": True}
-
-# The same rules as lib/profile.nix, which has the final word.
-RULES = {
-    "name": (r"[A-Za-z0-9][A-Za-z0-9 ._-]{0,31}", "letters, digits, space . _ - only, at most 32"),
-    "version": (r"[A-Za-z0-9._-]{1,16}", "letters, digits . _ - only, at most 16"),
-    "volumeId": (r"[A-Z0-9_-]{1,32}", "capital letters, digits _ - only, at most 32"),
-    "fileName": (r"[A-Za-z0-9][A-Za-z0-9._-]{0,47}", "letters, digits . _ - only"),
-    "menuLabel": (r"[A-Za-z0-9 ._-]{0,32}", "letters, digits, space . _ - only, at most 32"),
-    "website": (r"(https://[A-Za-z0-9._~/-]{1,200})?", "empty, or an https:// address"),
-    "logo": (r"(logo\.(png|svg))?", "upload the logo instead"),
-    "wallpaper": (r"(wallpaper\.(png|jpg))?", "upload the picture instead"),
-    "bootImage": (r"(bootImage\.(png|jpg))?", "upload the picture instead"),
-}
+DEFAULTS = rules.BRANDING
 ASSETS = {"logo": ("png", "svg"), "wallpaper": ("png", "jpg"), "bootImage": ("png", "jpg")}
 TYPES = {"png": "image/png", "jpg": "image/jpeg", "svg": "image/svg+xml"}
-HOSTNAME = r"[A-Za-z0-9]([A-Za-z0-9-]{0,14}[A-Za-z0-9])?"
+# Names the page's first fields had before every setting got its path as a name.
+SHORT = {"theme.accent": "accent", "theme.mode": "mode", "name": "computerName"}
 
 
-class Refused(Exception):
-    def __init__(self, errors):
-        super().__init__(errors)
-        self.errors = errors
+def field(path):
+    return SHORT.get(path) or (path.removeprefix("branding.") if path.startswith("branding.") else path)
 
 
 def validate_branding(branding):
-    errors = {key: "unknown setting" for key in branding if key not in RULES}
-    for key, (pattern, message) in RULES.items():
-        value = branding.get(key, DEFAULTS[key])
-        if not isinstance(value, str) or not re.fullmatch(pattern, value):
-            errors[key] = message
-    return errors
+    return {field(path): message for path, message in rules.validate({"branding": branding}).items()}
 
 
 def sniff(data):
@@ -99,51 +85,97 @@ class Project:
         self.root = Path(root)
         self.profile = self.root / "profile.json"
         self.lock = threading.RLock()
+        self.checksums = {}
 
     def read(self):
         data = json.loads(self.profile.read_text())
-        data["branding"] = {**DEFAULTS, **data.get("branding", {})}
-        return data
+        return rules.complete(data)
 
     def _write(self, data):
         write_atomically(self.profile, (json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode())
 
     def save(self, changes):
+        """Merge the changes into the profile. One wrong value and nothing is saved."""
+        if not isinstance(changes, dict):
+            raise Refused({"request": "a group of settings"})
+        errors = {key: "this tool does not edit that" for key in changes if key not in rules.DEFAULTS or key in ("schema", "apps")}
         with self.lock:
-            errors = {key: "this tool does not edit that" for key in changes if key not in ("name", "branding", "theme", "tray")}
-            data = json.loads(self.profile.read_text())
-
-            if "branding" in changes:
-                branding = {**DEFAULTS, **data.get("branding", {}), **changes["branding"]}
-                errors.update(validate_branding(branding))
-                data["branding"] = branding
-
-            if "theme" in changes:
-                theme = changes["theme"]
-                errors.update({key: "unknown setting" for key in theme if key not in ("mode", "accent")})
-                if "mode" in theme and theme["mode"] not in ("dark", "light"):
-                    errors["mode"] = "dark or light"
-                if "accent" in theme and not re.fullmatch(r"#[0-9A-Fa-f]{6}", str(theme["accent"])):
-                    errors["accent"] = "a colour such as #0078D4"
-                data["theme"] = {**data.get("theme", {}), **theme}
-
-            if "tray" in changes:
-                tray = changes["tray"]
-                if not isinstance(tray, dict):
-                    errors["tray"] = "a list of tools that are on or off"
-                else:
-                    errors.update({key: "unknown setting" for key in tray if key not in TRAY})
-                    errors.update({key: "on or off" for key in TRAY if key in tray and not isinstance(tray[key], bool)})
-                    data["tray"] = {**data.get("tray", {}), **tray}
-
-            if "name" in changes:
-                if not re.fullmatch(HOSTNAME, str(changes["name"])):
-                    errors["computerName"] = "letters, digits and - only, at most 16"
-                data["name"] = changes["name"]
-
+            data = rules.merge(json.loads(self.profile.read_text()), changes)
+            errors.update({field(path): message for path, message in rules.validate(data).items()})
+            zone = data.get("locale", {}).get("timeZone")
+            if zone and "locale" in changes and "locale.timeZone" not in errors and ZONES and zone not in ZONES:
+                errors["locale.timeZone"] = "there is no such time zone"
             if errors:
                 raise Refused(errors)
             self._write(data)
+
+    def add_app(self, name, file, source, size):
+        """Put an uploaded program (a temporary file) in payload/ and in the Start menu."""
+        with self.lock:
+            data = json.loads(self.profile.read_text())
+            others = [app for app in data.get("apps", []) if app["file"] != file]
+            data["apps"] = others + [{"name": name, "file": file}]
+            problem = rules.apps(data["apps"])
+            if problem:
+                raise Refused({"app": problem})
+            with open(source, "rb") as start:
+                if start.read(2) != b"MZ":
+                    raise Refused({"app": "this is not a Windows program (.exe)"})
+            folder = self.root / "payload"
+            folder.mkdir(exist_ok=True)
+            os.chmod(source, 0o644)
+            os.replace(source, folder / file)
+            self._write(data)
+
+    def remove_app(self, file):
+        with self.lock:
+            data = json.loads(self.profile.read_text())
+            if file not in [app["file"] for app in data.get("apps", [])]:
+                raise Refused({"app": "no such program"})
+            data["apps"] = [app for app in data["apps"] if app["file"] != file]
+            self._write(data)
+            (self.root / "payload" / file).unlink(missing_ok=True)
+
+    def apps(self):
+        """The programs with their size and SHA-256. The checksum is kept until the file changes."""
+        found = []
+        for app in json.loads(self.profile.read_text()).get("apps", []):
+            path = self.root / "payload" / app["file"]
+            entry = {**app, "present": path.is_file()}
+            if entry["present"]:
+                stat = path.stat()
+                key = (str(path), stat.st_size, stat.st_mtime_ns)
+                if key not in self.checksums:
+                    digest = hashlib.sha256()
+                    with open(path, "rb") as file:
+                        while chunk := file.read(1 << 20):
+                            digest.update(chunk)
+                    self.checksums[key] = digest.hexdigest()
+                entry.update(bytes=stat.st_size, sha256=self.checksums[key])
+            found.append(entry)
+        return found
+
+    def load(self, source):
+        """Replace the settings by those in a zip. The old ones go into the history."""
+        with self.lock:
+            history.add(self.root, "before import", {})
+            self._write(share.unpack(self.root, source, sniff))
+
+    def warnings(self):
+        profile = json.loads(self.profile.read_text())
+        listed = {app["file"] for app in profile.get("apps", [])}
+        folder = self.root / "payload"
+        there = {p.name for p in folder.iterdir() if p.suffix.lower() == ".exe"} if folder.is_dir() else set()
+        found = [f"{name} is in the list of programs, but its file is missing." for name in sorted(listed - there)]
+        found += [f"{name} is in payload/ but not in the list, so it is not on the image." for name in sorted(there - listed)]
+        ends = SUPPORT_ENDS.get(".".join(packages.locked(self.root).get("name", "").removeprefix("nixos-").split(".")[:2]))
+        if ends:
+            days = (datetime.date.fromisoformat(ends) - datetime.date.today()).days
+            if days < 60:
+                found.append(f"Security updates for this NixOS release {'end' if days >= 0 else 'ended'} on {ends}. Move to the next release.")
+        if profile.get("audio", {}).get("server") == "jack2":
+            found.append("With jack2 only JACK programs have sound: no browser, no system sounds.")
+        return found
 
     def _set_key(self, kind, value):
         data = json.loads(self.profile.read_text())
@@ -176,7 +208,7 @@ class Project:
         if kind not in ASSETS:
             return None
         name = self.read()["branding"].get(kind, "")
-        if not name or not re.fullmatch(RULES[kind][0], name):
+        if not name or rules.RULES[f"branding.{kind}"](name):
             return None
         path = self.root / "branding" / name
         return path if path.is_file() else None
@@ -199,8 +231,9 @@ class Job:
         self.process = None
         self.kind = self.out = None
         self.code = None
-        self.cancelled = False
+        self.cancelled, self.started = False, None
         self.log = collections.deque(maxlen=400)
+        self.steps, self.outcome = [], {}
 
     def running(self):
         return self.process is not None and self.code is None
@@ -211,6 +244,7 @@ class Job:
                 return False
             self.kind, self.out, self.code, self.cancelled = kind, out, None, False
             self.log.clear()
+            self.steps, self.outcome, self.started = [], {}, time.time()
             try:
                 self.process = subprocess.Popen(
                     argv, cwd=self.root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -227,8 +261,26 @@ class Job:
     def _follow(self, process):
         with process.stdout:
             for line in process.stdout:
-                self.log.append(line.rstrip("\n"))
+                if line.startswith("::"):
+                    self._progress(line[2:])
+                else:
+                    self.log.append(line.rstrip("\n"))
         self.code = process.wait()
+
+    def _progress(self, line):
+        """A line from pipeline.py: the state of a step, or part of the outcome."""
+        try:
+            message = json.loads(line)
+        except ValueError:
+            return
+        if "step" not in message:
+            self.outcome.update(message)
+            return
+        for known in self.steps:
+            if known["step"] == message["step"]:
+                known.update(message)
+                return
+        self.steps.append(message)
 
     def cancel(self):
         with self.lock:
@@ -242,7 +294,8 @@ class Job:
     def state(self):
         return {
             "running": self.running(), "kind": self.kind, "out": self.out,
-            "code": self.code, "cancelled": self.cancelled, "log": "\n".join(self.log),
+            "code": self.code, "cancelled": self.cancelled, "log": "\n".join(list(self.log)),
+            "steps": [dict(s) for s in self.steps], "outcome": dict(self.outcome), "started": self.started,
         }
 
 
@@ -294,12 +347,81 @@ class Handler(BaseHTTPRequestHandler):
             return None
         return self.rfile.read(length)
 
+    def big_body(self):
+        """Write a large upload straight to a file. Returns its path, or None when too large."""
+        length = int(self.headers.get("Content-Length") or 0)
+        if length > BIG:
+            return None
+        folder = self.server.project.root / ".studio"
+        folder.mkdir(exist_ok=True)
+        handle, name = tempfile.mkstemp(dir=folder, prefix="upload-")
+        try:
+            with os.fdopen(handle, "wb") as out:
+                while length:
+                    chunk = self.rfile.read(min(length, 1 << 20))
+                    if not chunk:
+                        raise ValueError("the upload stopped half way")
+                    out.write(chunk)
+                    length -= len(chunk)
+        except BaseException:
+            os.unlink(name)
+            raise
+        return name
+
+    def upload(self, path, query):
+        name = self.big_body()
+        if name is None:
+            self.close_connection = True
+            return self.answer(413, {"errors": {"file": "larger than 1 GB"}})
+        try:
+            if path == "/api/payload":
+                self.server.project.add_app(query.get("name", [""])[0], query.get("file", [""])[0], name, os.path.getsize(name))
+            else:
+                self.server.project.load(name)
+            return self.answer(200, {})
+        finally:
+            if os.path.exists(name):
+                os.unlink(name)
+
+    def state(self):
+        project, job = self.server.project, self.server.job
+        profile = project.read()
+        project_history = history.entries(project.root)
+        candidate = project.root / ".studio" / "candidate" / "candidate.json"
+        return {
+            "profile": profile,
+            # Older names for the first settings the page had.
+            "branding": profile["branding"], "theme": profile["theme"], "name": profile["name"], "tray": profile["tray"],
+            "apps": project.apps(),
+            "release": {**packages.locked(project.root)},
+            "warnings": project.warnings(),
+            "history": project_history[:100],
+            "candidate": json.loads(candidate.read_text()) if candidate.is_file() else None,
+            "packages": {"state": self.server.index.state(), "error": self.server.index.error},
+            "zones": sorted(ZONES),
+            "kvm": os.access("/dev/kvm", os.R_OK | os.W_OK),
+            "defaultOut": default_out(project.root),
+            "job": job.state(),
+        }
+
     def handle_one(self, method):
         if not self.allowed():
             return self.answer(403, {"errors": {"access": "open the address the tool printed"}})
         path = urllib.parse.urlsplit(self.path).path
+        query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
         project, job = self.server.project, self.server.job
         data = b""
+        busy = {"errors": {"job": "wait until the running job is finished, or stop it"}}
+        if method == "POST" and path in ("/api/payload", "/api/import"):
+            try:
+                if job.running():
+                    self.close_connection = True
+                    return self.answer(409, busy)
+                return self.upload(path, query)
+            except Refused as error:
+                return self.answer(400, {"errors": error.errors})
+            except (ValueError, OSError) as error:
+                return self.answer(400, {"errors": {"file": str(error)}})
         if method in ("PUT", "POST"):
             data = self.body()
             if data is None:
@@ -309,15 +431,7 @@ class Handler(BaseHTTPRequestHandler):
             if method == "GET" and path == "/":
                 return self.answer(200, (HERE / "static" / "index.html").read_bytes(), "text/html; charset=utf-8")
             if method == "GET" and path == "/api/state":
-                profile = project.read()
-                return self.answer(200, {
-                    "branding": profile["branding"],
-                    "theme": {"mode": "dark", "accent": "#0078D4", **profile.get("theme", {})},
-                    "name": profile.get("name", "daw-os"),
-                    "tray": {**TRAY, **profile.get("tray", {})},
-                    "defaultOut": default_out(project.root),
-                    "job": job.state(),
-                })
+                return self.answer(200, self.state())
             if method == "GET" and path.startswith("/asset/"):
                 found = project.asset(path.removeprefix("/asset/"))
                 if not found:
@@ -337,18 +451,72 @@ class Handler(BaseHTTPRequestHandler):
             if method == "POST" and path == "/api/job/cancel":
                 job.cancel()
                 return self.answer(200, {})
+            if method == "GET" and path == "/api/packages":
+                index = self.server.index
+                index.prepare()
+                return self.answer(200, {"state": index.state(), "error": index.error, "found": index.search(query.get("q", [""])[0])})
+            if method == "GET" and path == "/api/settings.zip":
+                packed = io.BytesIO()
+                share.pack(project.root, packed)
+                name = project.read()["branding"]["fileName"]
+                return self.answer(200, packed.getvalue(), "application/zip",
+                                   [("Content-Disposition", f'attachment; filename="{name}-settings.zip"')])
+            if method == "GET" and path.startswith("/api/shots/"):
+                return self.shot(path.removeprefix("/api/shots/"))
+            if method == "DELETE" and path == "/api/payload":
+                project.remove_app(query.get("file", [""])[0])
+                return self.answer(200, {})
+            if method == "POST" and path == "/api/restore":
+                if job.running():
+                    return self.answer(409, busy)
+                history.restore(project.root, str(json.loads(data).get("id", "")))
+                return self.answer(200, {})
             if method == "POST" and path == "/api/check":
                 return self.begin("check", self.server.check_command, None)
+            if method == "POST" and path == "/api/preview":
+                return self.begin("preview", self.server.job_command("preview"), None)
             if method == "POST" and path == "/api/export":
-                out = str(json.loads(data).get("out", ""))
+                wanted = json.loads(data)
+                out = str(wanted.get("out", ""))
                 if not os.path.isabs(out):
                     raise Refused({"out": "give a full folder path, such as /home/you/isos"})
-                return self.begin("export", self.server.export_command(out), out)
+                return self.begin("export", self.server.export_command(out, *self.export_options(wanted)), out)
+            if method == "POST" and path == "/api/update":
+                return self.begin("update", self.server.job_command("update", *self.test_option(json.loads(data))), None)
+            if method == "POST" and path in ("/api/update/keep", "/api/update/discard"):
+                kind = path.rsplit("/", 1)[1]
+                return self.begin(kind, self.server.job_command(kind), None)
+            if method == "POST" and path == "/api/clean":
+                keep = json.loads(data).get("keep", 3)
+                if type(keep) is not int or not 0 <= keep <= 100:
+                    raise Refused({"keep": "a whole number from 0 to 100"})
+                return self.begin("clean", self.server.job_command("clean", "--keep", str(keep), "--yes"), None)
+            if method == "GET" and path == "/api/clean":
+                keep = int(query.get("keep", ["3"])[0])
+                return self.answer(200, {"isos": [{"path": str(f), "bytes": f.stat().st_size} for f in history.old_isos(project.root, keep)]})
             return self.answer(404, {})
         except Refused as error:
             return self.answer(400, {"errors": error.errors})
         except (ValueError, AttributeError) as error:  # bad JSON, or not an object
             return self.answer(400, {"errors": {"request": str(error)}})
+
+    @staticmethod
+    def test_option(wanted):
+        test = wanted.get("test", "full")
+        if test not in ("full", "quick", "none"):
+            raise Refused({"test": "full, quick or none"})
+        return ["--test", test]
+
+    def export_options(self, wanted):
+        options = self.test_option(wanted)
+        return options + [f"--{name}" for name in ("override", "replace") if wanted.get(name) is True]
+
+    def shot(self, name):
+        """A screenshot of the last boot test of an image: FOLDER/NAME.png."""
+        folder = self.server.project.root / ".studio" / "tests"
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*/[a-z-]+\.png", name) or not (folder / name).is_file():
+            return self.answer(404, {})
+        return self.answer(200, (folder / name).read_bytes(), "image/png")
 
     def begin(self, kind, argv, out):
         if self.server.job.running():
@@ -371,29 +539,45 @@ class Handler(BaseHTTPRequestHandler):
         self.handle_one("DELETE")
 
 
-CHECK = ["nix", "--extra-experimental-features", "nix-command flakes",
-         "eval", "--raw", ".#packages.x86_64-linux.iso.drvPath"]
+def job_command(root, *arguments):
+    return [sys.executable, "-u", str(HERE / "pipeline.py"), "--project", str(root), *arguments]
 
 
-def make_server(root, token, port=8642, check_command=None, export_command=None):
+def make_server(root, token, port=8642, check_command=None, export_command=None, job_commands=None):
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     server.daemon_threads = True
     server.token = token
     server.project = Project(root)
+    server.index = packages.Index(root)
     server.job = Job(Path(root))
-    server.check_command = check_command or CHECK
-    server.export_command = export_command or (lambda out: ["bash", "scripts/build-iso.sh", out])
+    server.job_command = job_commands or (lambda *arguments: job_command(root, *arguments))
+    server.check_command = check_command or server.job_command("check")
+    server.export_command = export_command or (lambda out, *options: server.job_command("export", "--out", out, *options))
     return server
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--port", type=int, default=8642)
+    parser.add_argument("--address-file", help="write the address to this file, for the Windows shortcut")
     parser.add_argument("--project", default=str(HERE.parents[1]), help="folder that holds profile.json")
     args = parser.parse_args()
     server = make_server(args.project, secrets.token_urlsafe(18), args.port)
-    print(f"Open in your browser:  http://127.0.0.1:{server.server_address[1]}/?token={server.token}")
+    address = f"http://127.0.0.1:{server.server_address[1]}/?token={server.token}"
+    if args.address_file:
+        # The address holds the token, so only this user may read it.
+        handle = os.open(args.address_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(handle, "w") as out:
+            out.write(address + "\n")
+    print(f"Open in your browser:  {address}")
     print("Press Ctrl+C to stop.", flush=True)
+
+    def stop(*_):
+        raise KeyboardInterrupt
+
+    # Closing the window, or stopping the service, must not leave a build running.
+    for name in ("SIGTERM", "SIGHUP"):
+        signal.signal(getattr(signal, name), stop)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

@@ -1,0 +1,169 @@
+"""What profile.json may hold. The same rules as lib/profile.nix, which has the final word."""
+import re
+
+BRANDING = {
+    "name": "DAW-OS",
+    "version": "1.0",
+    "volumeId": "DAWOS",
+    "fileName": "daw-os",
+    "menuLabel": "Live",
+    "website": "https://github.com/SannyGrooves/Nix-DAW-OS",
+    "logo": "",
+    "wallpaper": "",
+    "bootImage": "",
+}
+
+DEFAULTS = {
+    "schema": 1,
+    "name": "daw-os",
+    "kernel": "default",
+    "theme": {"mode": "dark", "accent": "#0078D4"},
+    "locale": {"timeZone": "Europe/Amsterdam", "language": "en_US", "keyboard": "us"},
+    "taskbar": {"pinned": ["org.kde.dolphin", "firefox", "org.kde.konsole", "systemsettings"]},
+    "audio": {
+        "server": "pipewire", "jackDevice": "hw:0", "rate": 48000, "quantum": 128, "daws": ["ardour"],
+        "plugins": ["lsp-plugins", "calf", "surge-xt", "x42-plugins", "dragonfly-reverb"],
+    },
+    "tuning": {"power": "maximum", "idlePolling": False, "dawMode": True, "tickless": False, "extraDaws": []},
+    "tray": {"latencyChecker": True},
+    "windows": {"enable": True, "vstBridge": True},
+    "branding": BRANDING,
+    "packages": [],
+    "unfree": False,
+    "apps": [],
+    "iso": {"compression": "release"},
+}
+
+
+class Refused(Exception):
+    def __init__(self, errors):
+        super().__init__(errors)
+        self.errors = errors
+
+
+def text(pattern, message):
+    return lambda value: None if isinstance(value, str) and re.fullmatch(pattern, value) else message
+
+
+def one_of(*values):
+    # `True == 1` in Python, so compare the type as well.
+    ok = lambda value: any(type(value) is type(v) and value == v for v in values)
+    return lambda value: None if ok(value) else "one of: " + ", ".join(map(str, values))
+
+
+def switch(value):
+    return None if isinstance(value, bool) else "on or off"
+
+
+def number(low, high):
+    ok = lambda value: type(value) is int and low <= value <= high
+    return lambda value: None if ok(value) else f"a whole number from {low} to {high}"
+
+
+def names(pattern, message, most=200):
+    def rule(value):
+        if not isinstance(value, list) or len(value) > most:
+            return f"a list of at most {most}"
+        bad = [v for v in value if not isinstance(v, str) or not re.fullmatch(pattern, v)]
+        if bad:
+            return f"{message}: {bad[0]}"
+        if len(set(value)) != len(value):
+            return "the same name is in the list twice"
+        return None
+    return rule
+
+
+PACKAGE = r"[A-Za-z0-9_][A-Za-z0-9_+.-]{0,79}"
+APP_NAME = r"[A-Za-z0-9][A-Za-z0-9 ._+-]{0,47}"
+APP_FILE = r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}\.[eE][xX][eE]"
+
+
+def apps(value):
+    if not isinstance(value, list):
+        return "a list of programs"
+    for app in value:
+        if not isinstance(app, dict) or set(app) != {"name", "file"}:
+            return "each program needs a name and a file"
+        if not isinstance(app["name"], str) or not re.fullmatch(APP_NAME, app["name"]):
+            return "menu name: letters, digits, space . _ + - only, at most 48"
+        if not isinstance(app["file"], str) or not re.fullmatch(APP_FILE, app["file"]):
+            return "file name: letters, digits . _ - only, ending in .exe"
+    files = [app["file"].lower() for app in value]
+    return "two programs use the same file" if len(set(files)) != len(files) else None
+
+
+RULES = {
+    "schema": one_of(1),
+    "name": text(r"[A-Za-z0-9]([A-Za-z0-9-]{0,14}[A-Za-z0-9])?", "letters, digits and - only, at most 16"),
+    "kernel": one_of("default", "latest", "realtime"),
+    "theme.mode": one_of("dark", "light"),
+    "theme.accent": text(r"#[0-9A-Fa-f]{6}", "a colour such as #0078D4"),
+    "locale.timeZone": text(r"[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+){0,2}", "a name such as Europe/Amsterdam"),
+    "locale.language": text(r"[a-z]{2,3}_[A-Z]{2}", "a code such as en_US or nl_NL"),
+    "locale.keyboard": text(r"[a-z]{2,8}(:[a-z0-9_-]{1,24})?", "a layout such as us, de or us:intl"),
+    "taskbar.pinned": names(PACKAGE, "not a program name", 12),
+    "audio.server": one_of("pipewire", "jack2"),
+    "audio.jackDevice": text(r"hw:[A-Za-z0-9_]{1,32}(,[0-9]{1,2})?", "a sound card such as hw:0"),
+    "audio.rate": one_of(44100, 48000, 88200, 96000, 176400, 192000),
+    "audio.quantum": number(32, 2048),
+    "audio.daws": names(PACKAGE, "not a package name"),
+    "audio.plugins": names(PACKAGE, "not a package name"),
+    "tuning.power": one_of("maximum", "automatic"),
+    "tuning.idlePolling": switch,
+    "tuning.dawMode": switch,
+    "tuning.tickless": switch,
+    "tuning.extraDaws": names(r"[A-Za-z0-9._-]{1,64}", "not a program name"),
+    "tray.latencyChecker": switch,
+    "windows.enable": switch,
+    "windows.vstBridge": switch,
+    "branding.name": text(r"[A-Za-z0-9][A-Za-z0-9 ._-]{0,31}", "letters, digits, space . _ - only, at most 32"),
+    "branding.version": text(r"[A-Za-z0-9._-]{1,16}", "letters, digits . _ - only, at most 16"),
+    "branding.volumeId": text(r"[A-Z0-9_-]{1,32}", "capital letters, digits _ - only, at most 32"),
+    "branding.fileName": text(r"[A-Za-z0-9][A-Za-z0-9._-]{0,47}", "letters, digits . _ - only"),
+    "branding.menuLabel": text(r"[A-Za-z0-9 ._-]{0,32}", "letters, digits, space . _ - only, at most 32"),
+    "branding.website": text(r"(https://[A-Za-z0-9._~/-]{1,200})?", "empty, or an https:// address"),
+    "branding.logo": text(r"(logo\.(png|svg))?", "upload the logo instead"),
+    "branding.wallpaper": text(r"(wallpaper\.(png|jpg))?", "upload the picture instead"),
+    "branding.bootImage": text(r"(bootImage\.(png|jpg))?", "upload the picture instead"),
+    "packages": names(PACKAGE, "not a package name"),
+    "unfree": switch,
+    "apps": apps,
+    "iso.compression": one_of("release", "fast"),
+}
+
+
+def merge(base, changes):
+    """`changes` over `base`. Lists and plain values replace, sections merge."""
+    result = dict(base)
+    for key, value in changes.items():
+        both = isinstance(result.get(key), dict) and isinstance(value, dict)
+        result[key] = merge(result[key], value) if both else value
+    return result
+
+
+def flatten(data, prefix=""):
+    for key, value in data.items():
+        if isinstance(value, dict) and prefix == "" and isinstance(DEFAULTS.get(key), dict):
+            yield from flatten(value, key + ".")
+        else:
+            yield prefix + key, value
+
+
+def validate(profile):
+    """Every problem in a complete profile, as {"audio.rate": "message"}."""
+    if not isinstance(profile, dict):
+        return {"profile": "not a settings file"}
+    errors = {}
+    for key, default in DEFAULTS.items():
+        if isinstance(default, dict) and not isinstance(profile.get(key, {}), dict):
+            errors[key] = "a group of settings"
+    for path, value in flatten({k: v for k, v in profile.items() if k not in errors}):
+        rule = RULES.get(path)
+        problem = rule(value) if rule else "unknown setting"
+        if problem:
+            errors[path] = problem
+    return errors
+
+
+def complete(profile):
+    return merge(DEFAULTS, profile)

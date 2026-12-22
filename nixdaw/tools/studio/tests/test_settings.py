@@ -1,0 +1,259 @@
+"""Settings, programs, package search, history and sharing. No Nix and no network."""
+import io
+import json
+import re
+import subprocess
+import tempfile
+import threading
+import time
+import unittest
+import urllib.error
+import urllib.parse
+import urllib.request
+import zipfile
+from pathlib import Path
+
+import test_studio  # noqa: F401  (puts the tool on the path)
+import history
+import packages
+import rules
+import share
+import studio
+
+REPO = Path(__file__).resolve().parents[3]
+EXE = b"MZ" + b"\0" * 40
+
+
+class Rules(unittest.TestCase):
+    def test_the_defaults_and_the_project_profile_are_valid(self):
+        self.assertEqual(rules.validate(rules.DEFAULTS), {})
+        self.assertEqual(rules.validate(json.loads((REPO / "profile.json").read_text())), {})
+
+    def test_every_setting_has_a_rule_and_is_known_to_nix(self):
+        paths = {path for path, _ in rules.flatten(rules.DEFAULTS)}
+        self.assertEqual(paths, set(rules.RULES))
+        nix = (REPO / "lib/profile.nix").read_text()
+        for path in paths:
+            self.assertRegex(nix, rf"\b{re.escape(path.rsplit('.', 1)[-1])}\b", path)
+
+    def test_wrong_values_are_named_by_their_path(self):
+        for path, wrong in [
+            ("audio.quantum", "lots"), ("audio.quantum", 16), ("audio.quantum", True), ("audio.quantum", 128.0), ("audio.rate", 22050),
+            ("audio.server", "oss"), ("audio.jackDevice", "hw:0; reboot"), ("audio.daws", "ardour"), ("audio.plugins", ["a b"]),
+            ("tuning.power", "turbo"), ("tuning.dawMode", 1), ("tuning.extraDaws", ["a/b"]), ("kernel", "zen"), ("windows.enable", "yes"),
+            ("packages", ["x", "x"]), ("unfree", None), ("iso.compression", "none"), ("locale.language", "Dutch"),
+            ("locale.keyboard", "us'"), ("locale.timeZone", "../etc/passwd"), ("taskbar.pinned", ["a"] * 13),
+        ]:
+            section, _, key = path.partition(".")
+            profile = rules.merge(rules.DEFAULTS, {section: {key: wrong}} if key else {section: wrong})
+            self.assertEqual(list(rules.validate(profile)), [path], f"{path} = {wrong!r}")
+
+    def test_a_section_that_is_no_section(self):
+        self.assertIn("audio", rules.validate({"audio": 5}))
+        self.assertIn("profile", rules.validate([]))
+
+    def test_programs_need_a_safe_name_and_file(self):
+        good = {"name": "My Synth", "file": "synth.exe"}
+        self.assertIsNone(rules.apps([good]))
+        for bad in [{"name": "x"}, {**good, "file": "../x.exe"}, {**good, "file": "x.sh"}, {**good, "name": "a\nExec=b"}, {**good, "icon": "x"}]:
+            self.assertIsNotNone(rules.apps([bad]), bad)
+        self.assertIsNotNone(rules.apps([good, {**good, "file": "SYNTH.exe"}]))
+
+
+class Tool(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        (self.root / "profile.json").write_text(json.dumps(test_studio.PROFILE))
+        self.server = studio.make_server(self.root, token="secret", port=0,
+                                         check_command=["true"], export_command=lambda out, *o: ["echo", *o],
+                                         job_commands=lambda *a: ["echo", *a])
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.tmp.cleanup()
+
+    def ask(self, method, path, body=None, **query):
+        if query:
+            path += "?" + urllib.parse.urlencode(query)
+        body = json.dumps(body).encode() if isinstance(body, (dict, list)) else body
+        request = urllib.request.Request(f"http://127.0.0.1:{self.server.server_address[1]}{path}", data=body, method=method,
+                                         headers={"X-Studio-Token": "secret"})
+        try:
+            with urllib.request.urlopen(request, timeout=10) as answer:
+                data = answer.read()
+                return answer.status, json.loads(data) if answer.headers["Content-Type"] == "application/json" else data
+        except urllib.error.HTTPError as error:
+            return error.code, json.loads(error.read())
+
+    def saved(self):
+        return json.loads((self.root / "profile.json").read_text())
+
+    def test_every_setting_makes_the_round_trip(self):
+        changes = {"kernel": "latest", "audio": {"rate": 96000, "quantum": 256, "server": "jack2", "jackDevice": "hw:PCH", "daws": ["reaper"], "plugins": []},
+                   "tuning": {"power": "automatic", "idlePolling": True, "dawMode": False, "tickless": True, "extraDaws": ["bitwig-studio"]},
+                   "windows": {"enable": False, "vstBridge": False}, "iso": {"compression": "fast"}, "packages": ["obs-studio"], "unfree": True,
+                   "locale": {"timeZone": "Europe/Brussels", "language": "nl_NL", "keyboard": "us:intl"}, "taskbar": {"pinned": ["firefox"]}}
+        self.assertEqual(self.ask("PUT", "/api/profile", changes), (200, {}))
+        profile = self.ask("GET", "/api/state")[1]["profile"]
+        for section, value in changes.items():
+            self.assertEqual({**profile[section], **value} if isinstance(value, dict) else value, profile[section], section)
+
+    def test_one_wrong_value_saves_nothing(self):
+        before = self.saved()
+        status, answer = self.ask("PUT", "/api/profile", {"audio": {"rate": 96000, "quantum": "lots"}})
+        self.assertEqual((status, list(answer["errors"])), (400, ["audio.quantum"]))
+        self.assertEqual(self.saved(), before)
+
+    def test_a_time_zone_that_does_not_exist(self):
+        if studio.ZONES:
+            self.assertEqual(self.ask("PUT", "/api/profile", {"locale": {"timeZone": "Europe/Atlantis"}})[0], 400)
+
+    def test_a_program_is_added_shown_and_removed(self):
+        self.assertEqual(self.ask("POST", "/api/payload", EXE, name="My Synth", file="synth.exe")[0], 200)
+        app = self.ask("GET", "/api/state")[1]["apps"][0]
+        self.assertEqual((app["name"], app["bytes"], len(app["sha256"])), ("My Synth", len(EXE), 64))
+        self.assertEqual(self.saved()["apps"], [{"name": "My Synth", "file": "synth.exe"}])
+        self.assertEqual(self.ask("DELETE", "/api/payload", file="synth.exe")[0], 200)
+        self.assertEqual((self.saved()["apps"], (self.root / "payload/synth.exe").exists()), ([], False))
+
+    def test_a_refused_program_leaves_nothing_behind(self):
+        for body, name, file in [(b"#!/bin/sh", "x", "x.exe"), (EXE, "x", "../x.exe"), (EXE, "x\ny", "x.exe"), (EXE, "x", "x.sh")]:
+            self.assertEqual(self.ask("POST", "/api/payload", body, name=name, file=file)[0], 400)
+        self.assertNotIn("apps", self.saved())
+        self.assertEqual([p.name for p in (self.root / ".studio").iterdir()], [])
+        self.assertFalse((self.root.parent / "x.exe").exists())
+
+    def test_removing_a_file_outside_the_list_is_refused(self):
+        self.assertEqual(self.ask("DELETE", "/api/payload", file="../profile.json")[0], 400)
+        self.assertTrue((self.root / "profile.json").exists())
+
+    def test_settings_zip_round_trip(self):
+        self.ask("POST", "/api/payload", EXE, name="My Synth", file="synth.exe")
+        self.ask("POST", "/api/asset/logo", test_studio.PNG)
+        packed = self.ask("GET", "/api/settings.zip")[1]
+        self.ask("DELETE", "/api/payload", file="synth.exe")
+        self.ask("PUT", "/api/profile", {"audio": {"quantum": 1024}})
+        self.assertEqual(self.ask("POST", "/api/import", packed), (200, {}))
+        self.assertEqual((self.saved()["audio"]["quantum"], self.saved()["apps"][0]["file"]), (256, "synth.exe"))
+        self.assertEqual((self.root / "payload/synth.exe").read_bytes(), EXE)
+        self.assertEqual(history.entries(self.root)[0]["kind"], "before import")
+
+    def test_harmful_or_broken_zips_change_nothing(self):
+        def packed(**files):
+            data = io.BytesIO()
+            with zipfile.ZipFile(data, "w") as archive:
+                for name, content in files.items():
+                    archive.writestr(name.replace("__", "/").replace("_dot_", "."), content)
+            return data.getvalue()
+        good = json.dumps(test_studio.PROFILE)
+        before = self.saved()
+        link = io.BytesIO()
+        with zipfile.ZipFile(link, "w") as archive:
+            archive.writestr("profile.json", good)
+            info = zipfile.ZipInfo("payload/a.exe")
+            info.external_attr = 0o120777 << 16
+            archive.writestr(info, "/etc/passwd")
+        for data in [b"not a zip", packed(profile_dot_json="{"), packed(profile_dot_json=good, **{"../evil.exe": EXE}),
+                     packed(profile_dot_json=good, **{"modules/x.nix": "x"}), packed(**{"payload/a.exe": EXE}), link.getvalue(),
+                     packed(profile_dot_json=json.dumps({**test_studio.PROFILE, "apps": [{"name": "a", "file": "a.exe"}]})),
+                     packed(profile_dot_json=json.dumps({"audio": {"quantum": 1}}))]:
+            self.assertEqual(self.ask("POST", "/api/import", data)[0], 400)
+        self.assertEqual(self.saved(), before)
+        self.assertFalse((self.root / "payload").exists())
+
+    def test_options_of_the_jobs_are_checked(self):
+        for path, body in [("/api/export", {"out": "/x", "test": "maybe"}), ("/api/update", {"test": 1}), ("/api/clean", {"keep": -1}), ("/api/clean", {"keep": "3; x"})]:
+            self.assertEqual(self.ask("POST", path, body)[0], 400, path)
+        self.assertEqual(self.ask("POST", "/api/export", {"out": "/x", "test": "quick", "override": True, "replace": "yes"})[0], 202)
+        time.sleep(0.3)
+        self.assertEqual(self.ask("GET", "/api/job")[1]["log"], "--test quick --override")
+
+    def test_screenshots_stay_inside_their_folder(self):
+        for name in ["../../profile.json", "a/../../x.png", "a/b.json"]:
+            self.assertEqual(self.ask("GET", "/api/shots/" + name)[0], 404)
+
+    def test_warnings_name_missing_and_unused_programs(self):
+        self.ask("POST", "/api/payload", EXE, name="A", file="a.exe")
+        (self.root / "payload/a.exe").unlink()
+        (self.root / "payload/b.exe").write_bytes(EXE)
+        text = " ".join(self.ask("GET", "/api/state")[1]["warnings"])
+        self.assertIn("a.exe is in the list", text)
+        self.assertIn("b.exe is in payload/ but not in the list", text)
+
+    def test_progress_lines_become_steps(self):
+        job = self.server.job
+        for line in ['{"step": "build", "state": "running"}', '{"step": "build", "state": "done"}', '{"result": {"x": 1}}', "broken"]:
+            job._progress(line)
+        self.assertEqual((job.steps, job.outcome), ([{"step": "build", "state": "done"}], {"result": {"x": 1}}))
+
+
+class Restore(unittest.TestCase):
+    def test_brings_back_both_files_and_keeps_what_was_there(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "profile.json").write_text('{"schema": 1, "name": "one"}')
+            (root / "flake.lock").write_text("lock one")
+            first = history.add(root, "export", {})
+            (root / "profile.json").write_text('{"schema": 1, "name": "two"}')
+            (root / "flake.lock").write_text("lock two")
+            history.restore(root, first)
+            self.assertEqual((json.loads((root / "profile.json").read_text())["name"], (root / "flake.lock").read_text()), ("one", "lock one"))
+            saved = [e for e in history.entries(root) if e["kind"] == "before restore"][0]
+            self.assertEqual((root / ".studio/history" / saved["id"] / "flake.lock").read_text(), "lock two")
+            for wrong in ["..", "../..", "", "20260101-000000"]:
+                with self.assertRaises(rules.Refused):
+                    history.restore(root, wrong)
+
+
+class Search(unittest.TestCase):
+    LIST = {"packages": {
+        "ardour": {"version": "9.10", "meta": {"description": "Multi-track recorder"}},
+        "ardour_8": {"version": "8", "meta": {"description": "Multi-track recorder"}},
+        "reaper": {"version": "7", "meta": {"description": "Workstation", "unfree": True, "available": False}},
+        "rPackages.reapeR": {"version": "1", "meta": {}},
+        "gone": {"version": "1", "meta": {"broken": True}},
+    }}
+
+    def index(self, root, fetch=None):
+        lock = {"root": "r", "nodes": {"r": {"inputs": {"nixpkgs": "n"}}, "n": {"locked": {
+            "url": "https://releases.nixos.org/nixos/26.11/nixos-26.11.1.aaaa/nixexprs.tar.xz"}}}}
+        (Path(root) / "flake.lock").write_text(json.dumps(lock))
+        self.fetched = []
+        index = packages.Index(root, fetch or (lambda url: self.fetched.append(url) or json.dumps(self.LIST).encode()), lambda data: data)
+        index.prepare()
+        for _ in range(100):
+            if not index.busy:
+                break
+            time.sleep(0.02)
+        return index
+
+    def test_finds_by_name_first_and_marks_proprietary_packages(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            index = self.index(tmp)
+            self.assertEqual([p["name"] for p in index.search("ardour")], ["ardour", "ardour_8"])
+            self.assertEqual([p["name"] for p in index.search("recorder multi")], ["ardour", "ardour_8"])
+            self.assertTrue(index.search("reaper")[0]["unfree"])
+            self.assertEqual((index.search("gone"), index.search(" ")), ([], []))
+            self.assertEqual(index.unknown(["ardour", "nope"]), ["nope"])
+
+    def test_the_list_is_downloaded_once_for_each_release(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.index(tmp)
+            self.assertEqual(self.fetched, ["https://releases.nixos.org/nixos/26.11/nixos-26.11.1.aaaa/packages.json.br"])
+            self.assertEqual(self.index(tmp).state(), "ready")
+            self.assertEqual(self.fetched, [])
+
+    def test_a_failed_download_is_reported(self):
+        def fail(url):
+            raise OSError("no network")
+        with tempfile.TemporaryDirectory() as tmp:
+            index = self.index(tmp, fail)
+            self.assertEqual(index.state(), "missing")
+            self.assertIn("no network", index.error)
+
+
+if __name__ == "__main__":
+    unittest.main()

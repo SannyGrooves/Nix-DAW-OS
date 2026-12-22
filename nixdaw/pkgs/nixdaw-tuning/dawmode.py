@@ -194,16 +194,17 @@ def read_status(run_dir):
 
 
 class Controller:
-    def __init__(self, tuner, proc_root, run_dir, extra=()):
+    def __init__(self, tuner, proc_root, run_dir, extra=(), always=False):
         self.tuner = tuner
         self.proc_root = proc_root
         self.run_dir = run_dir
         self.extra = list(extra)
+        self.always = always  # tuning.power is "maximum"
 
     def step(self):
         daws = sorted({name for _, name in find_daws(self.proc_root, self.extra)})
         mode = read_override(self.run_dir)
-        active = mode == "on" or (mode == "auto" and bool(daws))
+        active = mode == "on" or (mode == "auto" and (self.always or bool(daws)))
         status = {"active": active, "mode": mode, "daws": daws}
         if active:
             status["changed"] = self.tuner.apply()
@@ -216,11 +217,11 @@ class Controller:
 def daemon():
     try:
         with open(CONFIG) as f:
-            extra = json.load(f).get("extra", [])
+            config = json.load(f)
     except (OSError, ValueError):
-        extra = []
+        config = {}
     tuner = Tuner()
-    controller = Controller(tuner, "/proc", RUN_DIR, extra)
+    controller = Controller(tuner, "/proc", RUN_DIR, config.get("extra", []), config.get("always", False))
 
     def stop(*_):
         raise SystemExit(0)
@@ -233,7 +234,7 @@ def daemon():
             status = controller.step()
             if status["active"] != was_active:
                 was_active = status["active"]
-                why = ", ".join(status["daws"]) or "switched on by hand"
+                why = ", ".join(status["daws"]) or ("always" if controller.always else "switched on by hand")
                 print(f"DAW mode on ({why}): {status['changed']}" if was_active else "DAW mode off", flush=True)
             time.sleep(2)
     finally:

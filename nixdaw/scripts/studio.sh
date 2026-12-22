@@ -3,5 +3,5 @@
 #   scripts/studio.sh [--port 8642]
 set -euo pipefail
 cd "$(dirname "$0")/.."
-command -v nix >/dev/null || { echo "Nix is not installed: see docs/02-setup.md" >&2; exit 1; }
+command -v nix >/dev/null || { echo "Nix is not installed: see docs/01-setup-windows11.md" >&2; exit 1; }
 exec python3 tools/studio/studio.py --project "$PWD" "$@"

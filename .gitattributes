@@ -1,0 +1,14 @@
+# Scripts must keep Linux line endings, also in a clone made by Git for Windows:
+# bash and Nix refuse files with Windows line endings.
+* text=auto eol=lf
+
+# Windows tools expect Windows line endings here.
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+*.png binary
+*.jpg binary
+*.woff2 binary
+*.pdf binary
+*.zip binary
+*.exe binary

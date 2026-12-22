@@ -3,6 +3,7 @@ let
   lookup =
     name:
     lib.attrByPath (lib.splitString "." name) (throw "profile.json: no package named ${name}") pkgs;
+  keyboard = lib.splitString ":" profile.locale.keyboard;
 in
 {
   nixpkgs.config.allowUnfree = profile.unfree;
@@ -15,8 +16,13 @@ in
   networking.hostName = profile.name;
   networking.networkmanager.enable = true;
 
-  time.timeZone = lib.mkDefault "Europe/Amsterdam";
-  i18n.defaultLocale = lib.mkDefault "en_US.UTF-8";
+  time.timeZone = profile.locale.timeZone;
+  i18n.defaultLocale = "${profile.locale.language}.UTF-8";
+  services.xserver.xkb = {
+    layout = lib.head keyboard;
+    variant = lib.optionalString (lib.length keyboard > 1) (lib.last keyboard);
+  };
+  console.useXkbConfig = true;
 
   environment.systemPackages = [
     pkgs.git

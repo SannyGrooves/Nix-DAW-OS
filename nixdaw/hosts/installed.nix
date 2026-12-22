@@ -1,5 +1,5 @@
 # A system installed on disk.
-{ lib, pkgs, ... }:
+{ lib, pkgs, profile, ... }:
 {
   # Put the file made by `nixos-generate-config` next to this one.
   imports = lib.optional (builtins.pathExists ./hardware-configuration.nix) ./hardware-configuration.nix;
@@ -34,8 +34,28 @@
       "audio"
       "video"
       "networkmanager"
-    ];
+    ]
+    ++ lib.optional (profile.audio.server == "jack2") "jackaudio";
   };
+
+  # The start-up screen with your logo, as on the live image.
+  boot.plymouth.enable = true;
+  boot.kernelParams = [ "quiet" "splash" ];
+
+  # Upkeep. Everything here runs at low priority and at most once a week.
+  nix.gc = {
+    automatic = true;
+    dates = "weekly";
+    options = "--delete-older-than 30d";
+  };
+  nix.optimise.automatic = true;
+  services.btrfs.autoScrub = {
+    enable = true;
+    interval = "monthly";
+    fileSystems = [ "/" ];
+  };
+  services.smartd.enable = lib.mkDefault true; # warns before a disk fails
+  zramSwap.enable = true; # compressed swap in memory
 
   system.stateVersion = "26.11";
 }

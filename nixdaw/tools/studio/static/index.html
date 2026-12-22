@@ -15,41 +15,47 @@
     --line: #cbd3df;
     --bad: #b3261e;
     --good: #17683a;
+    --warn: #7a4b00;
     color-scheme: light;
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   body {
-    margin: 0;
-    background: var(--desk);
-    color: var(--ink);
+    margin: 0; min-height: 100vh; background: var(--desk); color: var(--ink);
     font: 14px/1.45 "Segoe UI Variable Text", "Segoe UI", Inter, system-ui, sans-serif;
   }
   header {
-    display: flex; align-items: center; gap: 12px;
-    padding: 12px 24px; background: var(--panel); border-bottom: 1px solid var(--line);
+    position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px;
+    padding: 10px 24px; background: var(--panel); border-bottom: 1px solid var(--line);
   }
   header h1 { font-size: 17px; margin: 0; font-weight: 650; }
   header .state { margin-left: auto; color: var(--quiet); }
-  main {
-    display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 24px;
-    padding: 20px 24px 32px; max-width: 1360px; margin: 0 auto;
-  }
-  @media (max-width: 860px) { main { grid-template-columns: minmax(0, 1fr); padding: 12px; } }
+  .shell { display: grid; grid-template-columns: 196px minmax(0, 1fr); gap: 24px; max-width: 1360px; margin: 0 auto; padding: 20px 24px 48px; }
+  nav { position: sticky; top: 74px; align-self: start; display: grid; gap: 2px; }
+  nav button { border: 0; background: none; text-align: left; padding: 8px 12px; border-radius: 6px; border-left: 3px solid transparent; }
+  nav button:hover { background: #d9dfe8; }
+  nav button[aria-current=page] { background: var(--panel); border-left-color: var(--accent); font-weight: 650; }
+  section > h2 { font-size: 22px; margin: 2px 0 4px; font-weight: 650; }
+  section > .lead { color: var(--quiet); margin: 0 0 16px; max-width: 70ch; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin-bottom: 16px; }
+  .card h3 { font-size: 15px; margin: 0 0 8px; }
+  .card > p { margin: 0 0 10px; max-width: 75ch; }
+  .split { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 24px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 4px 16px; }
 
-  form { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 4px 18px 18px; align-self: start; }
-  fieldset { border: 0; padding: 0; margin: 14px 0 0; }
-  legend { font-weight: 650; font-size: 15px; padding: 0; margin-bottom: 8px; }
-  label { display: block; margin-top: 10px; color: var(--quiet); }
+  label, .label { display: block; margin-top: 10px; color: var(--quiet); }
   input, select, button { font: inherit; color: var(--ink); }
-  input[type=text], input[type=url], select {
-    width: 100%; margin-top: 3px; padding: 7px 9px; background: #fff;
-    border: 1px solid var(--line); border-radius: 6px;
+  input[type=text], input[type=url], input[type=search], input[type=number], select {
+    width: 100%; margin-top: 3px; padding: 7px 9px; background: #fff; border: 1px solid var(--line); border-radius: 6px;
   }
-  input[aria-invalid=true] { border-color: var(--bad); }
+  [aria-invalid=true] { border-color: var(--bad) !important; }
   label.tick { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; }
   label.tick input { width: 17px; height: 17px; margin: 1px 0 0; accent-color: var(--accent); }
   label.tick strong { display: block; color: var(--ink); font-weight: 600; }
   .error { color: var(--bad); margin: 3px 0 0; font-size: 13px; }
+  .hint { color: var(--quiet); font-size: 13px; margin: 4px 0 0; }
+  .card > p.hint { margin: 6px 0 0; }
+  .card > p.result { margin: 14px 0 10px; max-width: none; }
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   input[type=color] { width: 100%; height: 36px; margin-top: 3px; padding: 2px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
   .picture { display: grid; grid-template-columns: 56px 1fr; gap: 10px; align-items: center; margin-top: 12px; }
@@ -64,6 +70,27 @@
   button.plain { border: 0; background: none; padding: 0; color: var(--quiet); text-decoration: underline; }
   button:disabled { opacity: .5; cursor: default; }
   :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+  .row label { flex: 1 1 240px; margin: 0; }
+
+  .chips { list-style: none; margin: 6px 0 8px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips li { display: flex; align-items: center; gap: 4px; background: #eef1f6; border: 1px solid var(--line); border-radius: 6px; padding: 3px 4px 3px 10px; overflow-wrap: anywhere; }
+  .chips button { border: 0; background: none; padding: 0 6px; color: var(--quiet); }
+  .found { list-style: none; margin: 6px 0 0; padding: 0; border: 1px solid var(--line); border-radius: 6px; max-height: 300px; overflow: auto; }
+  .found li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 7px 10px; border-top: 1px solid var(--line); }
+  .found li:first-child { border-top: 0; }
+  .found small { display: block; color: var(--quiet); }
+  .found .paid { color: var(--warn); }
+
+  .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 20px; margin: 0; }
+  .facts dt { color: var(--quiet); }
+  .facts dd { margin: 0; overflow-wrap: anywhere; }
+  .warnings { margin: 0; padding-left: 18px; color: var(--warn); }
+  table { width: 100%; border-collapse: collapse; }
+  .scroll { overflow-x: auto; }
+  th { text-align: left; color: var(--quiet); font-weight: 600; }
+  th, td { padding: 7px 10px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td.code { font-family: "Cascadia Code", Consolas, monospace; font-size: 12px; overflow-wrap: anywhere; min-width: 140px; }
 
   /* The stage: what you will see when the image boots, in the order you see it. */
   .stage { container-type: inline-size; position: relative; aspect-ratio: 16 / 10; border-radius: 12px; overflow: hidden; background: #070b14; color: #fff; box-shadow: 0 0 0 6px #202938, 0 18px 40px -18px #1c2740; margin: 6px 6px 0; }
@@ -107,14 +134,35 @@
   .track button[aria-selected=true]::before { background: var(--accent); border-color: var(--accent); }
   .note { color: var(--quiet); font-size: 13px; text-align: center; margin: 0 0 18px; }
 
-  .export { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
-  .export h2 { font-size: 15px; margin: 0 0 4px; }
-  .export .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
-  .export label { flex: 1 1 240px; margin: 0; }
-  .result { margin: 10px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+
+  .steps { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 4px; }
+  .steps li { display: grid; grid-template-columns: 20px max-content minmax(0, 1fr); gap: 8px; }
+  .steps li small { color: var(--quiet); font-size: 13px; }
+  .steps li[data-state=done] b { color: var(--good); }
+  .steps li[data-state=failed] b { color: var(--bad); }
+  .steps li[data-state=waiting] { color: var(--quiet); }
+  .result { margin: 12px 0 0; font-weight: 600; overflow-wrap: anywhere; white-space: pre-line; }
   .result.bad { color: var(--bad); }
   .result.good { color: var(--good); }
-  pre { margin: 10px 0 0; max-height: 220px; overflow: auto; background: #10151f; color: #d6deeb; padding: 10px 12px; border-radius: 6px; font: 12px/1.5 "Cascadia Code", Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+  pre { margin: 10px 0 0; max-height: 260px; overflow: auto; background: #10151f; color: #d6deeb; padding: 10px 12px; border-radius: 6px; font: 12px/1.5 "Cascadia Code", Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .shots { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+  .shots img { width: 260px; max-width: 100%; border-radius: 6px; border: 1px solid var(--line); }
+  dialog { border: 1px solid var(--line); border-radius: 10px; padding: 20px 22px; max-width: 480px; color: var(--ink); }
+  dialog::backdrop { background: rgba(16, 24, 40, .45); }
+  dialog h2 { font-size: 17px; margin: 0 0 8px; }
+  dialog p { white-space: pre-line; overflow-wrap: anywhere; }
+  dialog .row { justify-content: flex-end; }
+
+  @media (max-width: 980px) { .split { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 760px) {
+    header { flex-wrap: wrap; padding: 10px 12px; }
+    header .state { order: 5; margin: 0; flex-basis: 100%; }
+    header #save { margin-left: auto; }
+    .shell { grid-template-columns: minmax(0, 1fr); padding: 10px 12px 32px; gap: 12px; }
+    nav { position: static; display: flex; flex-wrap: wrap; }
+    nav button { border-left: 0; border-bottom: 3px solid transparent; padding: 6px 9px; }
+    nav button[aria-current=page] { border-bottom-color: var(--accent); }
+  }
 </style>
 </head>
 <body>
@@ -123,44 +171,61 @@
   <h1>DAW-OS Studio</h1>
   <span class="state" id="saved" role="status"></span>
   <button type="button" id="save">Save</button>
+  <button type="button" id="toExport" class="primary">Export bootable ISO</button>
 </header>
 
-<main>
-  <form id="settings" novalidate>
-    <fieldset>
-      <legend>Name</legend>
-      <label>System name<input type="text" id="name" maxlength="32"></label>
-      <div class="pair">
-        <label>Version<input type="text" id="version" maxlength="16"></label>
-        <label>Word after it in the boot menu<input type="text" id="menuLabel" maxlength="32"></label>
-      </div>
-      <label>Website<input type="url" id="website" placeholder="https://"></label>
-    </fieldset>
-    <fieldset>
-      <legend>Disc and computer</legend>
-      <label>ISO file name starts with<input type="text" id="fileName" maxlength="48"></label>
-      <div class="pair">
-        <label>Disc label<input type="text" id="volumeId" maxlength="32"></label>
-        <label>Computer name<input type="text" id="computerName" maxlength="16"></label>
-      </div>
-    </fieldset>
-    <fieldset>
-      <legend>Colour</legend>
-      <div class="pair">
-        <label>Accent<input type="color" id="accent"></label>
-        <label>Desktop<select id="mode"><option value="dark">Dark</option><option value="light">Light</option></select></label>
-      </div>
-    </fieldset>
-    <fieldset>
-      <legend>Tools in the system tray</legend>
-      <label class="tick"><input type="checkbox" id="latencyChecker"><span><strong>Latency Checker</strong> Audio delay, DPC counts and the busiest thread, from an icon next to the clock. Without the tick it stays in the menu only.</span></label>
-    </fieldset>
-    <fieldset id="pictures">
-      <legend>Pictures</legend>
-    </fieldset>
-  </form>
+<div class="shell">
+<nav aria-label="Settings" id="nav">
+  <button type="button" data-page="overview" aria-current="page">Overview</button>
+  <button type="button" data-page="system">Name and look</button>
+  <button type="button" data-page="kernel">Kernel and power</button>
+  <button type="button" data-page="audio">Audio</button>
+  <button type="button" data-page="desktop">Desktop</button>
+  <button type="button" data-page="windows">Windows programs</button>
+  <button type="button" data-page="linux">Linux programs</button>
+  <button type="button" data-page="maintain">Maintain</button>
+  <button type="button" data-page="export">Export</button>
+</nav>
 
-  <section>
+<main id="settings">
+  <section id="p-overview">
+    <h2>Overview</h2>
+    <div class="card"><h3>This image</h3><dl class="facts" id="facts"></dl></div>
+    <div class="card" id="warningCard" hidden><h3>Needs attention</h3><ul class="warnings" id="warnings"></ul></div>
+  </section>
+
+  <section id="p-system" hidden>
+    <h2>Name and look</h2>
+    <p class="lead">What people see from the boot menu to the desktop.</p>
+    <div class="split">
+      <div>
+        <div class="card">
+          <h3>Name</h3>
+          <label>System name<input type="text" data-key="branding.name" maxlength="32"></label>
+          <div class="pair">
+            <label>Version<input type="text" data-key="branding.version" maxlength="16"></label>
+            <label>Word after it in the boot menu<input type="text" data-key="branding.menuLabel" maxlength="32"></label>
+          </div>
+          <label>Website<input type="url" data-key="branding.website" placeholder="https://"></label>
+        </div>
+        <div class="card">
+          <h3>Disc and computer</h3>
+          <label>ISO file name starts with<input type="text" data-key="branding.fileName" maxlength="48"></label>
+          <div class="pair">
+            <label>Disc label<input type="text" data-key="branding.volumeId" maxlength="32"></label>
+            <label>Computer name<input type="text" data-key="name" maxlength="16"></label>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Colour</h3>
+          <div class="pair">
+            <label>Accent<input type="color" data-key="theme.accent"></label>
+            <label>Desktop<select data-key="theme.mode"><option value="dark">Dark</option><option value="light">Light</option></select></label>
+          </div>
+        </div>
+        <div class="card" id="pictures"><h3>Pictures</h3></div>
+      </div>
+      <div>
     <div class="stage" id="stage">
       <div class="screen boot" id="s-menu">
         <svg class="back" data-art="boot" preserveAspectRatio="xMidYMid slice" viewBox="0 0 2560 1440"></svg>
@@ -191,41 +256,445 @@
     </div>
     <p class="note">A preview. The exported image draws the same pictures, but spacing and fonts differ a little.</p>
 
-    <div class="export">
-      <h2>Bootable ISO</h2>
-      <p class="note" style="text-align:left;margin:0 0 10px">Saves your settings, builds the system and copies the image with its checksum. The first build downloads several gigabytes.</p>
-      <div class="row">
-        <label>Save to folder<input type="text" id="out"></label>
-        <button type="button" id="check">Check settings</button>
-        <button type="button" id="export" class="primary">Export bootable ISO</button>
-        <button type="button" id="cancel" hidden>Stop</button>
       </div>
-      <p class="result" id="result" role="status"></p>
-      <pre id="log" hidden aria-label="Build output"></pre>
     </div>
   </section>
+
+  <section id="p-kernel" hidden>
+    <h2>Kernel and power</h2>
+    <p class="lead">How quickly the computer answers the sound card, and what that costs in power and heat.</p>
+    <div class="card">
+      <h3>Power</h3>
+      <label>Performance mode<select data-key="tuning.power">
+        <option value="maximum">Maximum: full speed all the time</option>
+        <option value="automatic">Automatic: save power until a music program runs</option>
+      </select></label>
+      <p class="hint" data-when="tuning.power=maximum">Keeps the processor at full speed and in light sleep only (C1), and turns off USB suspend and PCI Express power saving. Uses more power; best for a studio PC on mains.</p>
+      <p class="hint" data-when="tuning.power=automatic">Better for laptops. USB devices may go to sleep when idle.</p>
+      <label class="tick"><input type="checkbox" data-key="tuning.dawMode"><span><strong>DAW mode</strong> Tunes the computer when REAPER, FL Studio, Ableton Live, Cubase, Nuendo or Ardour starts.</span></label>
+      <label class="tick"><input type="checkbox" data-key="tuning.idlePolling"><span><strong>No processor sleep at all</strong> Not even C1. The processor runs hot all the time, which can lower its top speed. Try it only when a measurement shows it helps, and never on a laptop.</span></label>
+      <label class="tick"><input type="checkbox" data-key="tuning.tickless"><span><strong>Stop the timer tick on busy cores</strong> Changed little in tests.</span></label>
+    </div>
+    <div class="card">
+      <h3>More programs that switch DAW mode on</h3>
+      <div data-list="tuning.extraDaws" data-word="program file name, such as bitwig-studio"></div>
+    </div>
+    <div class="card">
+      <h3>Kernel</h3>
+      <label>Linux kernel<select data-key="kernel">
+        <option value="default">Standard: 6.18, long-term support</option>
+        <option value="latest">Latest: newest hardware support</option>
+        <option value="realtime">Realtime: compiled on this computer</option>
+      </select></label>
+      <p class="hint" data-when="kernel=default">Ready made and already set up for low latency. Start here.</p>
+      <p class="hint" data-when="kernel=latest">For hardware the standard kernel does not know yet. Tested less.</p>
+      <p class="hint" data-when="kernel=realtime">Compiling takes an hour or more. This kernel has no Intel i915 graphics driver, so many Intel laptops get a very basic screen.</p>
+    </div>
+  </section>
+
+  <section id="p-audio" hidden>
+    <h2>Audio</h2>
+    <div class="card">
+      <h3>Sound server</h3>
+      <div class="grid">
+        <label>Server<select data-key="audio.server"><option value="pipewire">PipeWire: every program has sound</option><option value="jack2">JACK 2: only JACK programs have sound</option></select></label>
+        <label data-when="audio.server=jack2">Sound card for JACK 2<input type="text" data-key="audio.jackDevice"></label>
+        <label>Sample rate<select data-key="audio.rate" data-type="int"><option>44100</option><option>48000</option><option>88200</option><option>96000</option><option>176400</option><option>192000</option></select></label>
+        <label>Buffer, in frames<input type="number" data-key="audio.quantum" data-type="int" min="32" max="2048" step="1" list="quanta"></label>
+        <datalist id="quanta"><option>32</option><option>64</option><option>128</option><option>256</option><option>512</option><option>1024</option><option>2048</option></datalist>
+      </div>
+      <p class="hint" id="bufferTime"></p>
+    </div>
+    <div class="card"><h3>Music programs</h3><div data-list="audio.daws" data-search></div></div>
+    <div class="card"><h3>Plug-ins</h3><div data-list="audio.plugins" data-search></div></div>
+  </section>
+
+  <section id="p-desktop" hidden>
+    <h2>Desktop</h2>
+    <div class="card">
+      <h3>Region</h3>
+      <div class="grid">
+        <label>Time zone<input type="text" data-key="locale.timeZone" list="zones"></label><datalist id="zones"></datalist>
+        <label>Language<input type="text" data-key="locale.language" list="languages"></label>
+        <datalist id="languages"><option value="en_US">English (US)</option><option value="en_GB">English (UK)</option><option value="nl_NL">Nederlands</option><option value="de_DE">Deutsch</option><option value="fr_FR">Français</option><option value="es_ES">Español</option><option value="it_IT">Italiano</option><option value="pt_BR">Português (Brasil)</option><option value="pl_PL">Polski</option><option value="sv_SE">Svenska</option><option value="ja_JP">日本語</option></datalist>
+        <label>Keyboard<input type="text" data-key="locale.keyboard" list="keyboards"></label>
+        <datalist id="keyboards"><option value="us">US</option><option value="us:intl">US international</option><option value="gb">UK</option><option value="de">German</option><option value="fr">French</option><option value="be">Belgian</option><option value="es">Spanish</option><option value="it">Italian</option></datalist>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Pinned to the taskbar</h3>
+      <div data-list="taskbar.pinned" data-order data-word="program name, such as firefox"></div>
+      <p class="hint">The name of the program's .desktop file, without ".desktop".</p>
+    </div>
+    <div class="card">
+      <h3>Tools in the system tray</h3>
+      <label class="tick"><input type="checkbox" data-key="tray.latencyChecker"><span><strong>Latency Checker</strong> Audio delay, DPC counts and the busiest thread, from an icon next to the clock. Without the tick it stays in the menu only.</span></label>
+    </div>
+  </section>
+
+  <section id="p-windows" hidden>
+    <h2>Windows programs</h2>
+    <div class="card">
+      <label class="tick" style="margin-top:0"><input type="checkbox" data-key="windows.enable"><span><strong>Run Windows programs</strong> Wine, with an ASIO driver for Windows music programs.</span></label>
+      <label class="tick" data-when="windows.enable=true"><input type="checkbox" data-key="windows.vstBridge"><span><strong>Windows VST plug-ins in Linux programs</strong> Through yabridge.</span></label>
+    </div>
+    <div class="card" data-when="windows.enable=true">
+      <h3>On the image</h3>
+      <div class="scroll"><table id="apps"></table></div>
+      <div class="row" style="margin-top:14px">
+        <label>Name in the Start menu<input type="text" id="appName" maxlength="48"></label>
+        <button type="button" id="appChoose">Add an .exe file</button>
+        <input type="file" id="appFile" accept=".exe" hidden>
+      </div>
+      <p class="hint">Anyone who has the ISO can copy these files. Do not add serial numbers or passwords, and check that you may pass the program on.</p>
+    </div>
+  </section>
+
+  <section id="p-linux" hidden>
+    <h2>Linux programs</h2>
+    <div class="card"><h3>Extra programs</h3><div data-list="packages" data-search></div></div>
+    <div class="card">
+      <label class="tick" style="margin-top:0"><input type="checkbox" data-key="unfree"><span><strong>Allow proprietary programs</strong> Needed for REAPER, Bitwig Studio and others. Their licences may not allow you to give the ISO to other people.</span></label>
+    </div>
+  </section>
+
+  <section id="p-maintain" hidden>
+    <h2>Maintain</h2>
+    <div class="card">
+      <h3>Update packages</h3>
+      <p>Tries newer packages from the same NixOS release beside your project, shows what changed and starts the result once. Nothing changes until you keep it.</p>
+      <button type="button" id="update">Look for updates</button>
+      <div id="candidate" hidden>
+        <p class="result" id="candidateText"></p><pre id="candidateList"></pre>
+        <div class="row" style="margin-top:10px"><button type="button" id="keepUpdate" class="primary">Keep the update</button><button type="button" id="discardUpdate">Discard it</button></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>History</h3>
+      <p id="noHistory">No builds yet.</p>
+      <div class="scroll"><table id="history"></table></div>
+    </div>
+    <div class="card">
+      <h3>Your settings as a file</h3>
+      <p>All settings with your pictures and programs, to keep or to use on another computer.</p>
+      <div class="row"><button type="button" id="saveZip">Save settings to a zip</button><button type="button" id="loadZip">Load settings from a zip</button></div>
+      <input type="file" id="zipFile" accept=".zip" hidden>
+    </div>
+    <div class="card">
+      <h3>Clean up</h3>
+      <p>Removes files of Nix that nothing uses any more, and ISO files this tool exported except the newest three.</p>
+      <button type="button" id="clean">Clean up</button>
+    </div>
+  </section>
+
+  <section id="p-export" hidden>
+    <h2>Export bootable ISO</h2>
+    <div class="card">
+      <p>Saves your settings, builds the system, starts it once in an emulator, and copies it with its checksum. The first build downloads several gigabytes.</p>
+      <div class="grid">
+        <label>Save to folder<input type="text" id="out"></label>
+        <label>Test before export<select id="test"><option value="full">Full: about 70 checks</option><option value="quick">Quick: start, desktop and sound</option><option value="none">No test</option></select></label>
+        <label>Size<select data-key="iso.compression"><option value="release">Small file, slow to build</option><option value="fast">Larger file, quick to build</option></select></label>
+      </div>
+      <p class="hint" id="testHint"></p>
+      <div class="row" style="margin-top:12px">
+        <button type="button" id="export" class="primary">Export bootable ISO</button>
+        <button type="button" id="check">Check settings</button>
+        <button type="button" id="previewBuild">What will it download?</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="card" id="jobCard" hidden>
+    <div class="row" style="align-items:center"><h3 id="jobTitle" style="margin:0;flex:1"></h3><button type="button" id="cancel">Stop</button></div>
+    <ul class="steps" id="steps"></ul>
+    <p class="result" id="result" role="status"></p>
+    <div class="row" id="blocked" hidden><button type="button" id="override">Export anyway</button></div>
+    <div class="row" id="existing" hidden><button type="button" id="replace">Replace the existing file</button></div>
+    <div id="usb" hidden>
+      <h3 style="margin-top:14px">Next: write it to a USB stick</h3>
+      <ol>
+        <li>If the PC uses BitLocker, save its recovery key first.</li>
+        <li>Write the ISO with balenaEtcher, or with Rufus in <em>DD Image</em> mode. This erases the stick.</li>
+        <li>Turn Secure Boot off in the PC's firmware settings, then start from the stick.</li>
+      </ol>
+    </div>
+    <div class="shots" id="shots"></div>
+    <details id="logBox"><summary>Build output</summary><pre id="log" aria-label="Build output"></pre></details>
+  </div>
+  <p class="result" id="message" role="status"></p>
 </main>
+</div>
+
+<dialog id="ask"><h2 id="askTitle"></h2><p id="askText"></p><div class="row"><button type="button" id="askNo">Cancel</button><button type="button" id="askYes" class="primary"></button></div></dialog>
 
 <script>
 "use strict";
 const token = new URLSearchParams(location.search).get("token") || "";
 const $ = (id) => document.getElementById(id);
-const FIELDS = ["name", "version", "menuLabel", "website", "fileName", "volumeId"];
+const key = (path) => document.querySelector(`[data-key="${path}"]`);
 const PICTURES = [
   ["logo", "Logo", "Square PNG or SVG", ".png,.svg"],
   ["wallpaper", "Wallpaper", "PNG or JPEG", ".png,.jpg,.jpeg"],
   ["bootImage", "Boot menu picture", "Dark PNG or JPEG", ".png,.jpg,.jpeg"],
 ];
+const KERNELS = { default: "Standard, 6.18", latest: "Latest", realtime: "Realtime, compiled here" };
+let state = null;      // the last answer of /api/state
+let lists = {};        // "audio.daws" -> ["ardour"]
 let branding = {};
-let dirty = false;
 let stamp = Date.now();
 
+/* ---- small helpers ---- */
 async function call(method, path, body) {
-  const answer = await fetch(path, { method, body, headers: { "X-Studio-Token": token } });
-  const data = await answer.json().catch(() => ({}));
-  return { ok: answer.ok, status: answer.status, data };
+  try {
+    const answer = await fetch(path, { method, body, headers: { "X-Studio-Token": token } });
+    const data = await answer.json().catch(() => ({}));
+    return { ok: answer.ok, status: answer.status, data };
+  } catch {
+    return { ok: false, status: 0, data: { errors: { connection: "The builder is not running any more. Start it again and open the new address." } } };
+  }
+}
+function node(tag, attributes = {}, ...children) {
+  const el = document.createElement(tag);
+  for (const [name, value] of Object.entries(attributes)) {
+    if (name === "onclick") el.onclick = value;
+    else if (value !== null && value !== undefined && value !== false) el.setAttribute(name, value === true ? "" : value);
+  }
+  el.append(...children.filter((c) => c !== null && c !== undefined));
+  return el;
+}
+const get = (object, path) => path.split(".").reduce((part, name) => part?.[name], object);
+const size = (bytes) => bytes == null ? "" : bytes >= 2 ** 30 ? `${(bytes / 2 ** 30).toFixed(1)} GiB` : bytes >= 2 ** 20 ? `${(bytes / 2 ** 20).toFixed(1)} MiB` : `${Math.max(1, Math.round(bytes / 1024))} KiB`;
+const when = (text) => text ? new Date(text).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "";
+function message(text, tone) { $("message").textContent = text; $("message").className = "result" + (tone ? ` ${tone}` : ""); }
+const problems = (data) => Object.values(data.errors || { x: "That did not work." }).join(". ");
+function ask(title, text, yes) {
+  $("askTitle").textContent = title; $("askText").textContent = text; $("askYes").textContent = yes;
+  const box = $("ask");
+  return new Promise((resolve) => {
+    let answer = false;
+    $("askYes").onclick = () => { answer = true; box.close(); };
+    $("askNo").onclick = () => box.close();
+    box.onclose = () => resolve(answer);
+    box.showModal();
+    $("askNo").focus();
+  });
 }
 
+/* ---- pages ---- */
+function show(page) {
+  document.querySelectorAll("main > section").forEach((s) => { s.hidden = s.id !== `p-${page}`; });
+  document.querySelectorAll("nav button").forEach((b) => b.dataset.page === page ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
+  history.replaceState(null, "", `${location.pathname}${location.search}#${page}`);
+  message("");
+  placeJob();
+}
+document.querySelectorAll("nav button").forEach((b) => { b.onclick = () => { show(b.dataset.page); scrollTo(0, 0); }; });
+const page = () => document.querySelector("nav [aria-current]").dataset.page;
+
+/* ---- settings ---- */
+function read(el) {
+  if (el.type === "checkbox") return el.checked;
+  if (el.dataset.type === "int") return /^-?\d+$/.test(el.value.trim()) ? Number(el.value) : el.value;
+  return el.value;
+}
+function changes() {
+  const found = {};
+  const put = (path, value) => {
+    if (JSON.stringify(get(state.profile, path)) === JSON.stringify(value)) return;
+    const [section, name] = path.split(".");
+    if (name) (found[section] ??= {})[name] = value; else found[section] = value;
+  };
+  document.querySelectorAll("[data-key]").forEach((el) => {
+    const old = get(state.profile, el.dataset.key);
+    const now = read(el);
+    if (el.type === "color" && String(old).toLowerCase() === now) return;
+    put(el.dataset.key, now);
+  });
+  for (const [path, list] of Object.entries(lists)) put(path, list);
+  return found;
+}
+const dirty = () => state && Object.keys(changes()).length > 0;
+function fill() {
+  document.querySelectorAll("[data-key]").forEach((el) => {
+    const value = get(state.profile, el.dataset.key);
+    if (el.type === "checkbox") el.checked = value; else el.value = el.type === "color" ? value.toLowerCase() : value;
+  });
+  document.querySelectorAll("[data-list]").forEach((box) => { lists[box.dataset.list] = [...get(state.profile, box.dataset.list)]; drawList(box); });
+  branding = { ...state.profile.branding };
+}
+function touched() {
+  document.querySelectorAll("[data-when]").forEach((el) => {
+    const [path, wanted] = el.dataset.when.split("=");
+    el.hidden = String(read(key(path))) !== wanted;
+  });
+  const frames = Number(key("audio.quantum").value), rate = Number(key("audio.rate").value);
+  $("bufferTime").textContent = frames > 0 ? `One buffer lasts ${(frames / rate * 1000).toFixed(1)} ms. Smaller answers faster; larger is safer against dropouts.` : "";
+  $("saved").textContent = dirty() ? "Changes not saved" : "Saved";
+  overview();
+  preview();
+}
+function clearErrors() {
+  document.querySelectorAll(".error").forEach((el) => el.remove());
+  document.querySelectorAll("[aria-invalid]").forEach((el) => el.removeAttribute("aria-invalid"));
+}
+const LONG = { accent: "theme.accent", mode: "theme.mode", computerName: "name" };
+function showErrors(errors) {
+  clearErrors();
+  const rest = [];
+  let first = null;
+  for (const [name, text] of Object.entries(errors || {})) {
+    const path = LONG[name] || name;
+    const el = path === "out" ? $("out") : key(path) || document.querySelector(`[data-list="${path}"]`) || key(`branding.${path}`);
+    if (!el) { rest.push(text); continue; }
+    el.setAttribute("aria-invalid", "true");
+    el.after(node("p", { class: "error" }, text));
+    first ??= el;
+  }
+  if (first && !first.closest("section")?.contains(document.activeElement)) show(first.closest("section").id.slice(2));
+  first?.scrollIntoView({ block: "center" });
+  return rest.join(". ");
+}
+async function save() {
+  clearErrors();
+  const body = changes();
+  if (!Object.keys(body).length) return true;
+  if (body.kernel === "realtime" && !await ask("Use the realtime kernel?", "It is compiled on this computer, which takes an hour or more.\nIt has no Intel i915 graphics driver, so a PC with Intel graphics gets a very basic screen.", "Use realtime")) return false;
+  if (body.unfree === true && !await ask("Allow proprietary programs?", "You are responsible for their licences. Many do not allow you to give the ISO to other people.", "Allow")) return false;
+  const { ok, data } = await call("PUT", "/api/profile", JSON.stringify(body));
+  if (!ok) {
+    const rest = showErrors(data.errors);
+    $("saved").textContent = "Not saved: check the marked fields";
+    if (rest) message(rest, "bad");
+    return false;
+  }
+  await refresh();
+  return true;
+}
+async function refresh() {
+  const { ok, data } = await call("GET", "/api/state");
+  if (!ok) { message(data.errors?.connection || "Open the address that the tool printed in the terminal.", "bad"); return false; }
+  state = data;
+  fill(); touched(); drawApps(); drawHistory(); drawCandidate();
+  return true;
+}
+
+/* ---- lists of names, with or without search ---- */
+let searching = 0;
+function drawList(box) {
+  const path = box.dataset.list;
+  const list = lists[path];
+  const change = () => { drawList(box); touched(); box.querySelector("input").focus(); };
+  const chips = node("ul", { class: "chips" }, ...list.map((name, i) => node("li", {}, name,
+    "order" in box.dataset && i > 0 ? node("button", { type: "button", "aria-label": `Move ${name} to the left`, onclick: () => { list.splice(i - 1, 0, ...list.splice(i, 1)); change(); } }, "←") : null,
+    node("button", { type: "button", "aria-label": `Remove ${name}`, onclick: () => { list.splice(i, 1); change(); } }, "×"))));
+  const search = "search" in box.dataset;
+  const input = node("input", { type: search ? "search" : "text", placeholder: search ? "Search 100,000 packages" : `Add a ${box.dataset.word}`, "aria-label": search ? "Search packages" : "Name to add" });
+  const found = node("ul", { class: "found", hidden: true });
+  const add = (name) => { if (name && !list.includes(name)) { list.push(name); change(); } };
+  if (search) {
+    const look = async () => {
+      const text = input.value.trim();
+      if (!text) { found.hidden = true; return; }
+      const { ok, data } = await call("GET", `/api/packages?q=${encodeURIComponent(text)}`);
+      if (input.value.trim() !== text) return;
+      found.hidden = false;
+      if (!ok || data.state !== "ready") {
+        found.replaceChildren(node("li", {}, data.error || (ok ? "Downloading the package list. This happens once for each NixOS release." : problems(data))));
+        if (ok && data.state === "loading") searching = setTimeout(look, 1500);
+        return;
+      }
+      found.replaceChildren(...(data.found.length ? data.found.map((p) => node("li", {},
+        node("div", {}, node("strong", {}, p.name), ` ${p.version}`, node("small", {}, p.description), p.unfree ? node("small", { class: "paid" }, "Proprietary: needs “Allow proprietary programs”") : null),
+        list.includes(p.name) ? "Added" : node("button", { type: "button", onclick: () => add(p.name) }, "Add"))) : [node("li", {}, `Nothing found for “${text}”.`)]));
+    };
+    input.oninput = (event) => { event.stopPropagation(); clearTimeout(searching); searching = setTimeout(look, 200); };
+  } else {
+    input.oninput = (event) => event.stopPropagation();
+    input.onchange = (event) => event.stopPropagation();
+    input.onkeydown = (event) => { if (event.key === "Enter") { event.preventDefault(); add(input.value.trim()); } };
+  }
+  const line = search ? input : node("div", { class: "row", style: "margin-top:8px;align-items:center" }, node("div", { style: "flex:1 1 240px" }, input), node("button", { type: "button", onclick: () => add(input.value.trim()) }, "Add"));
+  box.replaceChildren(...(list.length ? [chips] : [node("p", { class: "hint" }, "None.")]), line, ...(search ? [found] : []));
+}
+
+/* ---- overview, programs, history ---- */
+function overview() {
+  if (!state) return;
+  const p = state.profile, r = state.release;
+  const built = state.history.find((h) => h.kind === "export");
+  const test = built?.test;
+  const outcome = !built ? "none yet" : !test?.run ? "not tested" : `${test.kind} test: ${test.passed} passed, ${test.failed} failed${test.overridden ? ", exported anyway" : ""}`;
+  const rows = [
+    ["Name", `${p.branding.name} ${p.branding.version}`],
+    ["Packages", r.name ? `${r.name}, of ${new Date(r.date * 1000).toLocaleDateString([], { dateStyle: "medium" })}` : "not a NixOS release"],
+    ["Kernel", KERNELS[p.kernel]],
+    ["Performance", p.tuning.power === "maximum" ? "Maximum" : "Automatic"],
+    ["Audio", `${p.audio.server === "jack2" ? "JACK 2" : "PipeWire"}, ${p.audio.quantum} frames at ${p.audio.rate} Hz`],
+    ["Last export", built ? `${built.iso} (${when(built.when)})` : "none yet"],
+    ["Its boot test", outcome],
+    ["Settings", dirty() ? "changed, not saved" : "saved"],
+  ];
+  $("facts").replaceChildren(...rows.flatMap(([a, b]) => [node("dt", {}, a), node("dd", {}, b)]));
+  $("warningCard").hidden = !state.warnings.length;
+  $("warnings").replaceChildren(...state.warnings.map((w) => node("li", {}, w)));
+}
+function drawApps() {
+  const rows = state.apps.map((a) => node("tr", {}, node("td", {}, a.name), node("td", {}, a.file), node("td", {}, a.present ? size(a.bytes) : "file missing"), node("td", { class: "code" }, a.sha256 || ""),
+    node("td", {}, node("button", { type: "button", class: "plain", onclick: async () => {
+      if (!await ask(`Remove ${a.name}?`, `${a.file} is deleted from the project's payload folder.`, "Remove")) return;
+      const { ok, data } = await call("DELETE", `/api/payload?file=${encodeURIComponent(a.file)}`);
+      await reload(); if (!ok) message(problems(data), "bad");
+    } }, "Remove"))));
+  $("apps").replaceChildren(...(rows.length ? [node("tr", {}, ...["Menu name", "File", "Size", "SHA-256", ""].map((t) => node("th", {}, t))), ...rows] : [node("tr", {}, node("td", {}, "No programs added."))]));
+}
+/* After an upload the saved profile changes; keep what the person typed but did not save. */
+async function reload() {
+  const { ok, data } = await call("GET", "/api/state");
+  if (!ok) return;
+  const profile = structuredClone(state.profile);
+  profile.apps = data.profile.apps; profile.branding = { ...profile.branding, ...Object.fromEntries(PICTURES.map(([k]) => [k, data.profile.branding[k]])) };
+  state = { ...data, profile };
+  for (const [k] of PICTURES) branding[k] = data.profile.branding[k];
+  stamp = Date.now();
+  drawApps(); drawHistory(); drawCandidate(); touched();
+}
+$("appChoose").onclick = () => $("appFile").click();
+$("appFile").onchange = async (event) => {
+  const file = event.target.files[0];
+  event.target.value = "";
+  if (!file) return;
+  const name = $("appName").value.trim() || file.name.replace(/\.exe$/i, "").replace(/[^A-Za-z0-9 ._+-]/g, " ").trim();
+  const safe = file.name.replace(/[^A-Za-z0-9._-]/g, "-").replace(/^[^A-Za-z0-9]+/, "");
+  message(`Adding ${file.name}.`);
+  const { ok, data } = await call("POST", `/api/payload?name=${encodeURIComponent(name)}&file=${encodeURIComponent(safe)}`, file);
+  await reload();
+  if (ok) $("appName").value = "";
+  message(ok ? `${name} will be in the Start menu.` : problems(data), ok ? "good" : "bad");
+};
+const KINDS = { export: "Export", "before update": "Before an update", "before restore": "Before a restore", "before import": "Before loading a zip" };
+function drawHistory() {
+  $("noHistory").hidden = state.history.length > 0;
+  $("history").replaceChildren(...(state.history.length ? [node("tr", {}, ...["When", "What", "Result", ""].map((t) => node("th", {}, t))),
+    ...state.history.map((h) => node("tr", {}, node("td", {}, when(h.when)), node("td", {}, KINDS[h.kind] || h.kind),
+      node("td", {}, h.iso ? `${h.iso}, ${size(h.bytes)}${h.present ? "" : " (file is gone)"}. ${h.test?.run ? `${h.test.passed} passed, ${h.test.failed} failed` : "Not tested"}` : ""),
+      node("td", {}, node("button", { type: "button", class: "plain", onclick: async () => {
+        if (!await ask("Go back to these settings?", `Settings and package versions of ${when(h.when)} replace the current ones. The current ones stay in the history.`, "Go back")) return;
+        const { ok, data } = await call("POST", "/api/restore", JSON.stringify({ id: h.id }));
+        await refresh(); message(ok ? "The earlier settings are back." : problems(data), ok ? "good" : "bad");
+      } }, "Go back to this"))))] : []));
+}
+function drawCandidate() {
+  const c = state.candidate;
+  $("candidate").hidden = !c;
+  if (!c) return;
+  const t = c.test;
+  $("candidateText").textContent = `${c.from.name} to ${c.to.name}. ${t.run ? `Boot test: ${t.passed} passed, ${t.failed} failed${t.failed ? ` (${t.failedChecks.join("; ")})` : ""}.` : "Not tested."}`;
+  $("candidateText").className = "result " + (t.failed ? "bad" : t.run ? "good" : "");
+  $("candidateList").textContent = c.changes.join("\n") || "No package changed its version.";
+}
+
+/* ---- preview pictures ---- */
 /* The built-in artwork, the same drawing as pkgs/branding. */
 function logoUrl(accent) {
   const bars = "M52 112v32M90 84v88M128 52v152M166 96v64M204 116v24";
@@ -249,163 +718,165 @@ function inkOn(hex) {
 }
 
 function preview() {
-  const accent = $("accent").value;
-  const mode = $("mode").value;
+  const value = (path) => key(path).value;
+  const accent = value("theme.accent"), mode = value("theme.mode");
   const root = document.documentElement.style;
   root.setProperty("--accent", accent);
   root.setProperty("--on-accent", inkOn(accent));
   $("stage").classList.toggle("light", mode === "light");
-
-  const title = `${$("name").value} ${$("version").value}`.trim();
-  const texts = { name: $("name").value, title, entry: `${title} ${$("menuLabel").value}`.trim(), website: $("website").value };
+  const name = value("branding.name");
+  const title = `${name} ${value("branding.version")}`.trim();
+  const texts = { name, title, entry: `${title} ${value("branding.menuLabel")}`.trim(), website: value("branding.website") };
   document.querySelectorAll("[data-text]").forEach((el) => { el.textContent = texts[el.dataset.text]; });
-
-  document.querySelector(".tray").toggleAttribute("hidden", !$("latencyChecker").checked);
-
+  document.querySelector(".tray").toggleAttribute("hidden", !key("tray.latencyChecker").checked);
   const logo = branding.logo ? assetUrl("logo") : logoUrl(accent);
   document.querySelectorAll("img.mark").forEach((el) => { el.src = logo; });
-
   document.querySelectorAll("svg.back").forEach((svg, n) => {
-    const kind = svg.dataset.art;
-    const own = kind === "boot" ? "bootImage" : "wallpaper";
-    if (branding[own]) {
-      svg.innerHTML = `<image width="2560" height="1440" preserveAspectRatio="xMidYMid slice" href="${assetUrl(own).replaceAll("&", "&amp;")}"/>`;
-    } else {
-      svg.innerHTML = waves(kind, accent, mode, n);
-    }
+    const own = svg.dataset.art === "boot" ? "bootImage" : "wallpaper";
+    svg.innerHTML = branding[own]
+      ? `<image width="2560" height="1440" preserveAspectRatio="xMidYMid slice" href="${assetUrl(own).replaceAll("&", "&amp;")}"/>`
+      : waves(svg.dataset.art, accent, mode, n);
   });
-
-  const thumbs = {
-    logo,
-    wallpaper: branding.wallpaper ? assetUrl("wallpaper") : "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2560 1440">${waves("desk", accent, mode, "t")}</svg>`),
-    bootImage: branding.bootImage ? assetUrl("bootImage") : "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2560 1440">${waves("boot", accent, mode, "u")}</svg>`),
-  };
+  const drawn = (kind, n) => "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2560 1440">${waves(kind, accent, mode, n)}</svg>`);
+  const thumbs = { logo, wallpaper: branding.wallpaper ? assetUrl("wallpaper") : drawn("desk", "t"), bootImage: branding.bootImage ? assetUrl("bootImage") : drawn("boot", "u") };
   for (const [kind] of PICTURES) {
     $(`thumb-${kind}`).style.backgroundImage = `url("${thumbs[kind]}")`;
     $(`which-${kind}`).textContent = branding[kind] ? "Your picture" : "Built-in";
     $(`remove-${kind}`).hidden = !branding[kind];
   }
 }
-
-function showErrors(errors) {
-  document.querySelectorAll(".error").forEach((el) => el.remove());
-  document.querySelectorAll("[aria-invalid]").forEach((el) => el.removeAttribute("aria-invalid"));
-  const rest = [];
-  for (const [key, message] of Object.entries(errors || {})) {
-    const field = $(key);
-    if (field && field.matches("input, select")) {
-      field.setAttribute("aria-invalid", "true");
-      const p = document.createElement("p");
-      p.className = "error";
-      p.textContent = message;
-      field.after(p);
-    } else {
-      rest.push(`${key}: ${message}`);
-    }
-  }
-  return rest.join(". ");
-}
-
-function setDirty(value) {
-  dirty = value;
-  $("saved").textContent = value ? "Changes not saved" : "Saved";
-}
-
-async function save() {
-  const body = {
-    name: $("computerName").value,
-    branding: Object.fromEntries(FIELDS.map((f) => [f, $(f).value])),
-    theme: { mode: $("mode").value, accent: $("accent").value },
-    tray: { latencyChecker: $("latencyChecker").checked },
-  };
-  const { ok, data } = await call("PUT", "/api/profile", JSON.stringify(body));
-  const rest = showErrors(data.errors);
-  if (!ok) {
-    $("saved").textContent = "Not saved: check the marked fields";
-    if (rest) say(rest, "bad");
-    return false;
-  }
-  setDirty(false);
-  return true;
-}
-
-function say(text, tone) {
-  const el = $("result");
-  el.textContent = text;
-  el.className = "result" + (tone ? ` ${tone}` : "");
-}
-
 function buildPictureRows() {
   for (const [kind, title, hint, accept] of PICTURES) {
-    const row = document.createElement("div");
-    row.className = "picture";
-    row.innerHTML = `<div class="thumb" id="thumb-${kind}"></div><div><strong>${title}</strong><span><b id="which-${kind}"></b>. ${hint}.</span><div class="actions"><button type="button" class="plain" id="choose-${kind}">Choose file</button><button type="button" class="plain" id="remove-${kind}">Use built-in</button></div><input type="file" id="${kind}" accept="${accept}" hidden></div>`;
-    $("pictures").append(row);
-    $(`choose-${kind}`).onclick = () => $(kind).click();
-    $(kind).onchange = async (event) => {
-      const file = event.target.files[0];
+    const input = node("input", { type: "file", accept, hidden: true });
+    input.onchange = async () => {
+      const file = input.files[0];
       if (!file) return;
       const { ok, data } = await call("POST", `/api/asset/${kind}`, file);
-      event.target.value = "";
-      if (!ok) return say(Object.values(data.errors || {}).join(". "), "bad");
-      await refreshPictures();
-      say(`${title} replaced.`, "good");
+      input.value = "";
+      if (ok) await reload();
+      message(ok ? `${title} replaced.` : problems(data), ok ? "good" : "bad");
     };
-    $(`remove-${kind}`).onclick = async () => {
-      await call("DELETE", `/api/asset/${kind}`);
-      await refreshPictures();
-      say(`${title} is the built-in one again.`, "good");
-    };
+    $("pictures").append(node("div", { class: "picture" }, node("div", { class: "thumb", id: `thumb-${kind}` }),
+      node("div", {}, node("strong", {}, title), node("span", {}, node("b", { id: `which-${kind}` }), `. ${hint}.`),
+        node("div", { class: "actions" }, node("button", { type: "button", class: "plain", onclick: () => input.click() }, "Choose file"),
+          node("button", { type: "button", class: "plain", id: `remove-${kind}`, onclick: async () => { await call("DELETE", `/api/asset/${kind}`); await reload(); message(`${title} is the built-in one again.`, "good"); } }, "Use built-in")), input)));
   }
 }
 
-async function refreshPictures() {
-  const { data } = await call("GET", "/api/state");
-  for (const [kind] of PICTURES) branding[kind] = data.branding[kind];
-  stamp = Date.now();
-  preview();
+/* ---- jobs ---- */
+const STEPS = {
+  export: [["preflight", "Look at disk space"], ["save", "Save settings"], ["check", "Check settings"], ["build", "Build the system"], ["test", "Start it in an emulator"], ["publish", "Copy and compare"], ["record", "Write checksum and record"]],
+  update: [["preflight", "Look at disk space"], ["lock", "Look for newer packages"], ["compare", "Compare versions"], ["build", "Build the system"], ["test", "Start it in an emulator"]],
+  preview: [["check", "Check settings"], ["preview", "Work out the downloads"]],
+  check: [["check", "Check settings"]], clean: [["clean", "Clean up"]],
+};
+const TITLES = { export: "Export", update: "Update", preview: "Preview", check: "Check", clean: "Clean up", keep: "Keep the update", discard: "Discard the update" };
+let polling = 0, last = {}, job = null;
+function placeJob() {
+  const mine = { export: ["export"], check: ["export"], preview: ["export"], update: ["maintain"], clean: ["maintain"], keep: ["maintain"], discard: ["maintain"] };
+  $("jobCard").hidden = !job?.kind || !(mine[job.kind].includes(page()) || (job.running && page() === "overview"));
 }
-
-let polling = 0;
-function showJob(job) {
-  $("check").disabled = $("export").disabled = job.running;
-  $("cancel").hidden = !job.running;
-  const log = $("log");
-  log.hidden = !job.log;
-  log.textContent = job.log;
-  log.scrollTop = log.scrollHeight;
+function showJob() {
+  const running = job.running;
+  for (const id of ["check", "export", "previewBuild", "update", "clean", "keepUpdate", "discardUpdate"]) $(id).disabled = running;
+  $("cancel").hidden = !running;
+  $("toExport").textContent = running && job.kind === "export" ? "Export is running" : "Export bootable ISO";
+  placeJob();
   if (!job.kind) return;
-  if (job.running) {
-    say(job.kind === "check" ? "Checking the settings." : "Building the ISO. You can leave this open.");
-  } else if (job.cancelled) {
-    say("Stopped. Nothing was exported.");
-  } else if (job.code !== 0) {
-    say(job.kind === "check" ? "The settings did not pass. The last lines below say why." : "The build failed. The last lines below say why.", "bad");
-  } else if (job.kind === "check") {
-    say("The settings are valid.", "good");
-  } else {
-    const iso = (job.log.match(/^ISO:\s+(.+)$/m) || [])[1];
-    say(iso ? `Exported ${iso}` : "Exported.", "good");
-  }
+  $("jobTitle").textContent = TITLES[job.kind];
+  const marks = { done: "✓", running: "…", failed: "✕", skipped: "–", waiting: "" };
+  const known = Object.fromEntries(job.steps.map((s) => [s.step, s]));
+  $("steps").replaceChildren(...(STEPS[job.kind] || []).map(([id, title]) => {
+    let status = known[id]?.state || "waiting";
+    if (status === "running" && !running) status = "failed";
+    return node("li", { "data-state": status }, node("b", { "aria-label": status }, marks[status]), title, node("small", {}, known[id]?.note || ""));
+  }));
+  const log = $("log");
+  $("logBox").hidden = !job.log;
+  const end = log.scrollTop + log.clientHeight > log.scrollHeight - 30;
+  log.textContent = job.log;
+  if (end) log.scrollTop = log.scrollHeight;
+  const o = job.outcome, r = o.result;
+  let text = "", tone = "";
+  if (running) {
+    const minutes = Math.floor((Date.now() / 1000 - job.started) / 60);
+    text = `Busy for ${minutes < 1 ? "less than a minute" : `${minutes} minute${minutes === 1 ? "" : "s"}`}. You can close this page; the work goes on while the builder runs.`;
+  } else if (job.cancelled) { text = "Stopped. Nothing was exported or changed."; }
+  else if (job.code !== 0) { text = o.error || "It failed. The last lines of the output say why."; tone = "bad"; }
+  else if (job.kind === "check") { text = "The settings are valid."; tone = "good"; }
+  else if (job.kind === "preview") {
+    text = `To download: ${r.download}, ${r.unpacked} unpacked. ${size(r.free)} is free.` + (r.heavy.length ? `\nCompiled on this computer, which can take hours: ${r.heavy.join(", ")}.` : "\nNothing large is compiled.");
+  } else if (job.kind === "export") {
+    text = `Exported ${r.iso} (${size(r.bytes)}).\n` + (!r.test.run ? "This image was not tested." : `${r.test.kind === "full" ? "Full" : "Quick"} boot test: ${r.test.passed} passed, ${r.test.failed} failed${r.test.overridden ? ". You chose to export it anyway" : ""}.`) + `\nSHA-256: ${r.sha256}`;
+    tone = r.test.failed ? "bad" : "good";
+  } else if (job.kind === "update") { text = r.newer ? "An update is ready. Keep or discard it above." : "You have the newest packages of this release."; tone = "good"; }
+  else if (job.kind === "clean") { text = `${size(r.freed)} freed, ${r.isos.length} old ISO file${r.isos.length === 1 ? "" : "s"} removed.`; tone = "good"; }
+  else if (job.kind === "keep") { text = "The update is part of your project now. The earlier versions are in the history."; tone = "good"; }
+  else if (job.kind === "discard") { text = "The update is gone. Your project did not change."; }
+  $("result").textContent = text;
+  $("result").className = `result ${tone}`;
+  $("blocked").hidden = running || !o.blocked;
+  $("existing").hidden = running || !o.exists;
+  $("usb").hidden = running || job.kind !== "export" || job.code !== 0;
+  const folder = o.screenshots?.split("/").pop();
+  const shots = !running && folder ? ["desktop", "failure"] : [];
+  $("shots").replaceChildren(...shots.map((s) => { const img = node("img", { src: `/api/shots/${folder}/${s}.png?token=${encodeURIComponent(token)}`, alt: `Screenshot: ${s}` }); img.onerror = () => img.remove(); return img; }));
 }
 async function poll() {
   clearTimeout(polling);
+  const was = job?.running;
   const { ok, data } = await call("GET", "/api/job");
-  if (!ok) return;
-  showJob(data);
-  if (data.running) polling = setTimeout(poll, 1000);
+  if (!ok) { message(problems(data), "bad"); return; }
+  job = data;
+  showJob();
+  if (job.running) polling = setTimeout(poll, 1000);
+  else if (was) { if (job.kind === "keep" || job.kind === "discard") await refresh(); else await reload(); }
 }
-
-async function start(path, body) {
-  if (!(await save())) return;
-  const { ok, data } = await call("POST", path, body);
-  if (!ok) return say(showErrors(data.errors) || "Check the marked fields.", "bad");
-  poll();
+async function start(path, body = {}, saveFirst = true) {
+  message("");
+  if (saveFirst && !await save()) return false;
+  clearErrors();
+  const { ok, data } = await call("POST", path, JSON.stringify(body));
+  if (!ok) { message(showErrors(data.errors) || "Check the marked field.", "bad"); return false; }
+  job = { ...(job || {}), running: true, steps: [], outcome: {} };
+  await poll();
+  $("jobCard").scrollIntoView({ block: "nearest" });
+  return true;
 }
+const exporting = (more = {}) => { last = { out: $("out").value.trim(), test: $("test").value, ...more }; return start("/api/export", last); };
 $("save").onclick = save;
-$("check").onclick = () => start("/api/check", "");
-$("export").onclick = () => start("/api/export", JSON.stringify({ out: $("out").value }));
-$("cancel").onclick = () => call("POST", "/api/job/cancel", "").then(poll);
+$("toExport").onclick = () => { show("export"); scrollTo(0, 0); };
+$("check").onclick = () => start("/api/check");
+$("previewBuild").onclick = () => start("/api/preview");
+$("export").onclick = () => exporting();
+$("override").onclick = async () => { if (await ask("Export an image that failed its test?", `Failed: ${job.outcome.blocked.join("; ")}.\nThe record beside the ISO will say so.`, "Export anyway")) exporting({ ...last, override: true }); };
+$("replace").onclick = async () => { if (await ask("Replace this file?", job.outcome.exists, "Replace")) exporting({ ...last, replace: true }); };
+$("cancel").onclick = async () => { if (await ask("Stop this job?", "What was downloaded is kept, so the next time goes faster.", "Stop")) { await call("POST", "/api/job/cancel", ""); poll(); } };
+$("update").onclick = () => start("/api/update", { test: $("test").value });
+$("keepUpdate").onclick = async () => {
+  if (state.candidate?.test.failed && !await ask("Keep an update that failed its test?", state.candidate.test.failedChecks.join("; "), "Keep it")) return;
+  start("/api/update/keep");
+};
+$("discardUpdate").onclick = () => start("/api/update/discard");
+$("clean").onclick = async () => {
+  const { data } = await call("GET", "/api/clean?keep=3");
+  const old = data.isos || [];
+  const text = (old.length ? `These ISO files are deleted:\n${old.map((f) => `${f.path} (${size(f.bytes)})`).join("\n")}` : "No ISO files are deleted.") + "\n\nUnused files of Nix are deleted too, also those of other projects on this system. The next build downloads what it needs again.";
+  if (await ask("Clean up?", text, "Clean up")) start("/api/clean", { keep: 3 }, false);
+};
+$("saveZip").onclick = async () => {
+  if (!await save()) return;
+  const a = node("a", { href: `/api/settings.zip?token=${encodeURIComponent(token)}`, download: "" }); document.body.append(a); a.click(); a.remove();
+};
+$("loadZip").onclick = () => $("zipFile").click();
+$("zipFile").onchange = async (event) => {
+  const file = event.target.files[0];
+  event.target.value = "";
+  if (!file || !await ask("Load these settings?", `${file.name} replaces all current settings. The current ones stay in the history.`, "Load")) return;
+  const { ok, data } = await call("POST", "/api/import", file);
+  if (ok) { stamp = Date.now(); await refresh(); }
+  message(ok ? "Settings loaded." : problems(data), ok ? "good" : "bad");
+};
 
 const tabs = [...document.querySelectorAll("[role=tab]")];
 function choose(tab) {
@@ -425,29 +896,22 @@ tabs.forEach((tab, i) => {
   };
 });
 
-$("settings").addEventListener("input", (event) => {
-  if (event.target.type === "file") return;
-  setDirty(true);
-  preview();
-});
-$("settings").addEventListener("submit", (event) => event.preventDefault());
-window.addEventListener("beforeunload", (event) => { if (dirty) event.preventDefault(); });
+$("settings").addEventListener("input", (event) => { if (event.target.dataset.key) touched(); });
+window.addEventListener("beforeunload", (event) => { if (dirty()) event.preventDefault(); });
 
 (async function () {
   buildPictureRows();
-  const { ok, data } = await call("GET", "/api/state");
-  if (!ok) return say("Open the address that the tool printed in the terminal.", "bad");
-  branding = data.branding;
-  for (const f of FIELDS) $(f).value = branding[f];
-  $("computerName").value = data.name;
-  $("accent").value = data.theme.accent.toLowerCase();
-  $("mode").value = data.theme.mode;
-  $("latencyChecker").checked = data.tray.latencyChecker;
-  $("out").value = data.defaultOut;
-  preview();
-  setDirty(false);
-  $("saved").textContent = "";
-  if (data.job.kind) poll();
+  if (!await refresh()) { document.querySelectorAll("header button, nav button").forEach((b) => { b.disabled = true; }); return; }
+  $("zones").replaceChildren(...state.zones.map((z) => node("option", { value: z })));
+  $("out").value = state.defaultOut;
+  $("test").value = state.kvm ? "full" : "quick";
+  $("testHint").textContent = state.kvm ? "The same file that you get is started in an emulator. This takes some minutes."
+    : "This computer has no hardware virtualisation available, so the emulator is slow: allow 15 minutes for the quick test and an hour or more for the full one.";
+  if (document.querySelector(`nav [data-page="${CSS.escape(location.hash.slice(1))}"]`)) show(location.hash.slice(1));
+  job = state.job;
+  if (job.running && page() === "overview") show(job.kind === "update" ? "maintain" : "export");
+  showJob();
+  if (job.running) poll();
 })();
 </script>
 </body>

@@ -205,6 +205,14 @@ class Control(TuningBase):
         self.assertFalse(self.controller.step()["active"])
         self.assertEqual(self.governors(), ["powersave", "powersave"])
 
+    def test_always_on_needs_no_daw_but_can_be_switched_off(self):
+        self.controller.always = True
+        self.assertTrue(self.controller.step()["active"])
+        self.override("off")
+        self.assertFalse(self.controller.step()["active"])
+        self.override("auto")
+        self.assertTrue(self.controller.step()["active"])
+
     def test_can_be_forced_on_and_off(self):
         self.override("on")
         self.assertTrue(self.controller.step()["active"])

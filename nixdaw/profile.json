@@ -3,13 +3,17 @@
   "name": "daw-os",
   "kernel": "default",
   "theme": { "mode": "dark", "accent": "#0078D4" },
+  "locale": { "timeZone": "Europe/Amsterdam", "language": "en_US", "keyboard": "us" },
+  "taskbar": { "pinned": ["org.kde.dolphin", "firefox", "org.kde.konsole", "systemsettings"] },
   "audio": {
+    "server": "pipewire",
+    "jackDevice": "hw:0",
     "rate": 48000,
     "quantum": 128,
     "daws": ["ardour"],
-    "plugins": ["lsp-plugins", "calf", "surge-xt"]
+    "plugins": ["lsp-plugins", "calf", "surge-xt", "x42-plugins", "dragonfly-reverb"]
   },
-  "tuning": { "dawMode": true, "tickless": false, "extraDaws": [] },
+  "tuning": { "power": "maximum", "idlePolling": false, "dawMode": true, "tickless": false, "extraDaws": [] },
   "tray": { "latencyChecker": true },
   "windows": { "enable": true, "vstBridge": true },
   "branding": {

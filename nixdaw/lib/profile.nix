@@ -9,7 +9,20 @@ let
       mode = "dark"; # dark | light
       accent = "#0078D4";
     };
+    locale = {
+      timeZone = "Europe/Amsterdam";
+      language = "en_US"; # en_US, nl_NL, de_DE and so on; always UTF-8
+      keyboard = "us"; # an XKB layout, with an optional variant: "us:intl"
+    };
+    taskbar.pinned = [ # .desktop names, left to right
+      "org.kde.dolphin"
+      "firefox"
+      "org.kde.konsole"
+      "systemsettings"
+    ];
     audio = {
+      server = "pipewire"; # pipewire | jack2 (only JACK programs have sound)
+      jackDevice = "hw:0"; # the ALSA device jack2 opens
       rate = 48000;
       quantum = 128;
       daws = [ "ardour" ];
@@ -17,9 +30,13 @@ let
         "lsp-plugins"
         "calf"
         "surge-xt"
+        "x42-plugins"
+        "dragonfly-reverb"
       ];
     };
     tuning = {
+      power = "maximum"; # maximum: full speed, light sleep only, no USB suspend | automatic
+      idlePolling = false; # idle=poll: no processor sleep at all. Hot
       dawMode = true; # tune the machine while a music program runs
       tickless = false; # nohz_full=all
       extraDaws = [ ]; # more program names that switch DAW mode on
@@ -71,6 +88,11 @@ let
   safe = s: builtins.match "[A-Za-z0-9._-]+" s != null;
   matches = pattern: s: builtins.isString s && builtins.match pattern s != null;
 
+  packageName = s: matches "[A-Za-z0-9_][A-Za-z0-9_+.-]{0,79}" s;
+  allNames = list: builtins.isList list && lib.all packageName list;
+  bool = path: builtins.isBool (lib.attrByPath path null p);
+  between = low: high: n: builtins.isInt n && n >= low && n <= high;
+
   # The same rules as tools/studio/studio.py.
   branding = [
     [ "name" "[A-Za-z0-9][A-Za-z0-9 ._-]{0,31}" ]
@@ -97,10 +119,28 @@ assert check (safe p.name && builtins.stringLength p.name <= 16) "name: letters,
 assert check (lib.elem p.kernel [ "default" "latest" "realtime" ]) "kernel must be default, latest or realtime";
 assert check (lib.elem p.theme.mode [ "dark" "light" ]) "theme.mode must be dark or light";
 assert check (builtins.match "#[0-9A-Fa-f]{6}" p.theme.accent != null) "theme.accent must look like #0078D4";
-assert check (builtins.isBool p.tuning.dawMode && builtins.isBool p.tuning.tickless) "tuning.dawMode and tuning.tickless must be true or false";
+assert check (matches "[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+){0,2}" p.locale.timeZone) "locale.timeZone must look like Europe/Amsterdam";
+assert check (matches "[a-z]{2,3}_[A-Z]{2}" p.locale.language) "locale.language must look like en_US";
+assert check (matches "[a-z]{2,8}(:[a-z0-9_-]{1,24})?" p.locale.keyboard) "locale.keyboard must look like us or us:intl";
+assert check (allNames p.taskbar.pinned && builtins.length p.taskbar.pinned <= 12) "taskbar.pinned: at most 12 program names, such as firefox";
+assert check (lib.elem p.audio.server [ "pipewire" "jack2" ]) "audio.server must be pipewire or jack2";
+assert check (matches "hw:[A-Za-z0-9_]{1,32}(,[0-9]{1,2})?" p.audio.jackDevice) "audio.jackDevice must look like hw:0";
+assert check (lib.elem p.audio.rate [ 44100 48000 88200 96000 176400 192000 ]) "audio.rate must be 44100, 48000, 88200, 96000, 176400 or 192000";
+assert check (between 32 2048 p.audio.quantum) "audio.quantum must be a whole number from 32 to 2048";
+assert check (allNames p.audio.daws && allNames p.audio.plugins && allNames p.packages) "audio.daws, audio.plugins and packages are lists of package names";
+assert check (lib.elem p.tuning.power [ "maximum" "automatic" ]) "tuning.power must be maximum or automatic";
+assert check (bool [ "tuning" "idlePolling" ]) "tuning.idlePolling must be true or false";
+assert check (bool [ "tuning" "dawMode" ] && bool [ "tuning" "tickless" ]) "tuning.dawMode and tuning.tickless must be true or false";
+assert check (bool [ "windows" "enable" ] && bool [ "windows" "vstBridge" ]) "windows.enable and windows.vstBridge must be true or false";
+assert check (bool [ "unfree" ]) "unfree must be true or false";
 assert check (lib.all (n: builtins.isString n && safe n) p.tuning.extraDaws) "tuning.extraDaws: program names without spaces or folders";
 assert check (builtins.isBool p.tray.latencyChecker) "tray.latencyChecker must be true or false";
 assert check (badBranding == [ ]) "not allowed: ${toString badBranding} (see tools/studio/studio.py for the rules)";
 assert check (lib.elem p.iso.compression [ "release" "fast" ]) "iso.compression must be release or fast";
-assert check (lib.all (a: a ? name && a ? file && safe a.file) p.apps) "each app needs a name and a file without spaces";
+assert check (builtins.isList p.apps && lib.all (
+  a: builtins.isAttrs a && lib.attrNames a == [ "file" "name" ]
+    && matches "[A-Za-z0-9][A-Za-z0-9 ._+-]{0,47}" a.name
+    && matches "[A-Za-z0-9][A-Za-z0-9._-]{0,63}\\.[eE][xX][eE]" a.file
+) p.apps) "each app needs a name (letters, digits, space . _ + -) and an .exe file without spaces";
+assert check (lib.allUnique (map (a: lib.toLower a.file) p.apps)) "two apps use the same file";
 p

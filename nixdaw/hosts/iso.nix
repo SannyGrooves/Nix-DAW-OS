@@ -54,7 +54,11 @@
   };
   programs.kde-pim.enable = false;
 
-  users.users.nixos.extraGroups = [ "audio" ];
+  users.users.nixos.extraGroups = [ "audio" ] ++ lib.optional (profile.audio.server == "jack2") "jackaudio";
+
+  # The base installer image starts an SSH server and opens its port. A studio PC has no
+  # use for that, and this image is meant to be given to others.
+  services.openssh.enable = lib.mkForce false;
 
   # A live session must not lock or blank itself: its user has no password, and a
   # screen that turns off in the middle of a take or an install looks like a crash.

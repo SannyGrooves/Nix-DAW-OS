@@ -1,0 +1,195 @@
+"""The builder's long jobs, with a fake nix and a fake boot test: seconds instead of hours."""
+import hashlib
+import json
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+import unittest.mock
+from pathlib import Path
+
+STUDIO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(STUDIO))
+import history  # noqa: E402
+import pipeline  # noqa: E402
+
+LOCK = {"root": "root", "nodes": {"root": {"inputs": {"nixpkgs": "nixpkgs"}}, "nixpkgs": {"locked": {
+    "lastModified": 1, "url": "https://releases.nixos.org/nixos/26.11/nixos-26.11.1.aaaa/nixexprs.tar.xz"}}}}
+
+NIX = r"""#!/usr/bin/env bash
+echo "nix $*" >> "$FAKE/calls"
+case "$*" in
+  *--version*) echo "nix (Nix) 2.34" ;;
+  *"flake update"*) [ -e "$FAKE/no-news" ] || sed -i 's/26.11.1.aaaa/26.11.2.bbbb/' "${!##path:}/flake.lock" ;;
+  *diff-closures*) echo "firefox: 1 -> 2" ;;
+  *" eval "*) [ ! -e "$FAKE/bad-profile" ] || { echo "error: profile.json: no package named nope" >&2; exit 1; }; echo /nix/store/x.drv ;;
+  *--dry-run*) cat "$FAKE/dry-run" >&2 ;;
+  *#ovmf*|*#qemu*|*toplevel*) echo "$FAKE" ;;
+  *"store gc"*) ;;
+  *" build "*) [ ! -e "$FAKE/slow" ] || { touch "$FAKE/started"; sleep 30; }
+     mkdir -p result-iso/iso && printf 'an image' > result-iso/iso/demo-1.0.iso ;;
+esac
+"""
+SMOKE = r"""
+import json, os, sys
+fake = os.environ["FAKE"]
+open(fake + "/tested", "a").write("x")
+bad = os.path.exists(fake + "/broken")
+checks = [{"name": "boots", "ok": True, "detail": ""}, {"name": "sound", "ok": not bad, "detail": ""}]
+json.dump({"iso": "demo", "firmware": "uefi", "quick": "--quick" in sys.argv, "kvm": True, "passed": 2 - bad, "failed": int(bad),
+           "checks": checks}, open(sys.argv[sys.argv.index("--result") + 1], "w"))
+"""
+
+
+class Pipeline(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        base = Path(self.tmp.name)
+        self.root, self.fake, self.out = base / "project", base / "fake", base / "out"
+        for folder in (self.root / "tests", self.fake / "bin"):
+            folder.mkdir(parents=True)
+        (self.root / "profile.json").write_text(json.dumps({"schema": 1, "name": "demo"}))
+        (self.root / "flake.lock").write_text(json.dumps(LOCK))
+        (self.root / "tests/smoke.py").write_text(SMOKE)
+        nix = self.fake / "bin/nix"
+        nix.write_text(NIX)
+        nix.chmod(0o755)
+        self.env = {**os.environ, "PATH": f"{self.fake}/bin:{os.environ['PATH']}", "FAKE": str(self.fake),
+                    "GIT_CEILING_DIRECTORIES": str(base)}
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def argv(self, *arguments):
+        return [sys.executable, str(STUDIO / "pipeline.py"), "--project", str(self.root), *arguments]
+
+    def run_job(self, *arguments):
+        done = subprocess.run(self.argv(*arguments), env=self.env, capture_output=True, text=True, timeout=60)
+        self.messages = [json.loads(line[2:]) for line in done.stdout.splitlines() if line.startswith("::")]
+        self.text = done.stdout + done.stderr
+        return done.returncode
+
+    def export(self, *more):
+        return self.run_job("export", "--out", str(self.out), *more)
+
+    def exported(self):
+        return sorted(p.name for p in self.out.iterdir()) if self.out.is_dir() else []
+
+    def test_export_leaves_image_checksum_and_record(self):
+        self.assertEqual(self.export(), 0, getattr(self, "text", ""))
+        self.assertEqual(self.exported(), ["demo-1.0.iso", "demo-1.0.iso.json", "demo-1.0.iso.sha256"])
+        record = json.loads((self.out / "demo-1.0.iso.json").read_text())
+        self.assertEqual(record["sha256"], hashlib.sha256(b"an image").hexdigest())
+        self.assertEqual(record["bytes"], 8)
+        self.assertEqual(record["nixpkgs"], "nixos-26.11.1.aaaa")
+        self.assertEqual((record["test"]["kind"], record["test"]["passed"], record["test"]["overridden"]), ("full", 2, False))
+        self.assertEqual(subprocess.run(["sha256sum", "-c", "demo-1.0.iso.sha256"], cwd=self.out, capture_output=True).returncode, 0)
+
+    def test_a_failed_boot_test_blocks_the_export(self):
+        (self.fake / "broken").touch()
+        self.assertEqual(self.export(), pipeline.BLOCKED)
+        self.assertEqual(self.exported(), [])
+        self.assertIn({"blocked": ["sound"], "screenshots": unittest.mock.ANY}, self.messages)
+
+    def test_the_override_is_written_in_the_record(self):
+        (self.fake / "broken").touch()
+        self.export()
+        self.assertEqual(self.export("--override"), 0, self.text)
+        test = json.loads((self.out / "demo-1.0.iso.json").read_text())["test"]
+        self.assertEqual((test["overridden"], test["failedChecks"]), (True, ["sound"]))
+        self.assertEqual((self.fake / "tested").read_text(), "x", "the failed test was run a second time")
+
+    def test_a_skipped_test_is_never_called_tested(self):
+        self.assertEqual(self.export("--test", "none"), 0)
+        self.assertFalse((self.fake / "tested").exists())
+        self.assertFalse(json.loads((self.out / "demo-1.0.iso.json").read_text())["test"]["run"])
+
+    def test_a_quick_result_does_not_count_as_a_full_one(self):
+        self.export("--test", "quick")
+        self.export("--test", "full", "--replace")
+        self.assertEqual((self.fake / "tested").read_text(), "xx")
+        self.export("--test", "full", "--replace")
+        self.assertEqual((self.fake / "tested").read_text(), "xx", "a passed image was tested again")
+
+    def test_an_iso_is_not_overwritten_without_asking(self):
+        self.export()
+        (self.out / "demo-1.0.iso").write_bytes(b"precious")
+        self.assertEqual(self.export(), 4)
+        self.assertEqual((self.out / "demo-1.0.iso").read_bytes(), b"precious")
+        self.assertEqual(self.export("--replace"), 0)
+        self.assertEqual((self.out / "demo-1.0.iso").read_bytes(), b"an image")
+
+    def test_a_wrong_setting_is_explained(self):
+        (self.fake / "bad-profile").touch()
+        self.assertEqual(self.export(), 1)
+        self.assertIn("There is no package named nope", self.text)
+        self.assertEqual(self.exported(), [])
+
+    def test_a_copy_that_fails_leaves_nothing(self):
+        with self.assertRaises(pipeline.Failed):
+            pipeline.copy_checked(self.root, self.root / "x.iso")
+        self.assertEqual(list(self.root.glob("*.part")), [])
+
+    def test_stop_ends_the_build_and_leaves_no_part_file(self):
+        (self.fake / "slow").touch()
+        job = subprocess.Popen(self.argv("export", "--out", str(self.out)), env=self.env, stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL, start_new_session=True)
+        for _ in range(100):
+            if (self.fake / "started").exists():
+                break
+            time.sleep(0.1)
+        os.killpg(job.pid, signal.SIGTERM)
+        self.assertNotEqual(job.wait(10), 0)
+        self.assertEqual(self.exported(), [])
+
+    def test_preview_names_what_takes_hours(self):
+        (self.fake / "dry-run").write_text(
+            "these 3 derivations will be built:\n  /nix/store/a-linux-6.18.70.drv\n  /nix/store/b-linux-6.18.70-modules.drv\n"
+            "  /nix/store/c-x.drv\nthese 90 paths will be fetched (3.5 GiB download, 10.8 GiB unpacked):\n  /nix/store/d-firefox-unwrapped-1\n")
+        self.assertEqual(self.run_job("preview"), 0, self.text)
+        result = self.messages[-1]["result"]
+        self.assertEqual((result["build"], result["download"], result["heavy"]), (3, "3.5 GiB", ["the Linux kernel"]))
+
+    def test_an_update_changes_nothing_until_it_is_kept(self):
+        before = (self.root / "flake.lock").read_text()
+        self.assertEqual(self.run_job("update"), 0, self.text)
+        self.assertEqual((self.root / "flake.lock").read_text(), before)
+        self.assertEqual(self.messages[-1]["result"]["changes"], ["firefox: 1 -> 2"])
+        self.assertEqual(self.run_job("discard"), 0)
+        self.assertEqual((self.root / "flake.lock").read_text(), before)
+        self.assertFalse((self.root / ".studio/candidate").exists())
+        self.run_job("update")
+        self.assertEqual(self.run_job("keep"), 0)
+        self.assertIn("26.11.2.bbbb", (self.root / "flake.lock").read_text())
+        old = history.entries(self.root)[0]
+        history.restore(self.root, old["id"])
+        self.assertEqual((self.root / "flake.lock").read_text(), before)
+
+    def test_no_newer_packages(self):
+        (self.fake / "no-news").touch()
+        self.assertEqual(self.run_job("update"), 0)
+        self.assertEqual(self.messages[-1], {"result": {"newer": False}})
+
+    def test_clean_up_keeps_the_newest_and_files_it_does_not_know(self):
+        for version in ("1", "2", "3"):
+            self.export("--test", "none", "--replace")
+            entry = next((self.root / ".studio/history").glob("*"))
+            shutil.copy(self.out / "demo-1.0.iso", self.out / f"v{version}.iso")
+            data = json.loads((entry / "entry.json").read_text())
+            data["details"]["iso"] = f"v{version}.iso"
+            target = self.root / ".studio/history" / f"2026010{version}-000000"
+            shutil.move(entry, target)
+            (target / "entry.json").write_text(json.dumps(data))
+        (self.out / "mine.iso").write_bytes(b"not from this tool")
+        self.assertEqual(self.run_job("clean", "--keep", "2"), 0)
+        self.assertTrue((self.out / "v1.iso").exists(), "removed without --yes")
+        self.assertEqual(self.run_job("clean", "--keep", "2", "--yes"), 0, self.text)
+        self.assertEqual([(self.out / f).exists() for f in ("v1.iso", "v2.iso", "v3.iso", "mine.iso")], [False, True, True, True])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,7 +1,7 @@
 # Windows 11 style on KDE Plasma 6.
-{ lib, pkgs, profile, ... }:
+{ config, lib, pkgs, profile, ... }:
 let
-  look = pkgs.callPackage ../pkgs/win11-look { inherit (profile.theme) mode; };
+  look = pkgs.callPackage ../pkgs/win11-look { inherit (profile.theme) mode; inherit (profile.taskbar) pinned; };
   hex = lib.substring 1 6 profile.theme.accent;
   channel = start: toString (lib.fromHexString (lib.substring start 2 hex));
   accent = "${channel 0},${channel 2},${channel 4}";
@@ -46,6 +46,13 @@ in
 
   # System-wide defaults. A user's own settings still win.
   environment.etc = {
+    # Plasma does not read the X11 keyboard setting; it follows this file.
+    "xdg/kxkbrc".text = ''
+      [Layout]
+      Use=true
+      LayoutList=${config.services.xserver.xkb.layout}
+      VariantList=${config.services.xserver.xkb.variant}
+    '';
     "xdg/kdeglobals".text = ''
       [General]
       AccentColor=${accent}

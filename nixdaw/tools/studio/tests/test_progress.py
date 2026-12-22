@@ -71,6 +71,11 @@ class PackingLines(unittest.TestCase):
         self.assertEqual(found[1], "43")
         self.assertTrue(found[2].startswith("5.7 of 13.4 GiB, 0 s gone, about 0 s left"), found[2])
 
+    def test_a_long_percent_still_shows_life(self):
+        script = f"(echo 7; sleep 2.5; echo 8) | HEARTBEAT=1 bash {ROOT}/modules/iso-progress.sh 1024"
+        done = subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=True)
+        self.assertEqual([progress.PACKING.fullmatch(line)[1] for line in done.stdout.splitlines()[1:]], ["7", "7", "7", "8"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -41,7 +41,7 @@ To change the image, edit `profile.json` (and put `.exe` files in `payload/`), t
 
 ## What was checked
 
-The table is in the [main README](../README.md#what-was-checked-in-the-working-version). [Guide 08](docs/08-performance.md#what-was-checked-and-what-was-not) has the detail on the audio tuning.
+The table is in the [main README](../README.md#what-was-tested). [Guide 08](docs/08-performance.md#what-was-checked-and-what-was-not) has the detail on the audio tuning.
 
 **Not checked:** a real PC, Windows 11 or WSL, audio latency and hardware, the commercial DAWs and REAPER, Windows VST plugins, graphics cards and Direct3D, and compiling the realtime kernel. [The hardware checklist](docs/hardware-checklist.md) is the way to find out.
 

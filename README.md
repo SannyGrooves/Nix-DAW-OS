@@ -1,62 +1,112 @@
 # DAW-OS
 
-A NixOS system for music production that you build yourself: low-latency audio, a desktop with a centred taskbar, Wine for Windows programs, a tool that changes it and exports a bootable ISO, and an installer that puts it on a disk.
+**A Linux system for music production that you put together yourself.** Choose your settings, plug-ins and look on a web page, and get a bootable ISO made to match.
+
+[![Check](https://github.com/SannyGrooves/Nix-DAW-OS/actions/workflows/check.yml/badge.svg)](https://github.com/SannyGrooves/Nix-DAW-OS/actions/workflows/check.yml)
 
 ![The DAW-OS desktop with its Start menu open](site/img/desktop.jpg)
 
-> **Early project.** The image builds and boots in an emulator. It has not been tried on a real PC, with real audio hardware or with a commercial DAW.
+DAW-OS is built on NixOS 26.11. The audio settings are tuned for low latency from the first start, Windows programs run through Wine, and the desktop will feel familiar if you come from Windows 11.
 
-This repository holds two things:
+> [!IMPORTANT]
+> **DAW-OS is an early version.** It is tested in virtual machines only, so not yet on a real PC, with an audio interface or with a commercial DAW. Do not put it on a computer you depend on. [What was tested](#what-was-tested)
 
-| Folder | What it is |
+**Contents:** [What you get](#what-you-get) · [Get started](#get-started) · [Windows plug-ins](#windows-plug-ins-many-at-once) · [Latency Checker](#latency-checker) · [Install on a disk](#install-on-a-disk) · [How it fits together](#how-it-fits-together) · [What was tested](#what-was-tested) · [Guides](#guides)
+
+## What you get
+
+| | |
 | --- | --- |
-| [`nixdaw/`](nixdaw/) | **A working first version.** Source code you can build into an ISO today |
-| [`docs/`](docs/), [`features.md`](features.md) | **The design** of the larger system, including a Windows NT layer in the kernel that the working version does not have |
+| **Low-latency audio** | PipeWire for ALSA, PulseAudio and JACK programs, or the JACK 2 server. The standard buffer is 128 frames at 48 kHz |
+| **Full speed by default** | Processor at full speed, light sleep only (C1), no USB suspend, sound interrupts first. An automatic mode saves power on laptops |
+| **DAW mode** | Notices when REAPER, FL Studio, Ableton Live, Cubase, Nuendo or Ardour starts, and tunes the computer for it |
+| **Music software** | Ardour, Surge XT, LSP, Calf, x42 and Dragonfly Reverb, FFmpeg with the usual codecs, and any other package from NixOS |
+| **Windows programs** | Wine 11 with an ASIO driver, and yabridge for Windows VST2, VST3 and CLAP plug-ins in Linux programs |
+| **Older hardware** | Extra firmware, processor updates, and a start through UEFI or the older BIOS |
+| **Safe updates** | On an installed UEFI computer, a new version that fails to start three times is replaced by the one before it |
 
-## Quick start
+Commercial DAWs are not included. You install your own copy, with your own licence.
 
-You need Nix with flakes, on Linux or in Ubuntu on Windows 11 through WSL ([setup guide](nixdaw/docs/01-setup-windows11.md)). The first build downloads several gigabytes.
+## Get started
+
+You need a 64-bit Intel or AMD PC, at least 30 GB of free disk space and 8 GB of memory. The first build downloads about 4 GB.
+
+### 1. Install the ISO DAW Builder
+
+**Windows 11**
+
+1. [Download this repository as a zip](https://github.com/SannyGrooves/Nix-DAW-OS/archive/refs/heads/main.zip) and extract all of it.
+2. Open `nixdaw\installer\windows` and double-click **Install.cmd**. It sets up Linux inside Windows (WSL) and Nix, and asks before each step.
+3. Start **ISO DAW Builder** from the Start menu.
+
+Windows may warn about an unknown publisher, because the installer is not signed. [More about installing, updating and removing](nixdaw/installer/README.md)
+
+**Linux**
 
 ```bash
 git clone https://github.com/SannyGrooves/Nix-DAW-OS
-cd Nix-DAW-OS/nixdaw
-scripts/studio.sh        # open the address it prints, change the system, export
-scripts/build-iso.sh     # or build straight away into ./dist
+Nix-DAW-OS/nixdaw/installer/linux/install.sh
+~/.local/bin/iso-daw-builder --open
 ```
 
-Write the ISO to a USB stick with Rufus (*DD Image* mode) or balenaEtcher, turn Secure Boot off and boot from it. Read the setup guide first if the PC uses BitLocker.
+### 2. Make your ISO
+
+![The ISO DAW Builder in the browser](site/img/studio.jpg)
+
+Go through the pages on the left, then choose **Export bootable ISO**. The builder shows its progress, starts the finished image once in a virtual machine, and copies it to your folder with a checksum. An image that fails the test is not exported unless you say so.
+
+Under **Maintain** you can try newer packages before you keep them, and go back to earlier settings. The builder runs on your own computer and publishes nothing.
+
+You can also give the system your own name, logo and pictures:
+
+| Standard | The same project as "Night Shift" |
+| --- | --- |
+| ![The DAW-OS boot menu](site/img/boot-menu.jpg) | ![The Night Shift boot menu](site/img/custom-boot.jpg) |
+
+### 3. Start it from a USB stick
+
+1. If the PC uses BitLocker, save its recovery key first.
+2. Write the ISO with balenaEtcher, or with Rufus in *DD Image* mode. **This erases the stick.**
+3. Turn Secure Boot off in the PC's firmware settings, then start from the stick.
+
+DAW-OS now runs from the stick and leaves your disks alone. What you change is gone after a restart, until you [install it](#install-on-a-disk).
+
+## Windows plug-ins, many at once
+
+In the builder, open **Windows programs** and add the installers of your plug-ins: choose many `.exe` and `.msi` files, choose a folder, or drag them in.
+
+![Choosing plug-in installers in the builder](site/img/builder-plugins.jpg)
+
+On DAW-OS, open **Install Windows plug-ins** from the Start menu. Tick the ones you want, or all of them, and they install one after another. You can add files from a USB stick here too.
+
+![Install Windows plug-ins on DAW-OS](site/img/install-plugins.jpg)
+
+- Installers stay on your computer and out of git. They are in the ISO, so check their licences before you share it.
+- 32-bit plug-ins, installers that need other files next to them, and some copy protection do not work. [More in guide 05](nixdaw/docs/05-windows-and-sdk.md#windows-plug-ins-in-bulk)
 
 ## Latency Checker
 
-**Latency Checker** in the menu measures for about a minute and opens a report: how long the audio buffer is, dropouts, DPC counts (Linux softirqs) for each process and thread, the thread with the most, and what queued them. An icon in the system tray shows the current rates and starts a new check. [Guide 08](nixdaw/docs/08-performance.md#measure-your-own-computer) explains each figure.
+Measures for about a minute and shows how long your audio buffer is, whether sound dropped out, and which driver or program held it up. It counts DPCs (called softirqs on Linux) for each process and thread. An icon next to the clock shows the current rates. [Guide 08](nixdaw/docs/08-performance.md#measure-your-own-computer) explains each figure.
 
-![A Latency Checker report: the path from hardware interrupt to audio buffer, and the thread with the most DPCs](site/img/latency-report.jpg)
+![A Latency Checker report](site/img/latency-report.jpg)
 
-![The Latency Checker's menu in the system tray](site/img/tray-menu.jpg)
+This report comes from an emulator, so its times say nothing about a real PC.
 
-Both pictures come from the image running in an emulator, so the times and dropouts in them say nothing about a real PC.
+## Install on a disk
 
-## ISO DAW Builder
+Choose **Install DAW-OS** in the Start menu, or run `sudo daw-os-install`. It needs an internet connection and **erases the whole disk you choose**. No disk is chosen for you, and you have to type the name of the disk before anything changes.
 
-![The ISO DAW Builder](site/img/studio.jpg)
+It does not encrypt the disk and cannot install beside Windows on the same disk.
 
-A local web page that edits everything in `profile.json`: name and pictures, kernel and power, sound server and buffer, desktop, language, Windows programs and any of about 137,000 Linux packages. It installs on Windows 11 with a double click ([how](nixdaw/installer/README.md)).
-
-**Export bootable ISO** builds the image with a progress bar, starts the finished file in an emulator, copies it to your folder, and writes a checksum and a record beside it. An image that fails its test is not exported unless you say so. Under **Maintain** you can try newer packages, keep or discard them, and go back to earlier settings. The tool listens on `127.0.0.1` only, needs the token in the address it prints, and publishes nothing.
-
-| Default brand | The same project exported as "Night Shift" |
-| --- | --- |
-| ![DAW-OS boot menu](site/img/boot-menu.jpg) | ![Night Shift boot menu](site/img/custom-boot.jpg) |
-
-## Architecture
+## How it fits together
 
 ```mermaid
 flowchart TB
-  programs["<b>Programs</b><br/>Ardour, Carla, qpwgraph, LSP, Calf, Surge XT<br/>Windows programs you add"]
-  windows["<b>Windows support</b><br/>Wine 11, WineASIO, yabridge<br/>.exe files start through binfmt_misc"]
+  programs["<b>Programs</b><br/>Ardour, Surge XT, LSP, Calf<br/>Windows programs you add"]
+  windows["<b>Windows support</b><br/>Wine 11, WineASIO, yabridge"]
   desktop["<b>Desktop</b><br/>KDE Plasma 6, centred taskbar, your branding"]
-  services["<b>System services</b><br/>PipeWire for ALSA, PulseAudio and JACK<br/>DAW mode, which tunes the machine while a DAW runs"]
-  kernel["<b>Linux 6.18, the stock NixOS build</b><br/>preempt=full, threadirqs, rcu_nocbs=all<br/>ntsync and a small example module"]
+  services["<b>System services</b><br/>PipeWire for ALSA, PulseAudio and JACK<br/>DAW mode"]
+  kernel["<b>Linux 6.18, the standard NixOS build</b><br/>preempt=full, threadirqs, rcu_nocbs=all<br/>ntsync and a small example module"]
   hardware["<b>PC and audio interface</b>"]
 
   programs -- "Windows programs" --> windows
@@ -67,80 +117,62 @@ flowchart TB
   kernel --> hardware
 ```
 
-More diagrams (build pipeline, boot, audio path, folder layout) are in [ARCHITECTURE.md](ARCHITECTURE.md).
+The kernel is the ready-made one from NixOS, with low-latency settings at start-up. A realtime kernel can be chosen in the builder and is then compiled on your computer. [ARCHITECTURE.md](ARCHITECTURE.md) has more diagrams.
 
-## What was checked in the working version
-
-Built and run on Linux, in an emulator without hardware virtualisation.
-
-| Check | Result |
+| Folder | What is in it |
 | --- | --- |
-| Full start test of the image: desktop, sound, Wine, low-latency settings, DAW mode, ASIO test program, shortcuts, Latency Checker, services | On GitHub's machines (KVM), 22 December 2026: 64 passed, 1 failed because the test looked too early; the test is repaired. In a slow emulator the desktop went black twice: see known problem 5 in [development-prompt.md](development-prompt.md) |
-| Export through the ISO DAW Builder, with its quick start test | 23 of 23 passed, checksum matched |
-| The ISO on a computer that starts through BIOS | 23 of 23 passed |
-| `daw-os-install`: refuses a wrong answer and the disc it runs from; installs; the disk starts through UEFI and BIOS; the new user signs in | passed. The copying itself was run on a virtual disk outside the live ISO, because the emulator was too slow |
-| An update that cannot start | the PC restarted by itself and was back on the old version after three attempts (UEFI) |
-| Plug-in installers in bulk: Surge XT, ChowMatrix and two small test installers, with the same Wine and yabridge as on the image | all four installed without questions; yabridge set up Surge XT and ChowMatrix. Not played in a music program |
-| Windows installer | its logic passed in PowerShell 7 with a stand-in for WSL; **not run on Windows** |
-| Unit tests: builder, both installers, DAW mode, Latency Checker, software list | pass |
-| A real PC, audio hardware and latency, commercial DAWs, Windows 11 or WSL, the realtime kernel | **not tested** |
+| [`nixdaw/`](nixdaw/) | The system, the builder and the installers. Start here to change the code |
+| [`nixdaw/docs/`](nixdaw/docs/) | The guides below |
+| [`docs/`](docs/README.md) | The design of a larger system with a Windows NT layer in the kernel. **That part is not built** |
+| [`site/`](site/) | A web page about DAW-OS |
 
-A marketing page is in [`site/`](site/index.html). Open `site/index.html` in a browser.
+To build without the web page, with Nix installed:
 
-## Design documents
+```bash
+cd Nix-DAW-OS/nixdaw
+scripts/build-iso.sh        # the ISO and its checksum go to ./dist
+```
 
-DAW-OS is a NixOS system with three additions: a Windows NT layer beside the Linux kernel, the ability to run Impossible SDK (Windows x64) programs, and a desktop that looks and behaves like Windows 11. It is made for music production, so low-latency audio is part of the base system.
+## What was tested
 
-These documents describe how to build it. They were written on 22 December 2026 from the sources listed below.
+Last updated on 22 December 2026.
 
-### Read in this order
-
-| Document | What it answers |
+| Test | Result |
 | --- | --- |
-| [docs/01-architecture.md](docs/01-architecture.md) | Where does each part of Impossible OS and Impossible SDK go on Linux? |
-| [docs/02-kernel.md](docs/02-kernel.md) | How is the kernel configured, extended, built and updated? |
-| [docs/03-nt-layer.md](docs/03-nt-layer.md) | What does `impossible.ko` contain, and what is its interface? |
-| [docs/04-sdk-programs.md](docs/04-sdk-programs.md) | How do SDK and Windows programs run? |
-| [docs/05-desktop.md](docs/05-desktop.md) | How does the desktop get Windows 11 features and looks? |
-| [docs/06-iso-builder.md](docs/06-iso-builder.md) | How is the bootable ISO built, tested and written to USB? |
-| [docs/07-roadmap.md](docs/07-roadmap.md) | In what order is it built, and when is a step done? |
-| [features.md](features.md) | What must the graphical ISO builder tool do? |
-| [development-prompt.md](development-prompt.md) | How does an AI coding agent build the ISO builder app from the working version? |
-| [development-prompt-daw-os.md](development-prompt-daw-os.md) | What does an AI coding agent build for the whole design, phase by phase? Includes the audio, performance and legacy hardware requirements |
-| [reference/](reference/README.md) | How are Impossible OS and its SDK built, and how is the OS built on Windows with WSL? |
+| Full start test in a virtual machine [on GitHub](https://github.com/SannyGrooves/Nix-DAW-OS/actions/runs/51190585802): desktop, sound, Wine, ASIO, DAW mode, Latency Checker, shortcuts | 66 of 66 checks passed |
+| Export through the builder, with its quick start test | 23 of 23 passed |
+| The ISO on a BIOS computer (emulated), quick test | 23 of 23 passed |
+| Installed on a virtual disk, UEFI and BIOS: starts, signs in | Passed. The installer's copying step was run outside the live ISO |
+| An update that cannot start (UEFI) | The old version was back after three attempts |
+| Plug-in installers: Surge XT, ChowMatrix and two test installers | All installed. Not played in a music program |
+| The builder's Windows installer | Its script passed on a Windows machine at GitHub, with a stand-in for WSL. A complete installation was not tried |
+| Real PCs, audio interfaces, measured round-trip latency, commercial DAWs, the realtime kernel | **Not tested** |
 
-### The four decisions behind the design
+### Known problems
 
-1. **Linux stays the kernel. Impossible OS is added to it, not ported over it.** Linux already has a multi-core scheduler, TCP, USB, GPU drivers and writable NTFS, which Impossible OS lacks or has in part. Only what Linux has no equivalent for becomes new code.
-2. **New kernel code is one loadable module, `impossible.ko`.** The kernel itself stays the cached NixOS build, so a change to the NT layer compiles in seconds instead of an hour.
-3. **Windows programs run through Wine first.** Wine already exports the functions the SDK asks for, and Linux already has Wine's kernel part (`ntsync`). `impossible.ko` takes over a service only when it does something Wine cannot.
-4. **No code is copied from the Impossible OS kernel into the Linux kernel.** Impossible OS is GPL-3.0-only and Linux is GPL-2.0-only. See [licences](docs/01-architecture.md#licences).
+- In a very slow emulator the desktop stayed black twice. It did not happen on GitHub's faster machines, and the cause is not known. Restart to try again.
+- On BIOS computers a failed update does not go back by itself. Choose the older version in the start menu.
+- Secure Boot has to be off.
 
-### What was tested for these documents
+**Can you test on a real PC?** The [hardware checklist](nixdaw/docs/hardware-checklist.md) says what to look at. Please [open an issue](https://github.com/SannyGrooves/Nix-DAW-OS/issues) with what you find.
 
-The code in the documents is complete, and each block starts with the path of the file it belongs to. It was run on a Linux machine without hardware virtualisation:
+## Guides
 
-| Check | Result |
+| Guide | What it is about |
 | --- | --- |
-| `impossible.ko` compiles against Linux 6.18.70 and 7.3.9 | passed |
-| A virtual machine loads `ntsync` and `impossible`, and the self-test passes | passed |
-| A small ISO (no desktop, no extra packages) builds and boots through UEFI to a shell | passed, 1.13 GB |
-| The full ISO with the Plasma desktop | evaluates; not built or booted |
-| Kernel configurations `realtime` and `debug` | configuration generates; kernels not compiled |
-| SDK samples built with the SDK's toolchain, run with Wine 11.0 | `hello-console` and `selftest` pass; `hello-window` opens and paints |
-| Starting an `.exe` by name through `binfmt_misc` | evaluates; not run |
-| Writing to USB, Secure Boot, and any real hardware | not tested |
+| [01 Setup on Windows 11](nixdaw/docs/01-setup-windows11.md) | WSL and its memory use, Nix, USB stick, installing |
+| [02 Architecture](nixdaw/docs/02-architecture.md) | How Impossible OS and its SDK map onto NixOS |
+| [03 Kernel](nixdaw/docs/03-kernel.md) | Kernel settings, modules, patches, debugging |
+| [04 ISO builder](nixdaw/docs/04-iso-builder.md) | How the ISO is made, and every setting in `profile.json` |
+| [05 Windows programs](nixdaw/docs/05-windows-and-sdk.md) | Wine, plug-ins in bulk, Impossible SDK programs |
+| [06 Desktop](nixdaw/docs/06-desktop.md) | Look, features and keys |
+| [07 Audio](nixdaw/docs/07-audio.md) | Buffer sizes, Ardour, plug-ins, JACK |
+| [08 Performance](nixdaw/docs/08-performance.md) | Low-latency settings, DAW mode, ASIO, the Latency Checker |
 
-### Sources
+What changed is in the [change list](CHANGELOG.md), and what comes next is in [development-prompt.md](development-prompt.md).
 
-| Source | Version read |
-| --- | --- |
-| Impossible OS System Architecture.pdf | commit `a910e4378` of impossible-os |
-| Impossible SDK System Architecture.pdf | commit `3ab4f3cf` of ImpossibleSDK |
-| [SannyGrooves/impossible-os](https://github.com/SannyGrooves/impossible-os) | `a910e4378`, the PDF's commit |
-| [SannyGrooves/ImpossibleSDK](https://github.com/SannyGrooves/ImpossibleSDK) | `f1ee894a`, newer than the PDF |
-| [SannyGrooves/Nix-DAW](https://github.com/SannyGrooves/Nix-DAW) | `6aca0a67`; a copy of nixpkgs 27.05 (in development). No DAW-OS changes were found in it. The documents pin the older commit `23bf3288`, for [this reason](docs/02-kernel.md#updating-the-tree) |
+## Licence and trademarks
 
-## Trademarks
+This repository has no licence yet, so no permission to reuse the code has been given. The software inside an ISO keeps its own licences.
 
 DAW-OS is not affiliated with or endorsed by Microsoft, Image-Line, Ableton, Steinberg, Cockos or the NixOS Foundation. Product names belong to their owners. No commercial DAW and no Microsoft artwork or fonts are included.

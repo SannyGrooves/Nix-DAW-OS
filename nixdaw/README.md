@@ -32,12 +32,12 @@ To change the image, edit `profile.json` (and put `.exe` files in `payload/`), t
 | [05-windows-and-sdk](docs/05-windows-and-sdk.md) | Wine, SDK programs, two needed SDK fixes |
 | [06-desktop](docs/06-desktop.md) | Windows 11 look, features and keys |
 | [07-audio](docs/07-audio.md) | Latency, Ardour, plugins, Windows VSTs |
-| [08-performance](docs/08-performance.md) | Low-latency settings, DAW mode, WineASIO, measuring your PC |
+| [08-performance](docs/08-performance.md) | Low-latency settings, DAW mode, WineASIO, the Latency Checker and DPC counts |
 | [features.md](features.md) | Specification for the full ISO builder tool. Its branding and export parts are built (`tools/studio/`) |
 
 ## What was checked
 
-The test ISO was built on Linux and booted in an emulator with UEFI firmware, and `tests/smoke.py` passed 45 of 45 checks: boot, kernel 6.18.70 and the example module, `ntsync`, panic setting, `.exe` handling, the Plasma desktop, PipeWire and its settings, plugins, Wine 11, the low-latency settings, DAW mode, the ASIO driver, the latency check, the branding, four Windows keyboard shortcuts, and no failed services (one splash-screen timeout caused by slow emulation is ignored). [Guide 08](docs/08-performance.md#what-was-checked-and-what-was-not) has the detail on the audio tuning.
+The test ISO was built on Linux and booted in an emulator with UEFI firmware, and `tests/smoke.py` passed 57 of 57 checks: boot, kernel 6.18.70 and the example module, `ntsync`, panic setting, `.exe` handling, the Plasma desktop, PipeWire and its settings, plugins, Wine 11, the low-latency settings, DAW mode, the ASIO driver, the latency check, the Latency Checker and its tray icon, the branding, four Windows keyboard shortcuts, and no failed services (one splash-screen timeout caused by slow emulation is ignored). [Guide 08](docs/08-performance.md#what-was-checked-and-what-was-not) has the detail on the audio tuning.
 
 An ISO with a second brand was exported from the branding tool's page; its checksum matched and it booted with the new boot menu and start-up screen.
 
@@ -56,7 +56,7 @@ tools/studio/           the branding tool
 lib/profile.nix         checks profile.json
 modules/                kernel, audio, low-latency tuning, Windows support, desktop
 hosts/                  live ISO, test ISO, installed system
-pkgs/                   kernel module, Windows 11 look, font, Impossible OS runner, DAW mode
+pkgs/                   kernel module, Windows 11 look, font, Impossible OS runner, DAW mode, Latency Checker
 patches/                the Impossible SDK fix for Wine (apply it in the SDK's repository)
 scripts/  tests/        build the ISO, boot it and check it
 ```

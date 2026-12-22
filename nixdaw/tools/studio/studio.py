@@ -34,6 +34,9 @@ DEFAULTS = {
     "bootImage": "",
 }
 
+# Tools that can be put in the system tray of the image.
+TRAY = {"latencyChecker": True}
+
 # The same rules as lib/profile.nix, which has the final word.
 RULES = {
     "name": (r"[A-Za-z0-9][A-Za-z0-9 ._-]{0,31}", "letters, digits, space . _ - only, at most 32"),
@@ -107,7 +110,7 @@ class Project:
 
     def save(self, changes):
         with self.lock:
-            errors = {key: "this tool does not edit that" for key in changes if key not in ("name", "branding", "theme")}
+            errors = {key: "this tool does not edit that" for key in changes if key not in ("name", "branding", "theme", "tray")}
             data = json.loads(self.profile.read_text())
 
             if "branding" in changes:
@@ -123,6 +126,15 @@ class Project:
                 if "accent" in theme and not re.fullmatch(r"#[0-9A-Fa-f]{6}", str(theme["accent"])):
                     errors["accent"] = "a colour such as #0078D4"
                 data["theme"] = {**data.get("theme", {}), **theme}
+
+            if "tray" in changes:
+                tray = changes["tray"]
+                if not isinstance(tray, dict):
+                    errors["tray"] = "a list of tools that are on or off"
+                else:
+                    errors.update({key: "unknown setting" for key in tray if key not in TRAY})
+                    errors.update({key: "on or off" for key in TRAY if key in tray and not isinstance(tray[key], bool)})
+                    data["tray"] = {**data.get("tray", {}), **tray}
 
             if "name" in changes:
                 if not re.fullmatch(HOSTNAME, str(changes["name"])):
@@ -302,6 +314,7 @@ class Handler(BaseHTTPRequestHandler):
                     "branding": profile["branding"],
                     "theme": {"mode": "dark", "accent": "#0078D4", **profile.get("theme", {})},
                     "name": profile.get("name", "daw-os"),
+                    "tray": {**TRAY, **profile.get("tray", {})},
                     "defaultOut": default_out(project.root),
                     "job": job.state(),
                 })

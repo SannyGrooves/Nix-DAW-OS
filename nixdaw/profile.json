@@ -10,6 +10,7 @@
     "plugins": ["lsp-plugins", "calf", "surge-xt"]
   },
   "tuning": { "dawMode": true, "tickless": false, "extraDaws": [] },
+  "tray": { "latencyChecker": true },
   "windows": { "enable": true, "vstBridge": true },
   "branding": {
     "name": "DAW-OS",

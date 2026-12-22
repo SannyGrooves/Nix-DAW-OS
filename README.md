@@ -26,6 +26,16 @@ scripts/build-iso.sh     # or build straight away into ./dist
 
 Write the ISO to a USB stick with Rufus (*DD Image* mode) or balenaEtcher, turn Secure Boot off and boot from it. Read the setup guide first if the PC uses BitLocker.
 
+## Latency Checker
+
+**Latency Checker** in the menu measures for about a minute and opens a report: how long the audio buffer is, dropouts, DPC counts (Linux softirqs) for each process and thread, the thread with the most, and what queued them. An icon in the system tray shows the current rates and starts a new check. [Guide 08](nixdaw/docs/08-performance.md#measure-your-own-computer) explains each figure.
+
+![A Latency Checker report: the path from hardware interrupt to audio buffer, and the thread with the most DPCs](site/img/latency-report.jpg)
+
+![The Latency Checker's menu in the system tray](site/img/tray-menu.jpg)
+
+Both pictures come from the image running in an emulator, so the times and dropouts in them say nothing about a real PC.
+
 ## Branding tool
 
 ![The branding tool](site/img/studio.jpg)
@@ -38,6 +48,7 @@ A local web page that edits `profile.json` and the `branding/` folder. It sets:
 | Logo | Boot menu, start-up screen, Start button, About page |
 | Wallpaper, boot menu picture | Desktop, boot menu |
 | Accent colour, dark or light | Boot menu highlight, desktop |
+| Latency Checker in the system tray, on or off | Next to the clock |
 | Disc label, ISO file name, computer name | The USB stick, the exported file, the network |
 
 **Check settings** catches mistakes without building. **Export bootable ISO** builds the image, copies it to a folder you choose and writes its SHA-256 beside it. The tool listens on `127.0.0.1` only, needs the token in the address it prints, and publishes nothing.
@@ -73,10 +84,10 @@ Built and run on Linux, in an emulator without hardware virtualisation.
 
 | Check | Result |
 | --- | --- |
-| Boot test of the built ISO: boot, kernel, desktop, PipeWire, Wine, low-latency settings, DAW mode, ASIO test program, keyboard shortcuts, branding, no failed services | 45 of 45 passed (one start-up screen timeout caused by slow emulation is ignored) |
+| Boot test of the built ISO: boot, kernel, desktop, PipeWire, Wine, low-latency settings, DAW mode, ASIO test program, keyboard shortcuts, branding, Latency Checker and tray icon, no failed services | 57 of 57 passed (one start-up screen timeout caused by slow emulation is ignored) |
 | Export of a differently branded ISO from the tool's page | checksum matched; its boot menu and start-up screen showed the new brand |
 | Legacy BIOS boot menu | appears; nothing beyond the menu was checked |
-| Unit tests for the branding tool and DAW mode | pass |
+| Unit tests for the branding tool, DAW mode, Latency Checker and tray icon | pass |
 | A real PC, audio hardware and latency, commercial DAWs, Windows 11 or WSL, installing to disk, Secure Boot | **not tested** |
 
 A marketing page is in [`site/`](site/index.html). Open `site/index.html` in a browser.

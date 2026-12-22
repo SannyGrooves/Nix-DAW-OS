@@ -173,6 +173,97 @@ def check_tuning(sh, check):
     check("the latency check times wake-ups", bool(re.search(r"core +0: average +\d+ us", out)), " ".join(out.split())[-300:])
 
 
+def check_latency_checker(sh, check, qmp, out_dir, slow):
+    """DPC counts per thread, the audio buffer and the menu entry (pkgs/nixdaw-tuning)."""
+    # Something must be playing, so that there is a stream and a buffer to report.
+    sh("systemd-run --user --collect --unit=fake-play pw-cat --playback --raw --format s16 --rate 48000 --channels 2 /dev/zero", 60)
+    time.sleep(5 * slow)
+    _, out = sh("sudo nixdaw-latency-check --seconds 5 --json - 2>/dev/null > /tmp/latency.json; cat /tmp/latency.json", 200)
+    try:
+        data = json.loads(out[out.index("{"):])
+    except ValueError:
+        check("the latency checker gives its figures", False, out[-300:])
+        return
+    counted = data["dpc"]
+    top, driver = counted.get("top"), (counted.get("sources") or [{}])[0]
+    check("DPCs are counted and none are lost", counted.get("total", 0) > 0 and counted.get("lost") == 0,
+          f"total {counted.get('total')}, lost {counted.get('lost')}, error {counted.get('error')}")
+    check("the thread with the most DPCs is named", bool(top) and top["count"] > 0,
+          f"{top['process']} / {top['thread']}, {top['count']}" if top else "none")
+    check("DPCs are traced to what queued them", bool(driver.get("name")),
+          "; ".join(f"{r['name']} {r['count']}" for r in counted.get("sources", [])[:6]))
+    audio = data["audio"]
+    check("PipeWire answers the checker under sudo", not audio["assumed"] and audio["xruns"] is not None,
+          f"{audio['quantum']} frames at {audio['rate']} Hz, dropouts {audio['xruns']}")
+    check("the playing sound card stream is seen", bool(audio["alsa"]), str(audio["alsa"])[:200])
+    status, out = sh("sudo ls /sys/kernel/tracing/instances")
+    check("no tracing buffer is left behind", status == 0 and "nixdaw" not in out, out.strip())
+
+    # The menu entry, started the way the menu starts it.
+    sh("rm -rf ~/latency-reports; systemd-run --user --collect kioclient exec "
+       "/run/current-system/sw/share/applications/nixdaw-latency-checker.desktop", 60)
+    status, out = sh("for i in $(seq 1 150); do ls ~/latency-reports/*.html 2>/dev/null && break; sleep 4; done; "
+                     "ls ~/latency-reports/*.html", 700)
+    check("the Latency Checker menu entry makes a report", status == 0, out.strip()[-80:])
+    if status == 0:
+        status, out = sh("cat ~/latency-reports/*.html")
+        with open(os.path.join(out_dir, "latency-report.html"), "w") as f:
+            f.write(out)
+        sh("for i in $(seq 1 60); do pgrep -f 'bin/.*firefox' >/dev/null && break; sleep 3; done", 300)
+        time.sleep(40 * slow)
+        qmp.screenshot(os.path.join(out_dir, "latency-report.png"))
+    sh("systemctl --user stop fake-play; pkill -f firefox; pkill -f nixdaw-latency-report; true", 60)
+
+
+def check_latency_tray(sh, check, qmp, out_dir, slow):
+    """The icon next to the clock (modules/tray.nix), using the same D-Bus calls Plasma makes."""
+    status, _ = sh("test -e /etc/xdg/autostart/nixdaw-latency-tray.desktop")
+    if not tray_wanted():
+        check("the tray icon is left out, as the profile says", status != 0)
+        return
+    status, _ = sh("for i in $(seq 1 30); do pgrep -f nixdaw-latency-tray >/dev/null && break; sleep 2; done; "
+                   "pgrep -f nixdaw-latency-tray", 100)
+    check("the tray icon starts with the desktop", status == 0)
+
+    # Find the icon among the ones Plasma's tray knows about.
+    _, out = sh(
+        "for item in $(busctl --user get-property org.kde.StatusNotifierWatcher /StatusNotifierWatcher "
+        "org.kde.StatusNotifierWatcher RegisteredStatusNotifierItems | cut -d' ' -f3- | tr -d '\"'); do "
+        "case $item in */*) n=${item%%/*}; p=/${item#*/};; *) n=$item; p=/StatusNotifierItem;; esac; "
+        "id=$(busctl --user get-property $n $p org.kde.StatusNotifierItem Id); echo \"SEEN $id\"; "
+        "case $id in *nixdaw-latency*) echo \"ITEM $n $p $(busctl --user get-property $n $p org.kde.StatusNotifierItem Menu)\";; esac; done", 120)
+    found = re.search(r'ITEM (\S+) (\S+) o "([^"]+)"', out)
+    check("Plasma's system tray holds the icon", bool(found), found.group(0) if found else " ".join(out.split())[-300:])
+    if not found:
+        return
+    name, _path, menu = found.groups()
+    call = f"busctl --user call {name} {menu} com.canonical.dbusmenu"
+
+    sh(f"{call} AboutToShow i 0", 60)  # what opening the menu does
+    time.sleep(3 * slow)
+    _, layout = sh(f"{call} GetLayout iias 0 1 0", 60)
+    entries = re.findall(r'\(ia\{sv\}av\) (\d+) (?:(?!\(ia\{sv\}av\)).)*?"label" s "([^"]*)"', layout, re.S)
+    labels = [label for _, label in entries]
+    check("the tray menu shows the interrupt rates",
+          any(re.fullmatch(r"Softirqs: \d+ per second, interrupts \d+ per second", label) for label in labels), " | ".join(labels))
+    check("the tray menu shows the last check",
+          any(label.startswith("Last check: ") and "none yet" not in label for label in labels), " | ".join(labels))
+
+    ids = {label: number for number, label in entries}
+    if "Check latency now" not in ids:
+        check("the tray menu can start a check", False, " | ".join(labels))
+        return
+    count = "ls ~/latency-reports/*.html 2>/dev/null | wc -l"
+    before = int(sh(count)[1].split()[-1])
+    sh(f'{call} Event isvu {ids["Check latency now"]} clicked s "" 0', 60)
+    _, out = sh(f"for i in $(seq 1 150); do [ $({count}) -gt {before} ] && break; sleep 4; done; {count}", 700)
+    check("Check latency now in the tray makes a new report", int(out.split()[-1]) > before, f"{before} before, {out.split()[-1]} after")
+    time.sleep(10 * slow)
+    sh("pkill -f firefox; pkill -f nixdaw-latency-report; true", 60)
+    time.sleep(10 * slow)
+    qmp.screenshot(os.path.join(out_dir, "tray.png"))
+
+
 def check_branding(sh, check, brand):
     """The name and pictures from profile.json (modules/branding.nix)."""
     _, out = sh('. /etc/os-release; echo "$NAME|$ID|$LOGO"; hostname')
@@ -186,6 +277,12 @@ def check_branding(sh, check, brand):
     check("wallpaper, Start icon and splash logo are installed", status == 0)
     status, _ = sh(f"grep -qxF 'Name={brand['name']}' /etc/xdg/kcm-about-distrorc")
     check("the About page is branded", status == 0)
+
+
+def tray_wanted():
+    profile = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "profile.json")
+    with open(profile) as f:
+        return json.load(f).get("tray", {}).get("latencyChecker", True)
 
 
 def load_branding():
@@ -318,6 +415,8 @@ def main():
             sh("pkill -f 'gallery[.]exe'; true")
 
         check_tuning(sh, check)
+        check_latency_checker(sh, check, qmp, args.out, slow)
+        check_latency_tray(sh, check, qmp, args.out, slow)
 
         check_branding(sh, check, load_branding())
         sh("systemd-run --user --collect --unit=about /run/current-system/sw/bin/kcmshell6 kcm_about-distro", 60)
@@ -359,7 +458,10 @@ def main():
         check("no failed services", not failed, " ".join(" ".join(failed).split()))
 
         if args.keep:
-            print(f"VM still running (pid {proc.pid}); serial: {serial_path}; press Ctrl+C to stop")
+            serial.sock.close()
+            qmp.file.close()
+            qmp.sock.close()
+            print(f"VM still running (pid {proc.pid}); serial: {serial_path}; QMP: {qmp_path}; press Ctrl+C to stop", flush=True)
             proc.wait()
     except (TimeoutError, RuntimeError) as e:
         check("test ran to the end", False, str(e))

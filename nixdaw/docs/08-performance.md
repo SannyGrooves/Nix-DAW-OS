@@ -145,13 +145,55 @@ WINEPREFIX=~/other-prefix nixdaw-wine --version
 
 ## Measure your own computer
 
+Open **Latency Checker** in the menu. It asks for `sudo`, measures for about a minute, and opens a report in the browser. Start your heaviest project first; an idle computer looks better than it is. Reports are kept in `~/latency-reports/`.
+
+The same from a terminal:
+
 ```bash
-sudo nixdaw-latency-check --seconds 60    # while your heaviest project plays
+sudo nixdaw-latency-check --seconds 60
+sudo nixdaw-latency-check --seconds 30 --html report.html
 ```
 
-It prints the settings in force, the sound interrupt threads, interrupts and soft interrupts per second, and how late a realtime thread wakes on each core. A worst case under half a buffer is comfortable. An idle computer looks better than it is.
+### The icon next to the clock
 
-If the worst case stays high, try in this order: a larger buffer; mains power; another USB port without a hub; Wi-Fi and Bluetooth off; processor power saving off in the firmware settings; `"kernel": "realtime"`.
+The image puts a Latency Checker icon in the system tray. Click it to run a check. Right-click it for:
+
+| Entry | What it shows or does |
+|---|---|
+| Softirqs ... per second | the DPC-like and hardware interrupt rates, measured when the menu opens |
+| Last check | the result, the buffer length and the time of the newest report |
+| Most DPCs | the thread and the driver at the top of that report |
+| Check latency now | opens a terminal and runs a new check |
+| Open last report | opens the newest report in the browser |
+| Quit | removes the icon until the next login |
+
+The icon measures nothing while its menu is closed, so it does not add to the delays it is there to find. It does not count DPCs per thread itself, because that needs `sudo`.
+
+To build an image without it, clear the **Latency Checker** tick box under "Tools in the system tray" in the builder, or set `"tray": { "latencyChecker": false }` in `profile.json`. The menu entry stays.
+
+### What the report shows
+
+It follows the path of one buffer: hardware interrupt, ISR, DPC, then the program and the audio buffer.
+
+| Part | What is measured |
+|---|---|
+| Hardware interrupt | interrupts per second, from `/proc/interrupts` |
+| ISR | each interrupt handler: how often and how long |
+| DPC | softirqs: the count, the longest, and their type |
+| Threads by DPC count | for each process and thread, the DPCs that ran in it |
+| What queued the DPCs | the driver or thread that asked for each one |
+| App thread | how late a realtime thread wakes on each core |
+| Audio buffer | buffer length in ms, dropouts during the test, open sound card streams |
+
+**Linux has no DPCs.** A DPC is a Windows term for work that an interrupt handler puts off. Linux calls its version a softirq, and that is what is counted here.
+
+**A thread is where a DPC ran, not always why.** A DPC often runs inside whichever thread the interrupt happened to stop, and most run on idle cores. For the cause, read "What queued the DPCs". Because this image uses `threadirqs`, many drivers appear there as their own thread, for example `irq/24-xhci_hcd`.
+
+The buffer length is calculated, not a measured round trip. A round trip also includes the converters in your interface and needs a loopback cable to measure.
+
+### If it is too slow
+
+The report suggests what to try for what it found. In general, in this order: a larger buffer; mains power; another USB port without a hub; Wi-Fi and Bluetooth off; processor power saving off in the firmware settings; `"kernel": "realtime"`.
 
 ## Working on it
 
@@ -159,8 +201,14 @@ If the worst case stays high, try in this order: a larger buffer; mains power; a
 |---|---|
 | `modules/performance.nix` | boot and memory settings, the DAW mode service |
 | `pkgs/nixdaw-tuning/dawmode.py` | which programs count as a DAW, what DAW mode changes and puts back |
-| `pkgs/nixdaw-tuning/latency_check.py` | the measuring tool |
+| `pkgs/nixdaw-tuning/latency_check.py` | the measuring tool: collects and prints |
+| `pkgs/nixdaw-tuning/dpc.py` | DPC tracing, and which thread and driver each one belongs to |
+| `pkgs/nixdaw-tuning/audio_latency.py` | buffer length, dropouts, suggestions |
+| `pkgs/nixdaw-tuning/report_html.py` | the report page |
+| `pkgs/nixdaw-tuning/latency_report.sh` | what the menu entry runs |
 | `pkgs/nixdaw-tuning/tests/` | unit tests; no root and no audio hardware needed |
+| `modules/tray.nix` | whether the tray icon is in the image, and its autostart |
+| `pkgs/latency-tray/` | the tray icon (C++ and Qt) and its tests |
 | `modules/windows.nix` | WineASIO and its registration |
 | `tests/asio-probe/` | small Windows ASIO program the boot test runs as a stand-in DAW |
 
@@ -187,7 +235,9 @@ Checked in the booted test ISO, in an emulator without hardware virtualisation:
 - `nixdaw-dawmode on`, `off` and `auto` work for the desktop user.
 - WineASIO opens, its audio thread is realtime (priority 83), and about 4200 of 4200 expected buffers arrived in 90 seconds, at the 1024-frame buffer a virtual machine forces. It also works in a second Wine folder and when Wine is started without `nixdaw-wine`.
 - The latency check runs and times wake-ups.
-- The unit tests for DAW mode and the latency check pass.
+- The Latency Checker counts DPCs with none lost, names the busiest thread, gets PipeWire's figures under `sudo`, and leaves no tracing buffer behind. Its menu entry makes a report.
+- The tray icon starts with the desktop. Its menu shows the rates and the last result, and **Check latency now** makes a new report. Right-click and **Open last report** were also tried by hand.
+- The unit tests for DAW mode, the latency check and the tray icon pass.
 
 Not checked:
 

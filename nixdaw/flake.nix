@@ -50,6 +50,7 @@
         kernel-config = kernel.configfile;
         kmod-nixdaw = installed.boot.kernelPackages.callPackage ./pkgs/kmod-nixdaw { };
         impossible-vm = pkgs.callPackage ./pkgs/impossible-vm.nix { };
+        latency-tray = pkgs.callPackage ./pkgs/latency-tray { };
         ovmf = pkgs.OVMF.fd;
         qemu = pkgs.qemu_kvm;
       };

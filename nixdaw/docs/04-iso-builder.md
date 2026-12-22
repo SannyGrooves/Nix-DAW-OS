@@ -66,6 +66,7 @@ A flake inside a git repository **only sees files that git tracks**. After addin
 | `tuning.dawMode` | `true` | tune the machine only while a DAW runs |
 | `tuning.tickless` | `false` | boot with `nohz_full=all` |
 | `tuning.extraDaws` | `[]` | more program names that switch DAW mode on |
+| `tray.latencyChecker` | `true` | the Latency Checker's icon next to the clock; also a tick box in the builder |
 | `windows.enable` | `true` | Wine, `.exe` handling, app launchers |
 | `windows.vstBridge` | `true` | yabridge for Windows VST plugins |
 | `packages` | `[]` | extra nixpkgs names, for example `"obs-studio"` or `"kdePackages.kdenlive"` |
@@ -95,6 +96,7 @@ It appears in the Start menu and lives in `/etc/nixdaw/apps/` (read-only). The l
 | `modules/kernel.nix` | kernel choice, config, modules, boot parameters |
 | `modules/audio.nix` | PipeWire, realtime limits, DAWs, plugin paths |
 | `modules/performance.nix` | low-latency boot and memory settings, DAW mode, latency check |
+| `modules/tray.nix` | tools in the system tray |
 | `modules/windows.nix` | WineASIO, Wine, fonts for Windows programs, yabridge, `.exe` handling |
 | `modules/desktop.nix` | Plasma, fonts, accent colour, shortcuts |
 | `modules/impossible.nix` | logs, panic screen, watchdog, memory protection |
@@ -118,7 +120,7 @@ Both ISOs are over 4 GiB, so neither can be stored as a file on a FAT32 drive. W
 
 ## Testing
 
-`scripts/test-iso.sh` boots the test ISO with UEFI firmware and checks it over a serial console, then saves screenshots to `test-output/`. Checks: login, kernel release, example module, `/dev/ntsync`, preemption mode, panic screen setting, `.exe` registration, Plasma, PipeWire and its latency file, plugins, Wine, SDK sample programs (if they are in `payload/`), NTSYNC use, low-latency settings, DAW mode, WineASIO, the latency check, Windows-style shortcuts, and failed services.
+`scripts/test-iso.sh` boots the test ISO with UEFI firmware and checks it over a serial console, then saves screenshots to `test-output/`. Checks: login, kernel release, example module, `/dev/ntsync`, preemption mode, panic screen setting, `.exe` registration, Plasma, PipeWire and its latency file, plugins, Wine, SDK sample programs (if they are in `payload/`), NTSYNC use, low-latency settings, DAW mode, WineASIO, the Latency Checker and its tray icon, Windows-style shortcuts, and failed services.
 
 DAW mode and the latency check also have unit tests, which run during every build; see [`08-performance.md`](08-performance.md#working-on-it).
 

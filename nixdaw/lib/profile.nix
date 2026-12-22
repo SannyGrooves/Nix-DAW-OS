@@ -24,6 +24,9 @@ let
       tickless = false; # nohz_full=all
       extraDaws = [ ]; # more program names that switch DAW mode on
     };
+    tray = {
+      latencyChecker = true; # the Latency Checker's icon next to the clock
+    };
     windows = {
       enable = true;
       vstBridge = true;
@@ -96,6 +99,7 @@ assert check (lib.elem p.theme.mode [ "dark" "light" ]) "theme.mode must be dark
 assert check (builtins.match "#[0-9A-Fa-f]{6}" p.theme.accent != null) "theme.accent must look like #0078D4";
 assert check (builtins.isBool p.tuning.dawMode && builtins.isBool p.tuning.tickless) "tuning.dawMode and tuning.tickless must be true or false";
 assert check (lib.all (n: builtins.isString n && safe n) p.tuning.extraDaws) "tuning.extraDaws: program names without spaces or folders";
+assert check (builtins.isBool p.tray.latencyChecker) "tray.latencyChecker must be true or false";
 assert check (badBranding == [ ]) "not allowed: ${toString badBranding} (see tools/studio/studio.py for the rules)";
 assert check (lib.elem p.iso.compression [ "release" "fast" ]) "iso.compression must be release or fast";
 assert check (lib.all (a: a ? name && a ? file && safe a.file) p.apps) "each app needs a name and a file without spaces";

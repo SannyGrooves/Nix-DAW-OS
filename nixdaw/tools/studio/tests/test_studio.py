@@ -83,6 +83,17 @@ class Files(unittest.TestCase):
             self.project.save({"branding": brand(volumeId="no good")})
         self.assertEqual((self.root / "profile.json").read_text(), before)
 
+    def test_the_tray_tool_can_be_left_out(self):
+        self.project.save({"tray": {"latencyChecker": False}})
+        self.assertEqual(self.saved()["tray"], {"latencyChecker": False})
+
+    def test_tray_settings_are_checked(self):
+        before = (self.root / "profile.json").read_text()
+        for wrong in [{"latencyChecker": "no"}, {"latencyChecker": 0}, {"weather": True}, []]:
+            with self.assertRaises(studio.Refused, msg=wrong):
+                self.project.save({"tray": wrong})
+        self.assertEqual((self.root / "profile.json").read_text(), before)
+
     def test_accent_and_mode_are_checked(self):
         self.project.save({"theme": {"mode": "light", "accent": "#112233"}})
         self.assertEqual(self.saved()["theme"]["mode"], "light")
@@ -189,6 +200,10 @@ class Server(unittest.TestCase):
         status, body = self.request("GET", "/api/state")
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(body)["branding"]["menuLabel"], "Live")
+
+    def test_state_has_the_tray_tool_on_unless_the_profile_says_otherwise(self):
+        status, body = self.request("GET", "/api/state")
+        self.assertEqual(json.loads(body)["tray"], {"latencyChecker": True})
 
     def test_saving_over_http(self):
         body = json.dumps({"branding": brand(name="Night Shift")}).encode()

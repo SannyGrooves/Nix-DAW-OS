@@ -46,6 +46,9 @@
     border: 1px solid var(--line); border-radius: 6px;
   }
   input[aria-invalid=true] { border-color: var(--bad); }
+  label.tick { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; }
+  label.tick input { width: 17px; height: 17px; margin: 1px 0 0; accent-color: var(--accent); }
+  label.tick strong { display: block; color: var(--ink); font-weight: 600; }
   .error { color: var(--bad); margin: 3px 0 0; font-size: 13px; }
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   input[type=color] { width: 100%; height: 36px; margin-top: 3px; padding: 2px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
@@ -87,6 +90,8 @@
   .taskbar .mark { width: 3.4cqw; height: 3.4cqw; }
   .taskbar i { width: 3cqw; height: 3cqw; border-radius: .6cqw; background: #7f8ba0; opacity: .75; }
   .taskbar time { position: absolute; right: 2cqw; font-size: 1.5cqw; }
+  .taskbar .tray { position: absolute; right: 7cqw; width: 2.4cqw; height: 2.4cqw; fill: none; stroke: currentColor; stroke-width: 6; stroke-linecap: round; }
+  .taskbar .tray[hidden] { display: none; }
 
   .about { display: grid; place-items: center; }
   .window { position: relative; width: 62cqw; background: #2a2e36; border: 1px solid #454b57; border-radius: 1cqw; padding: 3cqw; font-size: 1.7cqw; text-align: center; }
@@ -146,6 +151,10 @@
         <label>Desktop<select id="mode"><option value="dark">Dark</option><option value="light">Light</option></select></label>
       </div>
     </fieldset>
+    <fieldset>
+      <legend>Tools in the system tray</legend>
+      <label class="tick"><input type="checkbox" id="latencyChecker"><span><strong>Latency Checker</strong> Audio delay, DPC counts and the busiest thread, from an icon next to the clock. Without the tick it stays in the menu only.</span></label>
+    </fieldset>
     <fieldset id="pictures">
       <legend>Pictures</legend>
     </fieldset>
@@ -162,7 +171,7 @@
       <div class="screen splash" id="s-splash" hidden><span class="spinner"></span><img class="mark" alt=""></div>
       <div class="screen desktop" id="s-desktop" hidden>
         <svg class="back" data-art="desk" preserveAspectRatio="xMidYMid slice" viewBox="0 0 2560 1440"></svg>
-        <div class="taskbar"><img class="mark" alt="Start"><i></i><i></i><i></i><i></i><time>14:30</time></div>
+        <div class="taskbar"><img class="mark" alt="Start"><i></i><i></i><i></i><i></i><svg class="tray" viewBox="0 0 64 64" aria-label="Latency Checker in the system tray"><rect x="7" y="9" width="50" height="46" rx="6"/><path d="M14 36h10l6-13 9 21 5-8h6"/></svg><time>14:30</time></div>
       </div>
       <div class="screen about" id="s-about" hidden>
         <svg class="back" data-art="desk" preserveAspectRatio="xMidYMid slice" viewBox="0 0 2560 1440"></svg>
@@ -251,6 +260,8 @@ function preview() {
   const texts = { name: $("name").value, title, entry: `${title} ${$("menuLabel").value}`.trim(), website: $("website").value };
   document.querySelectorAll("[data-text]").forEach((el) => { el.textContent = texts[el.dataset.text]; });
 
+  document.querySelector(".tray").toggleAttribute("hidden", !$("latencyChecker").checked);
+
   const logo = branding.logo ? assetUrl("logo") : logoUrl(accent);
   document.querySelectorAll("img.mark").forEach((el) => { el.src = logo; });
 
@@ -305,6 +316,7 @@ async function save() {
     name: $("computerName").value,
     branding: Object.fromEntries(FIELDS.map((f) => [f, $(f).value])),
     theme: { mode: $("mode").value, accent: $("accent").value },
+    tray: { latencyChecker: $("latencyChecker").checked },
   };
   const { ok, data } = await call("PUT", "/api/profile", JSON.stringify(body));
   const rest = showErrors(data.errors);
@@ -430,6 +442,7 @@ window.addEventListener("beforeunload", (event) => { if (dirty) event.preventDef
   $("computerName").value = data.name;
   $("accent").value = data.theme.accent.toLowerCase();
   $("mode").value = data.theme.mode;
+  $("latencyChecker").checked = data.tray.latencyChecker;
   $("out").value = data.defaultOut;
   preview();
   setDirty(false);

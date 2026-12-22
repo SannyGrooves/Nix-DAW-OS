@@ -4,6 +4,16 @@ let
   tuning = pkgs.callPackage ../pkgs/nixdaw-tuning { };
   inherit (profile.tuning) dawMode tickless extraDaws;
   realtime = profile.kernel == "realtime";
+
+  latencyChecker = pkgs.makeDesktopItem {
+    name = "nixdaw-latency-checker";
+    desktopName = "Latency Checker";
+    comment = "Audio latency, DPC counts and the busiest thread";
+    exec = "${tuning}/bin/nixdaw-latency-report";
+    terminal = true; # sudo and the progress need a window
+    icon = "utilities-system-monitor";
+    categories = [ "System" "Monitor" ];
+  };
 in
 {
   # The stock kernel already has everything Ubuntu's linux-lowlatency was built for:
@@ -25,7 +35,7 @@ in
   powerManagement.cpuFreqGovernor = lib.mkIf (!dawMode) (lib.mkDefault "performance");
 
   environment.etc."nixdaw/dawmode.json".text = builtins.toJSON { extra = extraDaws; };
-  environment.systemPackages = [ tuning pkgs.rt-tests ];
+  environment.systemPackages = [ tuning latencyChecker pkgs.rt-tests ];
 
   systemd.services.nixdaw-dawmode = lib.mkIf dawMode {
     description = "Tune the machine while a music program runs";

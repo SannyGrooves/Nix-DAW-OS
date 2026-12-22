@@ -1,439 +1,201 @@
-# DAW-OS development prompt
+# Development prompt: DAW-OS Studio, the ISO builder app
 
-This file instructs an AI coding agent, such as Cline or Claude Code, to build DAW-OS in phases.
+You are an AI coding agent working in this repository for the first time. This file tells you what to build, what already exists and how to check your work. Read all of it before you change anything.
 
-**How to use it:** open the DAW-OS folder in the agent and send: *"Read development-prompt.md and do phase 1."* When its checks pass, ask for the next phase. Start a new conversation for each phase, because everything the agent needs is in the files.
+## How to start (for the person)
 
----
+1. Give Claude this repository: Claude Code in a clone of it, or Claude on the web with GitHub connected. Pushing needs write access.
+2. Send: **"Read development-prompt.md and do milestone 1."**
+3. Start a new conversation for each milestone. Everything the agent needs is in the files.
 
-## Instructions for the agent
+## Your task
 
-You are building **DAW-OS**, a NixOS system for music production with a Windows 11 style desktop and a Windows NT layer. Work on one phase at a time, in order, and stop at the end of each phase.
+Turn DAW-OS Studio (`nixdaw/tools/studio/`) into a complete app for editing, building and maintaining the DAW-OS ISO. Its main button is **Export bootable ISO**.
 
-### Read first
+It is for someone on Windows 11 with WSL who does not know Nix. Two things matter most: the file it exports boots, and they can trust what the app tells them about it. A control that changes nothing in the image, or a "tested" label on an untested file, is worse than a missing feature.
 
-| File | For |
+"App" means a local web app: a Python server on the person's computer and a page in their browser. A desktop window around it can come later; ask first.
+
+## What exists already
+
+Extend this. Do not start over.
+
+| Path (under `nixdaw/`) | What it is |
 | --- | --- |
-| `README.md` | Design decisions and what was tested |
-| `docs/01-architecture.md` to `docs/07-roadmap.md` | Design and code of each part |
-| `features.md` | Specification of the ISO builder tool |
-| This file | Order of work, and the audio, performance and hardware requirements |
+| `flake.nix` | outputs `iso`, `iso-test`, `latency-tray`, `kmod-nixdaw`, `kernel-config`, `ovmf`, `qemu` |
+| `profile.json` | every setting a person changes |
+| `lib/profile.nix` | defaults and rules for `profile.json`; has the final word |
+| `modules/`, `hosts/`, `pkgs/` | what the system contains |
+| `tools/studio/studio.py` | the server |
+| `tools/studio/static/index.html` | the page |
+| `tools/studio/tests/test_studio.py` | server tests, with a temporary project and fake build commands |
+| `scripts/studio.sh`, `build-iso.sh`, `test-iso.sh` | start the app; build; build and boot test |
+| `tests/smoke.py` | boots the test ISO in QEMU, checks it, takes screenshots |
+| `docs/01` to `docs/08` | guides; `04-iso-builder.md` has the `profile.json` reference |
 
-Where this file and a document differ, this file wins. It replaces `modules/audio.nix`, `modules/default.nix` and the `checks` part of `flake.nix` in the documents.
+**Works in the app today:** system name, version, boot menu word, website, disc label, file name, computer name, accent colour, dark or light, logo, wallpaper, boot picture, a tick box for the Latency Checker tray icon, **Check settings**, **Export bootable ISO** with SHA-256, a live log, a Stop button, one job at a time.
 
-### Rules
+**Server interface today.** Every request needs the token (`X-Studio-Token` header or `?token=`) and a local `Host` and `Origin`.
 
-1. **Source of packages.** `NixOS-repo-copy/Nix-DAW-master` is a local copy of nixpkgs. Read it there instead of downloading from GitHub. `NixOS-repo-copy/nixos-hardware-master` has settings for specific computers. Never change either copy, and never commit `NixOS-repo-copy/`.
-2. **Build in WSL**, in `~/daw-os`, not under `/mnt/c`. Copy finished files back to the Windows folder.
-3. **Never guess a NixOS option.** Search for it in `NixOS-repo-copy/Nix-DAW-master/nixos/modules` first.
-4. **Look before building.** Run `nix build ... --dry-run`. If a kernel or browser would be compiled unexpectedly, stop and say so.
-5. **Prove it.** A task is done when its check has run and passed. Report what failed or was skipped. Never weaken a check to make it pass.
-6. **Licences.** Do not copy Impossible OS source (GPL-3.0) into `impossible.ko` (GPL-2.0). Do not use Microsoft fonts, icons, logos or wallpapers.
-7. **Ask before** erasing a disk, writing to USB, deleting files you did not make, or publishing anything other than commits to Nix-DAW-OS.
-8. **Commit** after each finished task with a message that says what changed. Push at the end of a phase.
-9. Keep `docs/` correct. When the code differs from a document, change the document in the same commit.
-
-### Report at the end of each phase
-
-What works, with the command that proves it; what does not work; what you decided yourself; and what the next phase needs.
-
----
-
-## Requirements for music production
-
-| # | Requirement | How it is met | Phase |
-| :-: | --- | --- | :-: |
-| 1 | Low-latency audio kernel | Full preemption on the cached kernel, and a `PREEMPT_RT` kernel as second choice | 2, 3 |
-| 2 | Low DPC latency | Linux has no DPCs. The equivalent is interrupt and scheduling delay, measured with `cyclictest` and `timerlat` | 2, 3 |
-| 3 | IRQ thread optimisation | `threadirqs`, with sound at priority 90 and USB and FireWire at 89 | 2 |
-| 4 | Maximum performance mode | `performance` governor, no PCIe power saving, no watchdog interrupt | 2 |
-| 5 | Disable C-states | Limit to C1 by default. Full removal with `idle=poll` is a separate switch | 2 |
-| 6 | Disable USB suspend | `usbcore.autosuspend=-1` | 2 |
-| 7 | JACK audio | PipeWire's JACK by default, or a real `jack2` server | 2 |
-| 8 | ALSA support | ALSA drivers, tools and 32-bit support | 2 |
-| 9 | FFmpeg codecs | `ffmpeg-full` and the GStreamer plug-ins | 2 |
-| 10 | Wide and legacy hardware support | All drivers and firmware, BIOS start, legacy GPU options | 4 |
-
-**Why C1 and not zero.** With `idle=poll` every core runs at full load all the time. It gets hot, which can lower the turbo speed that audio plug-ins need. The kernel's [real-time guide](https://docs.kernel.org/core-api/real-time/kernel-configuration.html) also advises limiting idle states instead of removing them. Use `idlePolling` only when a measurement shows that it helps.
-
-**Not enabled on purpose:** `nohz_full`, which the same guide reserves for computing on isolated cores, and `mitigations=off`, which removes protection against CPU attacks. The second is available as a switch.
-
-### Latency targets
-
-| Measurement | Cached kernel | Real-time kernel |
-| --- | --- | --- |
-| `cyclictest` worst case, 30 minutes under load | under 500 µs | under 100 µs |
-| Buffer without dropouts for 30 minutes | 128 frames at 48 kHz | 64 frames at 48 kHz |
-
-These are goals for ordinary desktop hardware, not measured results. Some computers miss them because of their firmware, which no kernel setting can fix.
-
----
-
-## Phase 1: Repository
-
-**Goal:** the tested code from the documents exists as real files and builds.
-
-1. Prepare WSL as described in `docs/06-iso-builder.md`. Copy the package source out of the Windows drive once:
-
-   ```bash
-   rsync -a /mnt/c/Users/LLM/Documents/Cline/Projects/linux/DAW-OS/NixOS-repo-copy/Nix-DAW-master/ ~/nix-daw-src/
-   ```
-
-2. Clone Nix-DAW-OS to `~/daw-os`. Add `NixOS-repo-copy/`, `result*`, `driver`, `vars.fd` and `out/` to `.gitignore`.
-3. Create every file whose code is in `docs/`. The first line of each block names its path.
-4. Choose the package source:
-
-   | Source | Command option | Use |
-   | --- | --- | --- |
-   | Pinned commit | none | Default. One download from GitHub, then stored. Ready-made packages |
-   | Local copy | `--override-input nixpkgs path:$HOME/nix-daw-src` | No GitHub download, but this newer copy had to compile Firefox |
-
-   Ready-made packages come from `cache.nixos.org`, not GitHub, so they do not count toward GitHub's limits.
-
-5. Build with `desktop` set to `false` and `packages` empty, then boot the ISO in QEMU.
-6. Add a GitHub Actions workflow that evaluates the flake and builds `impossible-kmod` on each push.
-
-**Done when:** the ISO boots, `imp-selftest` prints `ok`, the `nt-layer` check passes, and `git status` does not list `NixOS-repo-copy`.
-
-## Phase 2: Audio and performance
-
-**Goal:** requirements 1 to 9 work on the cached kernel.
-
-1. Replace `modules/audio.nix` and add `modules/performance.nix` and `tests/low-latency.nix` from the [appendix](#appendix-code).
-2. Import the new module in `modules/default.nix`, and add `low-latency` to `checks` in `flake.nix`.
-3. In `modules/iso.nix`, add the live user to the groups `pipewire` and `jackaudio`.
-4. Add to `modules/profile.nix`: `nixos.rate`, `nixos.audio_server` (`pipewire` or `jack2`) and `nixos.performance` (`balanced` or `maximum`).
-5. Run the check, and correct the thread names in `dawos-irq-priorities` if the test's process list shows different ones.
-6. Test each path: a native ALSA program, a JACK program through `pw-jack`, a PulseAudio program, a Windows program with `wineasio`, and a Windows plug-in with `yabridge`.
-7. Write `scripts/latency-report.sh`. It records the kernel, boot parameters, governor, C-states, interrupt priorities, `cyclictest` under load with `stress-ng`, and PipeWire errors.
-
-**Done when:** the `low-latency` check passes, all five programs play sound, and the report runs on a real computer.
-
-## Phase 3: Real-time kernel
-
-**Goal:** a `PREEMPT_RT` kernel that can be chosen at boot and is proven better before it becomes the default.
-
-1. Add these to the `realtime` flavour in `modules/kernel.nix`:
-
-   ```nix
-   OSNOISE_TRACER = yes;
-   TIMERLAT_TRACER = yes;
-   HWLAT_TRACER = yes;
-   ```
-
-2. Offer both kernels in the boot menu, with a NixOS `specialisation` named `realtime`.
-3. Build it once. It takes an hour or more on a small machine. Store the result in a binary cache, so that other machines do not compile it.
-4. Check that `impossible.ko` and `ntsync` load, with no warnings in `dmesg`.
-5. Test Intel and AMD graphics. Check NVIDIA's own driver separately, because it may refuse this kernel.
-6. Run `latency-report.sh` on both kernels, on the same computer with the same load.
-
-**Done when:** both kernels boot from one ISO and the two reports are in `docs/latency/`. Make `realtime` the default only if its worst case is clearly better and nothing else broke.
-
-## Phase 4: Hardware support
-
-**Goal:** the ISO starts on old and new computers.
-
-1. Add `modules/hardware.nix` from the appendix. It makes the ISO start through BIOS as well as UEFI.
-2. Limits to state in the documentation: a 64-bit processor is required, and 4 GB of memory is the practical minimum for the desktop.
-3. Offer the legacy NVIDIA drivers as a profile choice: 580, 535, 470, 390 and 340 exist in the package source. They are unfree and may not compile on every kernel. `nouveau` stays the default.
-4. Import settings for known computers from `nixos-hardware`, chosen in the profile.
-5. Test old sound hardware by driver, using the table below.
-6. Add a "Safe graphics" boot entry with `nomodeset`.
-
-| Sound hardware | State in the 6.18 configuration |
+| Request | Does |
 | --- | --- |
-| Intel HDA, AC'97, USB audio | built |
-| Sound Blaster Live, Audigy, X-Fi; ESS, C-Media, Trident, Yamaha PCI | built |
-| RME Hammerfall and HDSP, M-Audio (ICE1712, ICE1724), Echo, Digigram, AudioScience | built |
-| FireWire: BeBoB, DICE, Fireworks, OXFW, MOTU, RME Fireface, Tascam, Digi 00x | built. FFADO is included for others |
-| ISA cards | not built. Not planned |
+| `GET /api/state` | branding, theme, computer name, tray, default export folder, job |
+| `PUT /api/profile` | saves; accepts only `name`, `branding`, `theme`, `tray` |
+| `POST`, `DELETE /api/asset/<logo, wallpaper, bootImage>` | pictures |
+| `POST /api/check` | evaluates the flake without building |
+| `POST /api/export` `{"out": "/full/path"}` | runs `scripts/build-iso.sh` |
+| `GET /api/job`, `POST /api/job/cancel` | follow or stop the build |
 
-FireWire support in Linux has an [announced end in 2029](https://www.tomshardware.com/news/linux-to-support-firewire-until-2029), so do not base new work on it.
+**Last checked, 22 December 2026:** 31 app tests, 49 tuning tests and 5 tray tests passed. The boot test passed 57 of 57 in an emulator. Nothing has run on a real PC.
 
-**Done when:** the ISO boots in QEMU with both BIOS and UEFI, and on at least one computer older than ten years and one recent one. Keep a list of tested hardware in `docs/hardware.md`.
+## Which document wins
 
-## Phase 5: Desktop ISO
+1. What the person says.
+2. This file.
+3. [`nixdaw/features.md`](nixdaw/features.md): screens, export steps, record file, server interface. It matches the code.
+4. [`features.md`](features.md): an older, fuller wish list. Use it for ideas and priorities.
 
-**Goal:** a complete ISO to make music with.
+`docs/` in the repository root and `development-prompt-daw-os.md` describe a different, larger system. They are not part of this task.
 
-1. Build the default profile with Plasma.
-2. Include Ardour, Carla, qpwgraph, `yabridge` and a set of free plug-ins: Surge XT, LSP, x42, Calf and Dragonfly Reverb.
-3. Leave REAPER and Bitwig out of a shared ISO. Offer them as a choice after installation.
-4. Make the audio settings reachable from the desktop: buffer, sample rate, audio server and performance mode.
+Where the two specifications disagree, this is settled:
 
-**Done when:** a real computer records and plays eight tracks for 30 minutes at 128 frames without a dropout, and sleep, network and graphics work.
+| Question | Answer |
+| --- | --- |
+| Where are settings? | One `nixdaw/profile.json` with its current keys. Not `profiles/*.json`, not a `nixos` section |
+| Several profiles? | Not in version 1. Ask before adding them |
+| Kernel names | `default`, `latest`, `realtime` |
+| Boot test | `tests/smoke.py`. There is no `imp-selftest` here |
+| Export folder | As now: the Windows Downloads folder when there is one Windows user, else `dist/` |
+| Look | Keep the current style. Move to navigation on the left, with the export button always in view |
+| Licence | The repository has none. Do not add one; ask. Do not copy code from ISO Studio in impossible-os, which is GPL-3.0 |
 
-## Phase 6: Windows 11 look
+## Rules that do not change
 
-Follow `docs/05-desktop.md`, stage A: the theme generator, launcher, quick settings and snap flyout.
+- The server uses the Python 3 standard library only. The page is one static file: no build step, no CDN, no external resources.
+- The app writes `profile.json`, `payload/`, `branding/` and its own output (ISOs and records). It never edits a `.nix` file.
+- A new setting is finished only when it has all of these: a default and a rule in `lib/profile.nix`; a module that honours it; the same rule in `studio.py`; a control on the page; a test; a line in `docs/04-iso-builder.md`.
+- The server listens on `127.0.0.1` only and checks token, `Host` and `Origin`. Programs run with argument lists, never a shell string. Uploaded names with paths or links are refused, size is limited, and an uploaded file is never run on the host.
+- Everything on the ISO, and everything in the Nix store, can be read by whoever has it. No passwords or keys in `profile.json` or `payload/`.
+- Never show "done" without an exit code, or "tested" without a test run.
+- The app never writes to a USB drive or disk, and never pushes or uploads anything.
 
-**Done when:** the taskbar, title bars and menus match the design at 100%, 150% and 200%, and opening Start causes no dropout at 128 frames.
+## Set up and run
 
-## Phase 7: ISO builder tool
+```bash
+git clone https://github.com/SannyGrooves/Nix-DAW-OS
+cd Nix-DAW-OS/nixdaw
 
-Build version 1 of `features.md`, starting from ISO Studio. Add an **Audio and performance** page with the settings of phases 2 to 4. Each setting states its cost, for example "uses more power" or "compiles a kernel".
+# Python only
+python3 -m unittest discover -s tools/studio/tests
+(cd pkgs/nixdaw-tuning && python3 -m unittest discover -s tests)
 
-**Done when:** the acceptance test in `features.md` passes.
-
-## Phase 8: Installer and updates
-
-Follow milestone 7 in `docs/07-roadmap.md`: disk installer, return to the previous version after a failed update, and Secure Boot. Never preselect a disk. Test only on virtual disks until the user names a real one.
-
-**Done when:** an installed system keeps its audio settings, survives a deliberately broken update, and starts with Secure Boot on.
-
-## Phase 9: NT layer
-
-Follow `docs/03-nt-layer.md` in this order: objects, security, names, notifications, EIF programs, then ALPC. Run each part in the `debug` flavour first.
-
-**Done when:** milestone 6 in `docs/07-roadmap.md` is met, and `latency-report.sh` shows no worse result with the module loaded.
-
-## Phase 10: Release
-
-1. Run every check and both latency reports again on the final commit.
-2. Write the release notes with tested hardware and known problems.
-3. Check the licence of everything on the ISO, and include the source offer.
-4. Export the ISO with its SHA-256 checksum. Publish only after the user agrees.
-
----
-
-## Appendix: code
-
-State of this code: the ISO configuration evaluates with these modules, with PipeWire and with `jack2`, and the real-time kernel's configuration generates with the three extra tracers. **It has not been run yet.** The first run of `low-latency` in phase 2 is its first real test.
-
-```nix
-# file: modules/audio.nix
-{ config, lib, pkgs, ... }:
-let
-  cfg = config.dawos.audio;
-in
-{
-  options.dawos.audio = {
-    server = lib.mkOption {
-      type = lib.types.enum [ "pipewire" "jack2" ];
-      default = "pipewire";
-      description = "Who owns the sound card. JACK programs work with both.";
-    };
-    jackDevice = lib.mkOption {
-      type = lib.types.str;
-      default = "hw:0";
-      description = "ALSA device for the jack2 server.";
-    };
-    quantum = lib.mkOption {
-      type = lib.types.ints.between 16 8192;
-      default = 128;
-      description = "Buffer size in frames.";
-    };
-    rate = lib.mkOption {
-      type = lib.types.ints.positive;
-      default = 48000;
-      description = "Sample rate in hertz.";
-    };
-  };
-
-  config = lib.mkMerge [
-    {
-      security.rtkit.enable = true;
-      hardware.alsa.enablePersistence = true;     # keep mixer levels
-      environment.systemPackages = with pkgs; [
-        alsa-utils alsa-tools                     # ALSA
-        qpwgraph jack-example-tools a2jmidid      # JACK
-        ffado                                     # older FireWire interfaces
-        ffmpeg-full                               # codecs
-        gst_all_1.gst-plugins-good gst_all_1.gst-plugins-bad
-        gst_all_1.gst-plugins-ugly gst_all_1.gst-libav
-      ];
-      security.pam.loginLimits = [
-        { domain = "@audio"; type = "-"; item = "rtprio"; value = "95"; }
-        { domain = "@audio"; type = "-"; item = "memlock"; value = "unlimited"; }
-        { domain = "@audio"; type = "-"; item = "nice"; value = "-19"; }
-      ];
-    }
-
-    (lib.mkIf (cfg.server == "pipewire") {
-      services.pipewire = {
-        enable = true;
-        alsa.enable = true;
-        alsa.support32Bit = true;
-        pulse.enable = true;
-        extraConfig.pipewire."92-dawos"."context.properties" = {
-          "default.clock.rate" = cfg.rate;
-          "default.clock.allowed-rates" = [ 44100 48000 88200 96000 176400 192000 ];
-          "default.clock.quantum" = cfg.quantum;
-          "default.clock.min-quantum" = 16;
-          "default.clock.max-quantum" = 2048;
-        };
-      };
-      # JACK programs start with: pw-jack <program>
-      environment.systemPackages = [ pkgs.pipewire.jack ];
-    })
-
-    (lib.mkIf (cfg.server == "jack2") {
-      services.pipewire.enable = false;
-      services.pulseaudio.enable = false;
-      services.jack.jackd = {
-        enable = true;
-        extraOptions = [
-          "-R" "-P80" "-dalsa" "-d${cfg.jackDevice}"
-          "-r${toString cfg.rate}" "-p${toString cfg.quantum}" "-n2"
-        ];
-      };
-    })
-  ];
-}
+# Needs Nix with flakes (docs/01-setup-windows11.md)
+nix build .#latency-tray                                   # builds and tests the tray icon
+nix eval --raw .#packages.x86_64-linux.iso.drvPath         # is profile.json valid?
+scripts/studio.sh                                          # the app; open the address it prints
+scripts/build-iso.sh                                       # release ISO into ./dist
+scripts/test-iso.sh                                        # test ISO, boot it, check it
 ```
 
-```nix
-# file: modules/performance.nix
-{ config, lib, pkgs, ... }:
-let
-  cfg = config.dawos.performance;
-  maximum = cfg.mode == "maximum";
+If Nix says flakes are not enabled, add `--extra-experimental-features "nix-command flakes"`. If you cannot install Nix where you are, the Python tests still run: say what you could not check.
 
-  # Sound card interrupts first, then the buses audio interfaces sit on.
-  # PipeWire's own real-time thread uses 88, so both must be above it.
-  irqPriorities = pkgs.writeShellApplication {
-    name = "dawos-irq-priorities";
-    runtimeInputs = [ pkgs.util-linux pkgs.procps ];
-    text = ''
-      ps -eo pid=,comm= | while read -r pid name; do
-        case "$name" in
-          irq/*-snd*)                            prio=90 ;;
-          irq/*-xhci*|irq/*-ehci*|irq/*-ohci*)   prio=89 ;;
-          irq/*-uhci*|irq/*-firewire*)           prio=89 ;;
-          *) continue ;;
-        esac
-        # The thread may have ended since ps listed it.
-        chrt --fifo --pid "$prio" "$pid" || true
-      done
-    '';
-  };
-in
-{
-  options.dawos.performance = {
-    mode = lib.mkOption {
-      type = lib.types.enum [ "balanced" "maximum" ];
-      default = "maximum";
-      description = "maximum trades power and heat for steady latency.";
-    };
-    idlePolling = lib.mkEnableOption ''
-      idle=poll: no C-state at all, not even C1. Every core runs hot all the
-      time, which can lower turbo speed. Never use it on a laptop'';
-    disableMitigations = lib.mkEnableOption ''
-      mitigations=off: removes protection against CPU attacks such as
-      Spectre. Only for a machine that never goes online'';
-  };
+## Things that will trip you up
 
-  config = lib.mkMerge [
-    {
-      systemd.services.dawos-irq-priorities = {
-        description = "Real-time priorities for audio interrupt threads";
-        wantedBy = [ "multi-user.target" ];
-        after = [ "systemd-udev-settle.service" "sound.target" ];
-        serviceConfig = {
-          Type = "oneshot";
-          ExecStart = lib.getExe irqPriorities;
-        };
-      };
-      # Run again when a sound card is plugged in.
-      services.udev.extraRules = ''
-        ACTION=="add", SUBSYSTEM=="sound", KERNEL=="card*", TAG+="systemd", ENV{SYSTEMD_WANTS}+="dawos-irq-priorities.service"
-      '';
-      boot.kernel.sysctl."vm.swappiness" = 10;
-      environment.systemPackages = [ pkgs.rt-tests ];  # cyclictest
-    }
+- A flake inside a git repository sees only files git tracks. `git add` new files before `nix build`.
+- **Disk.** An ISO is 4 to 4.5 GiB and every build stays in the Nix store. Check free space first. While developing, set `iso.compression` to `"fast"`; a release build took 28 minutes on 2 cores.
+- **Memory.** The boot test needs about 6 GB. On an 8 GB machine run nothing else beside it: one parallel build got the emulator killed.
+- **No `/dev/kvm`.** The boot test takes about 40 minutes and the desktop appears late. Run it in the background and wait for it. `smoke.py --keep` leaves the machine running for a look by hand.
+- **Package search is expensive.** One `nix search --inputs-from . nixpkgs '^carla$' --json` took 49 s and 4.4 GB of memory. Build an index once for each `flake.lock` revision and search that.
+- **The boot test is not yet profile-aware.** It reads only the branding and tray settings, and expects Wine and DAW mode to be on. With `windows.enable` or `tuning.dawMode` off it fails.
+- The boot test boots the `iso-test` image (serial console, fast compression), not the release ISO. Say which one was tested.
+- An ISO over 4 GiB cannot be a file on FAT32, and GitHub release files must be under 2 GiB.
 
-    (lib.mkIf maximum {
-      powerManagement.cpuFreqGovernor = "performance";
-      boot.kernelParams = [
-        "intel_idle.max_cstate=1"           # Intel: no idle state below C1
-        "processor.max_cstate=1"            # AMD and older machines
-        "usbcore.autosuspend=-1"            # USB devices never sleep
-        "pcie_aspm.policy=performance"      # no PCIe link power saving
-        "workqueue.power_efficient=0"
-        "nmi_watchdog=0"                    # no periodic watchdog interrupt
-        "skew_tick=1"                       # cores do not tick together
-      ];
-      boot.extraModprobeConfig = ''
-        options snd_hda_intel power_save=0 power_save_controller=N
-        options snd_ac97_codec power_save=0
-      '';
-    })
+## Known problems
 
-    (lib.mkIf cfg.idlePolling { boot.kernelParams = [ "idle=poll" ]; })
-    (lib.mkIf cfg.disableMitigations { boot.kernelParams = [ "mitigations=off" ]; })
-  ];
-}
-```
+Fix each one when your milestone touches it, with a test.
 
-```nix
-# file: modules/hardware.nix
-{ lib, ... }:
-{
-  # Storage, USB and network drivers for old and new machines in the initrd.
-  hardware.enableAllHardware = true;
-  hardware.enableRedistributableFirmware = true;
-  hardware.cpu.intel.updateMicrocode = lib.mkDefault true;
-  hardware.cpu.amd.updateMicrocode = lib.mkDefault true;
-  hardware.graphics = {
-    enable = true;
-    enable32Bit = true;
-  };
-  services.fwupd.enable = lib.mkDefault true;
+1. `lib/profile.nix` does not check the values of `audio.rate`, `audio.quantum`, `windows.*` or `unfree`: a quantum of `"lots"` is accepted. Unknown package names are already refused, later, by the modules.
+2. An installed system has `boot.plymouth.enable` off, so the start-up screen with your logo shows only on the live ISO.
+3. `scripts/studio.sh` points to `docs/02-setup.md`, which does not exist. The set-up guide is `docs/01-setup-windows11.md`.
+4. `docs/04-iso-builder.md` gives the default of `name` as `"nixdaw"`; it is `"daw-os"`.
 
-  # Older PCs have no UEFI, so the ISO starts through BIOS as well.
-  image.modules.iso.isoImage.makeBiosBootable = lib.mkForce true;
-}
-```
+## How to work
 
-```nix
-# file: tests/low-latency.nix
-{ ... }:
-{
-  name = "dawos-low-latency";
-  nodes.machine = { ... }: {
-    imports = [ ../modules/kernel.nix ../modules/audio.nix ../modules/performance.nix ];
-    virtualisation.qemu.options = [ "-device intel-hda" "-device hda-duplex" "-device qemu-xhci" ];
-    boot.kernelModules = [ "snd_hda_intel" "xhci_pci" ];
-  };
-  testScript = ''
-    machine.wait_for_unit("multi-user.target")
-    for word in ["preempt=full", "threadirqs", "intel_idle.max_cstate=1", "usbcore.autosuspend=-1"]:
-        machine.succeed(f"grep -wF -- '{word}' /proc/cmdline")
-    machine.succeed("test $(cat /sys/module/usbcore/parameters/autosuspend) = -1")
-    machine.succeed("test $(cat /sys/module/snd_hda_intel/parameters/power_save) = 0")
-    machine.wait_until_succeeds("grep -q . /proc/asound/cards && aplay -l | grep -q card")
-    machine.succeed("systemctl restart dawos-irq-priorities")
-    print(machine.succeed("ps -eo cls,rtprio,comm | grep irq/"))
-    machine.succeed("ps -eo cls,rtprio,comm | grep -E 'FF +90 irq/.*snd'")
-    machine.succeed("ps -eo cls,rtprio,comm | grep -E 'FF +89 irq/.*xhci'")
-    machine.succeed("ffmpeg -hide_banner -encoders | grep -q libmp3lame")
-    print(machine.succeed("cyclictest --mlockall --priority=80 --interval=1000 --loops=2000 --quiet"))
-  '';
-}
-```
+- Write the failing test first, watch it fail, then write the code.
+- After each milestone run all the unit tests and the `nix eval` check. Run the boot test when anything in the image changed. Report exact counts. Never weaken a check to make it pass.
+- Look at the page in a browser, 1360 px and 390 px wide, before calling a screen finished.
+- Ask only when the answer changes the result and only the person can give it. Otherwise take the safer option, say which, and carry on.
+- Commit in small steps. Push only when the person asks.
+- End each milestone with: what works and the command that shows it; what does not; what you decided; what the next milestone needs.
+- Use plain words with the person.
 
-Imports in `modules/default.nix`:
+## Milestones
 
-```nix
-imports = [
-  ./branding.nix
-  ./profile.nix
-  ./kernel.nix
-  ./nt.nix
-  ./audio.nix
-  ./performance.nix
-  ./hardware.nix
-  ./desktop.nix
-  ./blackbox.nix
-  ./iso.nix
-];
-```
+Do them in order. Each ends when its "done when" has been run and passed.
 
-Checks in `flake.nix`:
+### 1. Every setting the image already honours
 
-```nix
-checks.${system} = {
-  nt-layer = pkgs.testers.runNixOSTest ./tests/nt-layer.nix;
-  low-latency = pkgs.testers.runNixOSTest ./tests/low-latency.nix;
-};
-```
+- Run the tests first and report the starting counts.
+- Navigation on the left: Overview, System, Kernel, Audio, Desktop, Windows, Linux programs, Tools.
+- Add controls for: `audio.rate` (44100, 48000, 96000), `audio.quantum` (32 to 2048, with milliseconds shown), `audio.daws`, `audio.plugins`, `tuning.dawMode`, `tuning.tickless`, `tuning.extraDaws`, `windows.enable`, `windows.vstBridge`, `kernel`, `iso.compression`, `packages` (typed names for now), `unfree` (with a licence notice).
+- `realtime` asks for confirmation and says why: a long local compile, and no Intel `i915` graphics driver.
+- Add the missing rules (known problem 1).
+- Overview shows the NixOS package revision and its date, the kernel, and unsaved changes.
+
+**Done when:** every control round-trips through `profile.json`; a wrong value is marked at its field and saves nothing; and a buffer of 256 set on the page appears in
+`nix eval --json '.#nixosConfigurations.iso.config.services.pipewire.extraConfig.pipewire."92-nixdaw-latency"'`.
+
+### 2. Programs
+
+- Upload a `.exe` to `payload/`, give it a menu name (`apps` in the profile), show its size and SHA-256, remove it.
+- Search Linux packages with description and version, from the cached index.
+
+**Done when:** an uploaded `.exe` is in the Start menu of a booted image (add that check to the boot test), and a search answers in under 0.3 s once the index exists.
+
+### 3. Export that tests itself
+
+Follow section 5 of `nixdaw/features.md`.
+
+- Preflight: Nix, disk space, folder can be written.
+- Preview with `nix build --dry-run`: download size and what will be compiled. Warn about a kernel or browser, then ask to confirm.
+- Build, then boot test, on by default. First make `smoke.py` follow the profile.
+- A failed test blocks the export unless the person overrides it. A skipped or overridden test is written in the record.
+- Copy to `.part`, compare, rename. Never overwrite an ISO without asking.
+- Write `<iso>.json` beside the ISO (format in `nixdaw/features.md`), then show how to write the USB stick (`docs/01-setup-windows11.md`).
+- Closing or reloading the page does not stop the build, and progress shows again.
+
+**Done when:** a deliberately failing check blocks the export; the record's checksum matches the file; Stop leaves no `.part` behind.
+
+### 4. Maintain
+
+- Update packages into a candidate `flake.lock`, show what changed (`nix store diff-closures`), build, test, then keep or discard.
+- History of builds; restore an earlier `profile.json` and `flake.lock`.
+- Clean up: show the size, ask, keep the newest three ISO files.
+- Export and import a profile with its `payload/` as a zip. Refuse paths that leave the project.
+
+**Done when:** an update that is tried and discarded leaves `git status` clean, and a restore brings back both files.
+
+### 5. New settings
+
+Time zone, language, keyboard layout, pinned taskbar apps, and the start-up screen on installed systems (known problem 2). Each needs everything listed under "Rules that do not change".
+
+**Done when:** each one can be seen in a booted system.
+
+## Version 1 is accepted when
+
+On a Windows 11 PC with WSL and Nix:
+
+1. The app opens, and its checks pass or explain themselves.
+2. Add a package and choose a buffer of 256 frames.
+3. Press **Export bootable ISO** and confirm.
+4. Close the page during the build and open it again: progress is still shown.
+5. The report shows a passed boot test, and the ISO and its record are in the chosen folder.
+6. Write it to a stick and boot a real PC: the package is there and the buffer is 256.
+
+Only the person can do step 6. Ask them to, and do not call version 1 done before they have.
+
+## Ask the person early
+
+- Which licence should the repository have?
+- Is one profile enough, or are several wanted?
+- Is a browser page enough, or should it open in its own window?

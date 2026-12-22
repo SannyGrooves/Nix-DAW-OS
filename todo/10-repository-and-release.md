@@ -24,7 +24,7 @@ Publishing:
 - [ ] Turn on GitHub Pages, or host the page elsewhere. It is not online now.
 - [ ] Make a release with the ISO's SHA-256. The file is too large for a GitHub release, so it needs another host.
 - [ ] Settle the name: the folder says `nixdaw`, the system `DAW-OS`, the repository `Nix-DAW-OS`.
-- [ ] Move or remove the path in `development-prompt.md` that points at one particular PC.
+- [ ] Move or remove the path in `development-prompt-daw-os.md` that points at one particular PC.
 - [ ] Decide whether the two PDFs and the WSL guides belong in the repository.
 
 ## Guide lines that are out of date

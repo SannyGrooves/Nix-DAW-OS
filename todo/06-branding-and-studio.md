@@ -31,6 +31,8 @@ The picture rules are in the tool and in `lib/profile.nix`. Change both together
 
 ## To do
 
+The milestones for building this into a full app are in [development-prompt.md](../development-prompt.md).
+
 Tool, in the order [nixdaw/features.md](../nixdaw/features.md) suggests:
 
 - [ ] Choose one specification. The root [features.md](../features.md) and `nixdaw/features.md` differ, also on the licence.

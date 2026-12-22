@@ -110,7 +110,8 @@ These documents describe how to build it. They were written on 22 December 2026 
 | [docs/06-iso-builder.md](docs/06-iso-builder.md) | How is the bootable ISO built, tested and written to USB? |
 | [docs/07-roadmap.md](docs/07-roadmap.md) | In what order is it built, and when is a step done? |
 | [features.md](features.md) | What must the graphical ISO builder tool do? |
-| [development-prompt.md](development-prompt.md) | What does an AI coding agent build, phase by phase? Includes the audio, performance and legacy hardware requirements |
+| [development-prompt.md](development-prompt.md) | How does an AI coding agent build the ISO builder app from the working version? |
+| [development-prompt-daw-os.md](development-prompt-daw-os.md) | What does an AI coding agent build for the whole design, phase by phase? Includes the audio, performance and legacy hardware requirements |
 
 ### The four decisions behind the design
 

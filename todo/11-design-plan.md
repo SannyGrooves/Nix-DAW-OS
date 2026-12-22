@@ -3,14 +3,14 @@
 The repository holds two lines of work:
 
 1. **`nixdaw/`**, the working version, on NixOS 26.11.
-2. **The code and plan in `docs/` and `development-prompt.md`**, with other module names, a newer package set and the NT layer.
+2. **The code and plan in `docs/` and `development-prompt-daw-os.md`**, with other module names, a newer package set and the NT layer.
 
 They are not merged. Decide this before building further:
 
 - [ ] Continue `nixdaw/` and move the design's ideas into it (less work, and it boots today), or
 - [ ] follow the design from phase 1 and use `nixdaw/` as a source of parts.
 
-## Phases in development-prompt.md
+## Phases in development-prompt-daw-os.md
 
 | Phase | Goal | State in `nixdaw/` | Main gap |
 | --- | --- | --- | --- |

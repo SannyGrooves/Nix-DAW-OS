@@ -56,7 +56,7 @@ In a comparison in the emulator, `rcu_nocbs=all` cut soft interrupts to about a 
 - [ARCHITECTURE.md](ARCHITECTURE.md) with diagrams, and a new top part of [README.md](README.md). The earlier README text is kept below it.
 - Pushed to `main` as commit `41837f9`.
 
-The design documents (`docs/`, the root `features.md` and `development-prompt.md`) were in the repository before the code was added.
+The design documents (`docs/`, the root `features.md` and the whole-system prompt, now `development-prompt-daw-os.md`) were in the repository before the code was added. [`development-prompt.md`](development-prompt.md) is now the prompt for building the ISO builder app.
 
 ### 7. Latency Checker, DPC counts and a tray icon
 
@@ -83,7 +83,8 @@ Fixed during testing: the tray and the report page could call an ordinary kernel
 | `nixdaw/scripts/`, `nixdaw/tests/` | Build, start and test |
 | `nixdaw/docs/` | Eight guides for the working version |
 | `site/`, `ARCHITECTURE.md`, `README.md` | Web page, diagrams, front page |
-| `docs/`, `features.md`, `development-prompt.md` | The design of the larger system |
+| `docs/`, `features.md`, `development-prompt-daw-os.md` | The design of the larger system |
+| `development-prompt.md` | Prompt for an AI agent to build the ISO builder app |
 
 `nixdaw/` holds about 5,300 lines of Nix, Python, shell, C, C++ and HTML.
 

@@ -18,7 +18,7 @@ import sys
 import tempfile
 import time
 
-from smoke import Qmp, Serial, load_profile
+from smoke import Qmp, Serial
 
 USER, PASSWORD, HOST = "jan", "Klank-en-Beeld 42", "studio-pc"
 
@@ -82,35 +82,10 @@ class Machine:
             self.process.kill()
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("iso")
-    parser.add_argument("--ovmf", required=True)
-    parser.add_argument("--qemu", default="qemu-system-x86_64", help="qemu-img must be next to it")
-    parser.add_argument("--firmware", choices=("uefi", "bios"), default="uefi")
-    parser.add_argument("--cache", help="address of a Nix cache, as the virtual computer sees it")
-    parser.add_argument("--profile")
-    parser.add_argument("--memory", default="6144")
-    parser.add_argument("--out", default="test-output")
-    parser.add_argument("--result")
-    args = parser.parse_args()
-    profile = load_profile(args.profile)
-    os.makedirs(args.out, exist_ok=True)
-    work = tempfile.mkdtemp(prefix="nixdaw-install-")
-    results, machine = [], None
-
-    def check(name, ok, detail=""):
-        results.append({"name": name, "ok": bool(ok), "detail": str(detail)[-400:]})
-        print(f"[{'PASS' if ok else 'FAIL'}] {name}" + (f": {detail}" if detail else ""), flush=True)
-        return ok
-
+def install(args, work, check):
+    """Start the ISO and let daw-os-install do its work."""
+    machine = Machine(args, work, "live", True)
     try:
-        image_tool = os.path.join(os.path.dirname(args.qemu), "qemu-img") if os.path.dirname(args.qemu) else "qemu-img"
-        subprocess.run([image_tool, "create", "-q", "-f", "qcow2", f"{work}/disk.qcow2", "60G"], check=True)
-        shutil.copy(os.path.join(args.ovmf, "FV/OVMF_VARS.fd"), f"{work}/vars.fd")
-        os.chmod(f"{work}/vars.fd", 0o644)
-
-        machine = Machine(args, work, "live", True)
         sh = machine.sh
         machine.serial.read_until(r"nixos@[\w-]+:", 300 * machine.slow)
         machine.quiet()
@@ -127,7 +102,43 @@ def main():
         if not check("installs to the disk", status == 0 and "Done." in out, f"{(time.time() - began) / 60:.0f} min " + " ".join(out.split())[-300:]):
             raise RuntimeError("stopped after a failed installation")
         check("shuts down", machine.off())
+    finally:
+        if machine.process.poll() is None:
+            machine.kill()
 
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("iso", nargs="?")
+    parser.add_argument("--ovmf", required=True)
+    parser.add_argument("--qemu", default="qemu-system-x86_64", help="qemu-img must be next to it")
+    parser.add_argument("--firmware", choices=("uefi", "bios"), default="uefi")
+    parser.add_argument("--cache", help="address of a Nix cache, as the virtual computer sees it")
+    parser.add_argument("--installed", help="skip the installation: a raw disk image it was done on already (stays unchanged)")
+    parser.add_argument("--memory", default="6144")
+    parser.add_argument("--out", default="test-output")
+    parser.add_argument("--result")
+    args = parser.parse_args()
+    if bool(args.iso) == bool(args.installed):
+        parser.error("give an ISO, or a disk with --installed")
+    os.makedirs(args.out, exist_ok=True)
+    work = tempfile.mkdtemp(prefix="nixdaw-install-")
+    results, machine = [], None
+
+    def check(name, ok, detail=""):
+        results.append({"name": name, "ok": bool(ok), "detail": str(detail)[-400:]})
+        print(f"[{'PASS' if ok else 'FAIL'}] {name}" + (f": {detail}" if detail else ""), flush=True)
+        return ok
+
+    try:
+        image_tool = os.path.join(os.path.dirname(args.qemu), "qemu-img") if os.path.dirname(args.qemu) else "qemu-img"
+        backing = ["-F", "raw", "-b", os.path.abspath(args.installed)] if args.installed else []
+        subprocess.run([image_tool, "create", "-q", "-f", "qcow2", *backing, f"{work}/disk.qcow2", "60G"], check=True)
+        shutil.copy(os.path.join(args.ovmf, "FV/OVMF_VARS.fd"), f"{work}/vars.fd")
+        os.chmod(f"{work}/vars.fd", 0o644)
+
+        if not args.installed:
+            install(args, work, check)
         machine = Machine(args, work, "installed", False)
         sh = machine.sh
         machine.login()
@@ -181,7 +192,7 @@ def main():
     failed = sum(not r["ok"] for r in results)
     if args.result:
         with open(args.result, "w") as file:
-            json.dump({"iso": os.path.basename(args.iso), "firmware": args.firmware, "passed": len(results) - failed, "failed": failed, "checks": results}, file, indent=2)
+            json.dump({"iso": os.path.basename(args.iso or args.installed), "firmware": args.firmware, "passed": len(results) - failed, "failed": failed, "checks": results}, file, indent=2)
     print(f"{len(results) - failed} passed, {failed} failed")
     return 1 if failed else 0
 

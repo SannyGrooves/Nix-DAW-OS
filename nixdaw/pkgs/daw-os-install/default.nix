@@ -1,5 +1,5 @@
 # The disk installer on the live image. Its tests run as part of the build.
-{ lib, stdenvNoCC, python3, makeWrapper, util-linux, dosfstools, btrfs-progs, systemd, git, nixos-install, nixos-enter, nixos-generate-config }:
+{ lib, stdenvNoCC, python3, makeWrapper, util-linux, dosfstools, btrfs-progs, systemd, git, nix, mkpasswd, nixos-install, nixos-generate-config }:
 stdenvNoCC.mkDerivation {
   pname = "daw-os-install";
   version = "1.0";
@@ -19,7 +19,7 @@ stdenvNoCC.mkDerivation {
     runHook preInstall
     install -Dm755 install.py $out/bin/daw-os-install
     wrapProgram $out/bin/daw-os-install --prefix PATH : ${
-      lib.makeBinPath [ util-linux dosfstools btrfs-progs systemd git nixos-install nixos-enter nixos-generate-config ]
+      lib.makeBinPath [ util-linux dosfstools btrfs-progs systemd git nix mkpasswd nixos-install nixos-generate-config ]
     }
     runHook postInstall
   '';

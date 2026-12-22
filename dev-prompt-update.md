@@ -51,3 +51,18 @@ Milestones 1 to 5 keep their text and numbers.
 - `tuning.power` is `maximum` by default, because you asked for maximum performance, no C-states and no USB suspend. It uses more power. `automatic` suits a laptop.
 - C-states are limited to C1, not removed. Removing them (`idlePolling`) makes the processor hot and can lower its turbo speed.
 - PipeWire stays the default sound server, because with `jack2` ordinary desktop programs have no sound.
+
+## After carrying it out
+
+The prompt was carried out on the same day. The milestone table in `development-prompt.md` has the state. What changed in the plan while working:
+
+| Found while testing | Done |
+| --- | --- |
+| The build is silent for a long time while it packs the ISO, so it looks stuck | A progress bar with percentage, size and time left, in the builder and in `nix build` |
+| The service that saves sound levels failed on sound cards it does not know | Repaired in `modules/audio.nix` |
+| The Latency Checker icon stayed away when the desktop started slowly | It now waits for the system tray |
+| The boot test called the desktop ready before anything was on the screen | It now looks at the screen itself |
+| The disk installer could not find the NixOS source, and could not set the password | Both repaired; the ISO carries the source |
+| A failed update did not restart by itself | An emergency stop during a new version's first starts now restarts the PC |
+
+Still open: your choice of licence, one run of the builder on Windows 11, the realtime kernel, and everything in `nixdaw/docs/hardware-checklist.md`.

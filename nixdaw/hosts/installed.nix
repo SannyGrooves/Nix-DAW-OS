@@ -50,17 +50,29 @@ in
     boot.initrd.systemd.services.reboot-on-failure = rebootOnFailure "/bin/sleep" "/bin/systemctl";
     systemd.services.reboot-on-failure = rebootOnFailure "${pkgs.coreutils}/bin/sleep" "${config.systemd.package}/bin/systemctl";
 
-    fileSystems."/" = lib.mkDefault {
-      device = "/dev/disk/by-label/nixos";
-      fsType = "btrfs";
-    };
-    fileSystems."/boot" = lib.mkDefault {
-      device = "/dev/disk/by-label/BOOT";
-      fsType = "vfat";
+    # Only until this computer has its own hardware-configuration.nix. A computer that starts
+    # through BIOS has no /boot partition, and waiting for one would stop the start.
+    fileSystems = lib.mkIf (!builtins.pathExists ./hardware-configuration.nix) {
+      "/" = {
+        device = "/dev/disk/by-label/nixos";
+        fsType = "btrfs";
+      };
+      "/boot" = {
+        device = "/dev/disk/by-label/BOOT";
+        fsType = "vfat";
+      };
     };
 
     services.desktopManager.plasma6.enable = true;
     services.displayManager.plasma-login-manager.enable = true;
+    # Your wallpaper on the sign-in screen as well.
+    environment.etc."plasmalogin.conf.d/50-wallpaper.conf".text = ''
+      [Greeter]
+      WallpaperPluginId=org.kde.image
+
+      [Greeter][Wallpaper][org.kde.image][General]
+      Image=file:///run/current-system/sw/share/wallpapers/daw-os.png
+    '';
 
     users.users.${config.daw.user} = {
       isNormalUser = true;
@@ -92,7 +104,10 @@ in
       interval = "monthly";
       fileSystems = [ "/" ];
     };
-    services.smartd.enable = lib.mkDefault true; # warns before a disk fails
+    services.smartd = {
+      enable = lib.mkDefault true; # warns before a disk fails
+      extraOptions = [ "--quit=never" ]; # no error when no disk can be watched, as on some USB drives
+    };
     zramSwap.enable = true; # compressed swap in memory
 
     system.stateVersion = "26.11";

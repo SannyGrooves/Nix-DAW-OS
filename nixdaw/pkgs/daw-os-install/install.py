@@ -18,6 +18,7 @@ import time
 from pathlib import Path
 
 SOURCE = Path("/etc/nixdaw/flake")
+NIXPKGS = Path("/etc/nixdaw/nixpkgs")  # the exact source flake.lock names, carried by the image
 MOUNT = Path("/mnt/daw-os")
 GIB = 1024 ** 3
 SMALLEST = 32 * GIB
@@ -99,6 +100,18 @@ def local_module(user, uefi, disk_id):
                   "  boot.loader.efi.canTouchEfiVariables = lib.mkForce false;",
                   f"  boot.loader.grub = {{ enable = true; device = {nix_string(disk_id)}; configurationLimit = 10; }};"]
     return "\n".join(lines + ["}", ""])
+
+
+def with_password(shadow, user, hashed):
+    """The text of /etc/shadow with the password of one user set."""
+    lines = shadow.splitlines()
+    for number, line in enumerate(lines):
+        fields = line.split(":")
+        if fields[0] == user:
+            fields[1] = hashed
+            lines[number] = ":".join(fields)
+            return "\n".join(lines) + "\n"
+    raise Stop(f"The new system has no user called {user}.")
 
 
 def stable_name(disk):
@@ -226,12 +239,17 @@ def install(args):
         run([*git, "commit", "--quiet", "--message", "Installed"])
 
         print("\n3 of 5  Copy the system. This takes a while.")
-        # The nix daemon builds in /tmp, which is memory on a live image; use the disk.
+        if NIXPKGS.exists():
+            run(["nix", "--extra-experimental-features", "nix-command", "copy", "--no-check-sigs", "--to", MOUNT, NIXPKGS.resolve()])
         run(["nixos-install", "--root", MOUNT, "--flake", f"{project}#installed", "--no-root-passwd", "--no-channel-copy",
              *args.nix_option])
 
         print("\n4 of 5  Set your password")
-        run(["nixos-enter", "--root", MOUNT, "--command", "chpasswd"], input=f"{user}:{password}\n", text=True)
+        done = subprocess.run(["mkpasswd", "--method=yescrypt", "--stdin"], input=password, capture_output=True, text=True)
+        shadow = MOUNT / "etc/shadow"
+        if done.returncode != 0:
+            raise Stop("The password could not be prepared: " + done.stderr.strip())
+        shadow.write_text(with_password(shadow.read_text(), user, done.stdout.strip()))
 
         print("\n5 of 5  Check")
         if not list((MOUNT / "boot").glob("loader/entries/*.conf" if uefi else "grub/grub.cfg")):

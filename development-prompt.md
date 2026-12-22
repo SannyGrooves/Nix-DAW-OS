@@ -98,6 +98,9 @@ cd Nix-DAW-OS/nixdaw
 # Python only
 python3 -m unittest discover -s tools/studio/tests
 (cd pkgs/nixdaw-tuning && python3 -m unittest discover -s tests)
+(cd pkgs/daw-os-install && python3 -m unittest discover -s tests)
+python3 -m unittest discover -s tests                      # software list
+python3 -m unittest discover -s installer/tests            # Linux installer; installer/windows/tests/run.ps1 on Windows
 
 # Needs Nix with flakes (docs/01-setup-windows11.md)
 nix build .#latency-tray                                   # builds and tests the tray icon
@@ -105,6 +108,8 @@ nix eval --raw .#packages.x86_64-linux.iso.drvPath         # is profile.json val
 scripts/studio.sh                                          # the app; open the address it prints
 scripts/build-iso.sh                                       # release ISO into ./dist
 scripts/test-iso.sh                                        # test ISO, boot it, check it
+scripts/check-systems.sh                                   # nine sets of settings evaluate
+scripts/package-builder.sh                                 # the builder and its installers, in ../build
 ```
 
 If Nix says flakes are not enabled, add `--extra-experimental-features "nix-command flakes"`. If you cannot install Nix where you are, the Python tests still run: say what you could not check.
@@ -116,27 +121,24 @@ If Nix says flakes are not enabled, add `--extra-experimental-features "nix-comm
 - **Memory.** The boot test needs about 6 GB. On an 8 GB machine run nothing else beside it: one parallel build got the emulator killed.
 - **No `/dev/kvm`.** The boot test takes about 40 minutes and the desktop appears late. Run it in the background and wait for it. `smoke.py --keep` leaves the machine running for a look by hand.
 - **Package search is expensive.** One `nix search --inputs-from . nixpkgs '^carla$' --json` took 49 s and 4.4 GB of memory. Build an index once for each `flake.lock` revision and search that.
-- **The boot test is not yet profile-aware.** It reads only the branding and tray settings, and expects Wine and DAW mode to be on. With `windows.enable` or `tuning.dawMode` off it fails.
-- The boot test boots the `iso-test` image (serial console, fast compression), not the release ISO. Say which one was tested.
+- `tests/smoke.py` follows the profile and takes the release ISO as well. `scripts/test-iso.sh` still boots `iso-test`, which carries extra test programs. Say which one was tested.
+- **Every change changes the ISO**, because it carries its own source. Finish editing before a release build.
 - An ISO over 4 GiB cannot be a file on FAT32, and GitHub release files must be under 2 GiB.
 
 ## Known problems
 
 Fix each one when your milestone touches it, with a test.
 
-1. `lib/profile.nix` does not check the values of `audio.rate`, `audio.quantum`, `windows.*` or `unfree`: a quantum of `"lots"` is accepted. Unknown package names are already refused, later, by the modules.
-2. An installed system has `boot.plymouth.enable` off, so the start-up screen with your logo shows only on the live ISO.
-3. `scripts/studio.sh` points to `docs/02-setup.md`, which does not exist. The set-up guide is `docs/01-setup-windows11.md`.
-4. `docs/04-iso-builder.md` gives the default of `name` as `"nixdaw"`; it is `"daw-os"`.
+The eight problems found on 22 December 2026 are solved: unchecked values, the start-up screen on installed systems, two mistakes in the guides, the SSH server, missing firmware, line endings, and no automatic tests. Open now:
 
-5. The live image runs an SSH server and opens port 22, which the base installer image brings along.
-6. An installed system has no firmware package, no processor microcode, no Bluetooth, no disk clean-up and no file system check. A Wi-Fi card or audio interface that needs firmware may not work.
-7. There is no `.gitattributes`. Git for Windows can change line endings, and then the scripts fail in WSL.
-8. Nothing runs the tests by itself: there is no CI.
+1. The `realtime` kernel was only evaluated, never compiled or started.
+2. On a PC with BIOS a failed update does not go back by itself.
+3. `daw-os-install` needs an internet connection, does not encrypt, and uses a whole disk.
+4. No part has run on a real PC, on Windows 11, with an audio interface or with a commercial DAW.
 
 ## Release requirements
 
-Each line is a gap found on 22 December 2026 by reading the code and evaluating both systems. **Must** blocks a production release.
+Each line is a gap found on 22 December 2026 by reading the code and evaluating both systems. "State found" is how it was then; the milestone table says how it is now. **Must** blocks a production release.
 
 ### Audio, performance and hardware
 
@@ -201,17 +203,17 @@ Do them in order. Each ends when its "done when" has been run and passed. Update
 
 | # | Milestone | State |
 | :-: | --- | --- |
-| 0 | Foundations | not started |
-| 1 | Every setting the image already honours | not started |
-| 2 | Programs | not started |
-| 3 | Export that tests itself | not started |
-| 4 | Maintain | not started |
-| 5 | New settings | not started |
-| 6 | Image ready for work | not started |
-| 7 | ISO DAW Builder for Windows | not started |
-| 8 | Install DAW-OS to a disk | not started |
-| 9 | Release | not started |
-| 10 | Real hardware | not started |
+| 0 | Foundations | done; the automatic tests on GitHub run after the next push |
+| 1 | Every setting the image already honours | done |
+| 2 | Programs | done |
+| 3 | Export that tests itself | done: exported through the builder in an emulator, 23 of 23 start checks passed |
+| 4 | Maintain | done; clean-up and updates are tested with stand-ins for Nix, not with a real newer release |
+| 5 | New settings | done |
+| 6 | Image ready for work | done in an emulator; the settings are not measured on a PC |
+| 7 | ISO DAW Builder for Windows | written and tested with a stand-in for WSL; the person still has to run it once on Windows 11 |
+| 8 | Install DAW-OS to a disk | done in an emulator: installs, starts through UEFI and BIOS, returns to the old version after three failed starts. The copy step from a running live ISO was too slow to finish there; the same script was run on a virtual disk directly |
+| 9 | Release | scripts/release.sh, signature, software list and Secure Boot statement are there; open: the licence (the person chooses), compiling the realtime kernel, a full run of release.sh |
+| 10 | Real hardware | open; only the person can do it, with `nixdaw/docs/hardware-checklist.md` |
 
 ### 0. Foundations
 

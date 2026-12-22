@@ -1,6 +1,6 @@
 # DAW-OS
 
-A NixOS system for music production that you build yourself: low-latency audio, a desktop with a centred taskbar, Wine for Windows programs, and a tool that puts your name on it and exports a bootable ISO.
+A NixOS system for music production that you build yourself: low-latency audio, a desktop with a centred taskbar, Wine for Windows programs, a tool that changes it and exports a bootable ISO, and an installer that puts it on a disk.
 
 ![The DAW-OS desktop with its Start menu open](site/img/desktop.jpg)
 
@@ -20,7 +20,7 @@ You need Nix with flakes, on Linux or in Ubuntu on Windows 11 through WSL ([setu
 ```bash
 git clone https://github.com/SannyGrooves/Nix-DAW-OS
 cd Nix-DAW-OS/nixdaw
-scripts/studio.sh        # open the address it prints, brand the system, export
+scripts/studio.sh        # open the address it prints, change the system, export
 scripts/build-iso.sh     # or build straight away into ./dist
 ```
 
@@ -36,22 +36,13 @@ Write the ISO to a USB stick with Rufus (*DD Image* mode) or balenaEtcher, turn 
 
 Both pictures come from the image running in an emulator, so the times and dropouts in them say nothing about a real PC.
 
-## Branding tool
+## ISO DAW Builder
 
-![The branding tool](site/img/studio.jpg)
+![The ISO DAW Builder](site/img/studio.jpg)
 
-A local web page that edits `profile.json` and the `branding/` folder. It sets:
+A local web page that edits everything in `profile.json`: name and pictures, kernel and power, sound server and buffer, desktop, language, Windows programs and any of about 137,000 Linux packages. It installs on Windows 11 with a double click ([how](nixdaw/installer/README.md)).
 
-| Setting | Where you see it |
-| --- | --- |
-| System name, version, menu word | Boot menu, start-up files, About page |
-| Logo | Boot menu, start-up screen, Start button, About page |
-| Wallpaper, boot menu picture | Desktop, boot menu |
-| Accent colour, dark or light | Boot menu highlight, desktop |
-| Latency Checker in the system tray, on or off | Next to the clock |
-| Disc label, ISO file name, computer name | The USB stick, the exported file, the network |
-
-**Check settings** catches mistakes without building. **Export bootable ISO** builds the image, copies it to a folder you choose and writes its SHA-256 beside it. The tool listens on `127.0.0.1` only, needs the token in the address it prints, and publishes nothing.
+**Export bootable ISO** builds the image with a progress bar, starts the finished file in an emulator, copies it to your folder, and writes a checksum and a record beside it. An image that fails its test is not exported unless you say so. Under **Maintain** you can try newer packages, keep or discard them, and go back to earlier settings. The tool listens on `127.0.0.1` only, needs the token in the address it prints, and publishes nothing.
 
 | Default brand | The same project exported as "Night Shift" |
 | --- | --- |
@@ -84,11 +75,14 @@ Built and run on Linux, in an emulator without hardware virtualisation.
 
 | Check | Result |
 | --- | --- |
-| Boot test of the built ISO: boot, kernel, desktop, PipeWire, Wine, low-latency settings, DAW mode, ASIO test program, keyboard shortcuts, branding, Latency Checker and tray icon, no failed services | 57 of 57 passed (one start-up screen timeout caused by slow emulation is ignored) |
-| Export of a differently branded ISO from the tool's page | checksum matched; its boot menu and start-up screen showed the new brand |
-| Legacy BIOS boot menu | appears; nothing beyond the menu was checked |
-| Unit tests for the branding tool, DAW mode, Latency Checker and tray icon | pass |
-| A real PC, audio hardware and latency, commercial DAWs, Windows 11 or WSL, installing to disk, Secure Boot | **not tested** |
+| Full start test of the image: desktop, sound, Wine, low-latency settings, DAW mode, ASIO test program, shortcuts, Latency Checker, services | 64 passed, 1 failed: Win+I did not open Settings in the last run, because the screen had gone black just before. See the known problems in [development-prompt.md](development-prompt.md) |
+| Export through the ISO DAW Builder, with its quick start test | 23 of 23 passed, checksum matched |
+| The ISO on a computer that starts through BIOS | 23 of 23 passed |
+| `daw-os-install`: refuses a wrong answer and the disc it runs from; installs; the disk starts through UEFI and BIOS; the new user signs in | passed. The copying itself was run on a virtual disk outside the live ISO, because the emulator was too slow |
+| An update that cannot start | the PC restarted by itself and was back on the old version after three attempts (UEFI) |
+| Windows installer | its logic passed in PowerShell 7 with a stand-in for WSL; **not run on Windows** |
+| Unit tests: builder, both installers, DAW mode, Latency Checker, software list | pass |
+| A real PC, audio hardware and latency, commercial DAWs, Windows 11 or WSL, the realtime kernel | **not tested** |
 
 A marketing page is in [`site/`](site/index.html). Open `site/index.html` in a browser.
 

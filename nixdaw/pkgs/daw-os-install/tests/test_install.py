@@ -45,6 +45,12 @@ class Files(unittest.TestCase):
     def test_text_cannot_leave_a_nix_string(self):
         self.assertEqual(install.nix_string('a"${b}\\'), '"a\\"\\${b}\\\\"')
 
+    def test_password_goes_to_the_right_user(self):
+        shadow = "root:!:1::::::\njan:!:20444:0:99999:7:::\njanny:!:1::::::\n"
+        self.assertEqual(install.with_password(shadow, "jan", "$y$x"), shadow.replace("jan:!", "jan:$y$x"))
+        with self.assertRaises(install.Stop):
+            install.with_password(shadow, "piet", "$y$x")
+
     def test_only_old_computers_get_grub(self):
         self.assertNotIn("grub", install.local_module("jan", True, "/dev/x"))
         old = install.local_module("jan", False, "/dev/disk/by-id/ata-x")

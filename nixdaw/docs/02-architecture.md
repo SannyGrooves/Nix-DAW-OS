@@ -34,8 +34,8 @@ Status words: **Tested** = checked in the emulated boot of the ISO. **Set** = co
 
 | Impossible OS (PDF section) | On NixOS | Where in this project | Status |
 |---|---|---|---|
-| UEFI bootloader, boot menu (3.1) | NixOS ISO loader; systemd-boot when installed | `hosts/installed.nix` | ISO UEFI boot tested; install not run |
-| A/B slots and rollback (3.1, 8.1) | NixOS generations + systemd-boot boot counting | `hosts/installed.nix` | Set |
+| UEFI bootloader, boot menu (3.1) | NixOS ISO loader; systemd-boot when installed | `hosts/installed.nix` | ISO and installed system start through UEFI and BIOS in an emulator |
+| A/B slots and rollback (3.1, 8.1) | NixOS generations + systemd-boot boot counting | `hosts/installed.nix` | Tested in an emulator (UEFI) |
 | Measured boot, TPM, Secure Boot (10) | Would need signed boot (for example lanzaboote) | – | Not done. The ISO is unsigned |
 | Four-phase start-up (3.2) | Linux initcalls, initrd, systemd | – | Built in |
 | Memory manager (4) | Linux memory management | – | Built in |

@@ -88,6 +88,8 @@ in
 
   # The ISO carries its own source, so an installed system can start from it.
   environment.etc."nixdaw/flake".source = flakeSelf;
+  # The NixOS source it was built from, so that the installer does not download it again.
+  environment.etc."nixdaw/nixpkgs".source = flakeSelf.inputs.nixpkgs.outPath;
 
   environment.systemPackages = [
     installer

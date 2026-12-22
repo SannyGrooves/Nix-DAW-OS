@@ -91,6 +91,15 @@ class Qmp:
     def screenshot(self, path):
         self.cmd("screendump", filename=os.path.abspath(path), format="png")
 
+    def drawn(self, path):
+        """The part of the screen that is not black, from 0 to 1."""
+        self.cmd("screendump", filename=os.path.abspath(path))
+        with open(path, "rb") as f:
+            pixels = f.read()[20:]
+        os.unlink(path)
+        sample = pixels[::97]
+        return sum(value > 8 for value in sample) / max(1, len(sample))
+
     def keys(self, *names):
         self.cmd("send-key", keys=[{"type": "qcode", "data": n} for n in names])
 
@@ -478,8 +487,14 @@ def main():
 
         # Wait for the desktop.
         status, out = sh("for i in $(seq 1 120); do pgrep -f 'bin/plasmashell' >/dev/null && break; sleep 5; done; pgrep -f 'bin/plasmashell'", 700)
-        check("Plasma desktop is running", status == 0)
-        time.sleep(20 * slow)
+        # The program starts long before the desktop is there, above all on a slow computer.
+        sh("for i in $(seq 1 100); do grep -q launchers= ~/.config/plasma-org.kde.plasma.desktop-appletsrc 2>/dev/null && break; sleep 3; done", 330)
+        end, drawn = time.time() + 120 * slow, 0
+        while time.time() < end and drawn < 0.5:
+            time.sleep(5)
+            drawn = qmp.drawn(os.path.join(tmp, "screen.ppm"))
+        check("the Plasma desktop is on the screen", status == 0 and drawn >= 0.5, f"{drawn:.0%} drawn")
+        time.sleep(5 * slow)
         qmp.screenshot(os.path.join(args.out, "desktop.png"))
 
         pipewire = profile["audio"]["server"] == "pipewire"

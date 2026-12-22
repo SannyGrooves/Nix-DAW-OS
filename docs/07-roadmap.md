@@ -79,6 +79,5 @@ Order: taskbar, quick settings, menus, Start.
 
 ## Open questions
 
-1. **Is audio production the purpose of DAW-OS?** These documents assume so from the name. If not, remove `audio.nix`, the real-time flavour and the audio packages.
-2. **Stable or newest?** The documents use Nix-DAW as it is, which is the development version 27.05.
-3. **Will others receive the ISO?** That decides how strict licences, signing and the name must be.
+1. **Stable or newest?** The documents use Nix-DAW as it is, which is the development version 27.05.
+2. **Will others receive the ISO?** That decides how strict licences, signing and the name must be.

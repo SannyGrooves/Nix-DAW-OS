@@ -1,12 +1,12 @@
 # Kernel
 
-DAW-OS uses the long-term Linux kernel of the pinned Nix-DAW tree, version 6.18.70 today. Its options are set in one NixOS module, and the NT layer is a separate loadable module.
+DAW-OS uses the long-term Linux kernel of the pinned Nix-DAW tree, version 6.18.68 at the pinned commit. Its options are set in one NixOS module, and the NT layer is a separate loadable module.
 
 ## Version
 
 | Choice | Version in Nix-DAW | Use |
 | --- | --- | --- |
-| `linuxPackages` | 6.18.70, long-term | **Default.** Supported upstream until the end of 2028 |
+| `linuxPackages` | 6.18.68 at the pinned commit, 6.18.70 at the newest; long-term | **Default.** Supported upstream until the end of 2028 |
 | `linuxPackages_latest` | 7.3.9 at the pinned commit, 7.4 at the newest | Only for hardware that 6.18 does not support |
 
 `impossible.ko` must compile on both, and the first version does (6.18.70 and 7.3.9). Building it against the latest kernel shows interface changes early.

@@ -1,6 +1,6 @@
 # DAW-OS
 
-DAW-OS is a NixOS system with three additions: a Windows NT layer beside the Linux kernel, the ability to run Impossible SDK (Windows x64) programs, and a desktop that looks and behaves like Windows 11. The name suggests a digital audio workstation, so low-latency audio is part of the base system.
+DAW-OS is a NixOS system with three additions: a Windows NT layer beside the Linux kernel, the ability to run Impossible SDK (Windows x64) programs, and a desktop that looks and behaves like Windows 11. It is made for music production, so low-latency audio is part of the base system.
 
 These documents describe how to build it. They were written on 22 December 2026 from the sources listed below.
 
@@ -16,6 +16,7 @@ These documents describe how to build it. They were written on 22 December 2026 
 | [docs/06-iso-builder.md](docs/06-iso-builder.md) | How is the bootable ISO built, tested and written to USB? |
 | [docs/07-roadmap.md](docs/07-roadmap.md) | In what order is it built, and when is a step done? |
 | [features.md](features.md) | What must the graphical ISO builder tool do? |
+| [development-prompt.md](development-prompt.md) | What does an AI coding agent build, phase by phase? Includes the audio, performance and legacy hardware requirements |
 
 ## The four decisions behind the design
 

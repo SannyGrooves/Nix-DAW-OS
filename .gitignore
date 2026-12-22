@@ -1,0 +1,5 @@
+NixOS-repo-copy/
+result*
+driver
+vars.fd
+out/

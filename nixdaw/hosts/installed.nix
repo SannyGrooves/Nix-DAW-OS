@@ -1,61 +1,99 @@
 # A system installed on disk.
-{ lib, pkgs, profile, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  profile,
+  ...
+}:
+let
+  # Runs when a start ends in emergency mode, before or after the disk is mounted.
+  rebootOnFailure = {
+    description = "Restart after a failed start, so that an older version gets its turn";
+    wantedBy = [ "emergency.target" ];
+    # systemd-boot sets this while it still counts the attempts of a new version.
+    unitConfig = {
+      DefaultDependencies = false;
+      ConditionPathExists = "/sys/firmware/efi/efivars/LoaderBootCountPath-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f";
+    };
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStartPre = "/bin/sleep 20";
+      ExecStart = "/bin/systemctl reboot --force";
+    };
+  };
+in
 {
   # Put the file made by `nixos-generate-config` next to this one.
-  imports = lib.optional (builtins.pathExists ./hardware-configuration.nix) ./hardware-configuration.nix;
+  # daw-os-install writes both files.
+  imports =
+    lib.optional (builtins.pathExists ./hardware-configuration.nix) ./hardware-configuration.nix
+    ++ lib.optional (builtins.pathExists ./local.nix) ./local.nix;
 
-  nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
-
-  boot.loader.systemd-boot = {
-    enable = true;
-    configurationLimit = 10;
-    # Like the A/B slots: an update that fails to boot 3 times is skipped.
-    bootCounting.enable = true;
-  };
-  boot.loader.efi.canTouchEfiVariables = true;
-
-  fileSystems."/" = lib.mkDefault {
-    device = "/dev/disk/by-label/nixos";
-    fsType = "btrfs";
-  };
-  fileSystems."/boot" = lib.mkDefault {
-    device = "/dev/disk/by-label/BOOT";
-    fsType = "vfat";
+  options.daw.user = lib.mkOption {
+    type = lib.types.str;
+    default = "studio";
+    description = "The person who uses this computer.";
   };
 
-  services.desktopManager.plasma6.enable = true;
-  services.displayManager.plasma-login-manager.enable = true;
+  config = {
 
-  users.users.studio = {
-    isNormalUser = true;
-    description = "Studio";
-    extraGroups = [
-      "wheel"
-      "audio"
-      "video"
-      "networkmanager"
-    ]
-    ++ lib.optional (profile.audio.server == "jack2") "jackaudio";
+    nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
+
+    boot.loader.systemd-boot = {
+      enable = true;
+      configurationLimit = 10;
+      # Like the A/B slots: an update that fails to boot 3 times is skipped.
+      bootCounting.enable = true;
+    };
+    boot.loader.efi.canTouchEfiVariables = true;
+    boot.initrd.systemd.services.reboot-on-failure = rebootOnFailure;
+
+    fileSystems."/" = lib.mkDefault {
+      device = "/dev/disk/by-label/nixos";
+      fsType = "btrfs";
+    };
+    fileSystems."/boot" = lib.mkDefault {
+      device = "/dev/disk/by-label/BOOT";
+      fsType = "vfat";
+    };
+
+    services.desktopManager.plasma6.enable = true;
+    services.displayManager.plasma-login-manager.enable = true;
+
+    users.users.${config.daw.user} = {
+      isNormalUser = true;
+      extraGroups = [
+        "wheel"
+        "audio"
+        "video"
+        "networkmanager"
+      ]
+      ++ lib.optional (profile.audio.server == "jack2") "jackaudio";
+    };
+
+    # The start-up screen with your logo, as on the live image.
+    boot.plymouth.enable = true;
+    boot.kernelParams = [
+      "quiet"
+      "splash"
+    ];
+
+    # Upkeep. Everything here runs at low priority and at most once a week.
+    nix.gc = {
+      automatic = true;
+      dates = "weekly";
+      options = "--delete-older-than 30d";
+    };
+    nix.optimise.automatic = true;
+    services.btrfs.autoScrub = {
+      enable = true;
+      interval = "monthly";
+      fileSystems = [ "/" ];
+    };
+    services.smartd.enable = lib.mkDefault true; # warns before a disk fails
+    zramSwap.enable = true; # compressed swap in memory
+
+    system.stateVersion = "26.11";
   };
-
-  # The start-up screen with your logo, as on the live image.
-  boot.plymouth.enable = true;
-  boot.kernelParams = [ "quiet" "splash" ];
-
-  # Upkeep. Everything here runs at low priority and at most once a week.
-  nix.gc = {
-    automatic = true;
-    dates = "weekly";
-    options = "--delete-older-than 30d";
-  };
-  nix.optimise.automatic = true;
-  services.btrfs.autoScrub = {
-    enable = true;
-    interval = "monthly";
-    fileSystems = [ "/" ];
-  };
-  services.smartd.enable = lib.mkDefault true; # warns before a disk fails
-  zramSwap.enable = true; # compressed swap in memory
-
-  system.stateVersion = "26.11";
 }

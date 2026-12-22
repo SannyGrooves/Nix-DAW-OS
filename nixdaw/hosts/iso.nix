@@ -1,5 +1,8 @@
 # The live ISO.
 { config, lib, pkgs, profile, flakeSelf, modulesPath, ... }:
+let
+  installer = pkgs.callPackage ../pkgs/daw-os-install { inherit (config.system.build) nixos-install nixos-generate-config; };
+in
 {
   imports = [ (modulesPath + "/installer/cd-dvd/installation-cd-graphical-base.nix") ];
 
@@ -82,4 +85,17 @@
 
   # The ISO carries its own source, so an installed system can start from it.
   environment.etc."nixdaw/flake".source = flakeSelf;
+
+  environment.systemPackages = [
+    installer
+    (pkgs.makeDesktopItem {
+      name = "daw-os-install";
+      desktopName = "Install ${profile.branding.name}";
+      comment = "Install this system to a disk";
+      exec = "sudo ${installer}/bin/daw-os-install";
+      terminal = true;
+      icon = "drive-harddisk";
+      categories = [ "System" ];
+    })
+  ];
 }

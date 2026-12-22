@@ -140,6 +140,11 @@
   .steps li small { color: var(--quiet); font-size: 13px; }
   .steps li[data-state=done] b { color: var(--good); }
   .steps li[data-state=failed] b { color: var(--bad); }
+  .progress { margin: 14px 0 0; display: grid; gap: 6px; }
+  .progress[hidden] { display: none; }
+  .progress progress { width: 100%; height: 14px; accent-color: var(--accent, #0078D4); }
+  .progress p { margin: 0; display: flex; gap: 12px; justify-content: space-between; font-variant-numeric: tabular-nums; }
+  .progress span { overflow-wrap: anywhere; min-width: 0; }
   .steps li[data-state=waiting] { color: var(--quiet); }
   .result { margin: 12px 0 0; font-weight: 600; overflow-wrap: anywhere; white-space: pre-line; }
   .result.bad { color: var(--bad); }
@@ -408,6 +413,7 @@
   <div class="card" id="jobCard" hidden>
     <div class="row" style="align-items:center"><h3 id="jobTitle" style="margin:0;flex:1"></h3><button type="button" id="cancel">Stop</button></div>
     <ul class="steps" id="steps"></ul>
+    <div class="progress" id="progress" hidden><progress id="bar" max="100" aria-labelledby="barText"></progress><p><span id="barText"></span><b id="barPercent"></b></p></div>
     <p class="result" id="result" role="status"></p>
     <div class="row" id="blocked" hidden><button type="button" id="override">Export anyway</button></div>
     <div class="row" id="existing" hidden><button type="button" id="replace">Replace the existing file</button></div>
@@ -776,6 +782,15 @@ function placeJob() {
   const mine = { export: ["export"], check: ["export"], preview: ["export"], update: ["maintain"], clean: ["maintain"], keep: ["maintain"], discard: ["maintain"] };
   $("jobCard").hidden = !job?.kind || !(mine[job.kind].includes(page()) || (job.running && page() === "overview"));
 }
+function showProgress(now) {
+  $("progress").hidden = !now;
+  if (!now) return;
+  // Without a percentage the bar only moves, which still shows that the work goes on.
+  if (now.percent === undefined) $("bar").removeAttribute("value");
+  else $("bar").value = now.percent;
+  $("barText").textContent = now.text;
+  $("barPercent").textContent = now.percent === undefined ? "" : `${now.percent}%`;
+}
 function showJob() {
   const running = job.running;
   for (const id of ["check", "export", "previewBuild", "update", "clean", "keepUpdate", "discardUpdate"]) $(id).disabled = running;
@@ -791,6 +806,7 @@ function showJob() {
     if (status === "running" && !running) status = "failed";
     return node("li", { "data-state": status }, node("b", { "aria-label": status }, marks[status]), title, node("small", {}, known[id]?.note || ""));
   }));
+  showProgress(running && known[job.progress?.step]?.state === "running" ? job.progress : null);
   const log = $("log");
   $("logBox").hidden = !job.log;
   const end = log.scrollTop + log.clientHeight > log.scrollHeight - 30;

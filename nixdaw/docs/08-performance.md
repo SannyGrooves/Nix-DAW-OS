@@ -35,6 +35,23 @@ A threaded interrupt can be outranked by audio work, which a DPC never can. That
 
 Set in `modules/performance.nix`.
 
+### Maximum performance (the default)
+
+`"tuning": { "power": "maximum" }` keeps these on from start to shutdown, with or without a DAW:
+
+| Setting | Why |
+|---|---|
+| Governor and energy preference `performance` | no delay while the clock speed goes up |
+| `intel_idle.max_cstate=1`, `processor.max_cstate=1`, wake-up limit of 10 µs | no deep processor sleep (C-states above C1) |
+| `usbcore.autosuspend=-1` | USB interfaces are never suspended |
+| Sound card power saving off | no click or delay when sound starts |
+| `pcie_aspm.policy=performance` | no sleep on the PCI Express link |
+| Sound interrupts at priority 90 | sound cards are served first |
+
+It uses more power and makes more heat. On a laptop, choose `automatic`: then the same things happen only while a DAW runs, except the boot settings, which are left out.
+
+`"idlePolling": true` also turns C1 off (`idle=poll`). The processor then never rests. It can be **slower**, because the other cores leave less room for turbo speed. Use it only when the Latency Checker shows a real gain.
+
 ### Used
 
 | Setting | When | Why |
@@ -45,7 +62,7 @@ Set in `modules/performance.nix`.
 | `vm.compaction_proactiveness=0` | always | no memory reshuffling in the background |
 | `vm.swappiness=10` | always | samples and plugins stay in memory |
 | Realtime priority 95, unlimited locked memory, nice -19 for group `audio` | always | DAWs and Wine can ask for priority |
-| Processor governor and energy preference `performance` | DAW mode | full clock speed without ramp-up delay |
+| Processor governor and energy preference `performance` | DAW mode, or always with `maximum` | full clock speed without ramp-up delay |
 | Wake-up limit of 10 µs (`/dev/cpu_dma_latency`) | DAW mode | cores do not sleep deeply between buffers |
 | Sound interrupt threads at priority 90 | DAW mode | sound cards, USB and FireWire are served before audio processing (83 to 88) |
 | NMI watchdog off | DAW mode | one periodic interrupt less |
@@ -101,7 +118,7 @@ In `profile.json`:
 "tuning": { "dawMode": true, "tickless": false, "extraDaws": ["bitwig-studio"] }
 ```
 
-`extraDaws` adds program names. With `"dawMode": false` there is no service, and the processor stays at `performance` all the time.
+`extraDaws` adds program names. With `"dawMode": false` DAWs are not looked for: with `maximum` everything stays on, with `automatic` only the clock speed stays at `performance`.
 
 ## Using more than one core
 

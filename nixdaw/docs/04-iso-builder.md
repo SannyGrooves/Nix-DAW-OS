@@ -18,7 +18,7 @@ Nothing is installed into an image by hand, so a rebuild from the same files and
 
 ## Branding
 
-`scripts/studio.sh` starts a local web page for these settings. You can also edit them by hand:
+The ISO DAW Builder (`scripts/studio.sh`) is a local web page for these settings. You can also edit them by hand:
 
 | Key in `branding` | Default | Where it shows |
 |---|---|---|
@@ -38,7 +38,13 @@ The accent colour and dark or light come from `theme`, the computer name from `n
 
 | Command | Result |
 |---|---|
-| `scripts/studio.sh` | The branding tool, with **Export bootable ISO** |
+| `scripts/studio.sh` | The ISO DAW Builder, with **Export bootable ISO** |
+| `python3 tools/studio/pipeline.py preview` | What a build would download and compile |
+| `python3 tools/studio/pipeline.py export --out FOLDER --test quick` | The builder's export without the page: build, start the ISO, copy it with a record |
+| `python3 tools/studio/pipeline.py update` | Try newer packages; then `keep` or `discard` |
+| `scripts/package-builder.sh` | The builder with its Windows and Linux installers, in `../build` |
+| `scripts/check-systems.sh` | Evaluate all systems with nine sets of settings |
+| `scripts/release.sh KEY` | A signed release; see [Releases](#releases) |
 | `scripts/build-iso.sh [folder]` | Release ISO plus `.sha256`, copied to the folder (default `dist/`) |
 | `nix build .#iso -o result-iso` | The ISO only |
 | `nix build .#iso-test` | Same system with a serial console and fast compression, for tests. **Do not publish it** |
@@ -55,15 +61,23 @@ A flake inside a git repository **only sees files that git tracks**. After addin
 | Key | Default | Values |
 |---|---|---|
 | `schema` | `1` | must be `1` |
-| `name` | `"nixdaw"` | up to 16 of `A-Z a-z 0-9 . _ -`; used as host name and ISO name |
+| `name` | `"daw-os"` | up to 16 of `A-Z a-z 0-9 . _ -`; used as host name and ISO name |
 | `kernel` | `"default"` | `default` (6.18 LTS), `latest` (7.3), `realtime` (6.18 + PREEMPT_RT, compiled locally) |
 | `theme.mode` | `"dark"` | `dark`, `light` |
 | `theme.accent` | `"#0078D4"` | `#RRGGBB` |
-| `audio.rate` | `48000` | sample rate in Hz |
-| `audio.quantum` | `128` | buffer size in frames |
+| `locale.timeZone` | `"Europe/Amsterdam"` | a name such as `America/New_York` |
+| `locale.language` | `"en_US"` | `nl_NL`, `de_DE` and so on; always UTF-8 |
+| `locale.keyboard` | `"us"` | an XKB layout, with an optional variant: `"us:intl"` |
+| `taskbar.pinned` | file manager, Firefox, terminal, settings | names of `.desktop` files, left to right |
+| `audio.server` | `"pipewire"` | `pipewire`, or `jack2`: then only JACK programs have sound ([guide 07](07-audio.md#pipewire-or-jack2)) |
+| `audio.jackDevice` | `"hw:0"` | the ALSA device `jack2` opens |
+| `audio.rate` | `48000` | 44100, 48000, 88200, 96000, 176400 or 192000 |
+| `audio.quantum` | `128` | buffer size, 32 to 2048 frames |
 | `audio.daws` | `["ardour"]` | nixpkgs package names |
-| `audio.plugins` | `["lsp-plugins","calf","surge-xt"]` | nixpkgs package names |
-| `tuning.dawMode` | `true` | tune the machine only while a DAW runs |
+| `audio.plugins` | `["lsp-plugins","calf","surge-xt","x42-plugins","dragonfly-reverb"]` | nixpkgs package names |
+| `tuning.power` | `"maximum"` | `maximum`: always full speed, light sleep only, no USB suspend. `automatic`: only while a DAW runs |
+| `tuning.idlePolling` | `false` | no processor sleep at all, not even C1. Hot and loud; try it only when nothing else helps |
+| `tuning.dawMode` | `true` | recognise DAWs and tune the machine for them |
 | `tuning.tickless` | `false` | boot with `nohz_full=all` |
 | `tuning.extraDaws` | `[]` | more program names that switch DAW mode on |
 | `tray.latencyChecker` | `true` | the Latency Checker's icon next to the clock; also a tick box in the builder |
@@ -101,7 +115,9 @@ It appears in the Start menu and lives in `/etc/nixdaw/apps/` (read-only). The l
 | `modules/desktop.nix` | Plasma, fonts, accent colour, shortcuts |
 | `modules/impossible.nix` | logs, panic screen, watchdog, memory protection |
 | `hosts/iso.nix` | things only the live ISO does (auto-login, no screen lock) |
-| `hosts/installed.nix` | things only an installed system does (disks, boot loader, user) |
+| `modules/hardware.nix` | firmware, processor microcode, Bluetooth, 32-bit graphics, firmware updates |
+| `hosts/installed.nix` | things only an installed system does (disks, boot loader, user, clean-up) |
+| `pkgs/daw-os-install/` | the installer that puts the system on a disk |
 
 `hosts/iso.nix` turns off screen locking and blanking for the live session, because its user has no password. It also turns off the Xen guest agent the base ISO enables, which failed at every boot on other machines.
 
@@ -126,6 +142,10 @@ DAW mode and the latency check also have unit tests, which run during every buil
 
 Without `/dev/kvm` it emulates the CPU and takes many times longer. Two things differ in any VM and are not faults: PipeWire raises the buffer to at least 1024 frames, and under emulation the Plasma splash screen may exceed its start limit (the test says so and ignores it).
 
+`tests/smoke.py` also takes the release ISO, `--firmware bios`, `--quick` and `--profile`. It checks what that profile asks for.
+
+`tests/install_test.py ISO --ovmf DIR` installs on a virtual disk, starts from it, installs an update that cannot start, and waits for the old version to come back. It downloads packages.
+
 The test expects SDK sample names `hello-console.exe` and `gallery.exe`. Without them those checks are skipped.
 
 ## Keeping the image healthy
@@ -135,3 +155,30 @@ The test expects SDK sample names `hello-console.exe` and `gallery.exe`. Without
 - NixOS 26.11 is supported until 30 June 2027. Move the input URL to the next release before then.
 - Free disk space with `nix-collect-garbage --delete-older-than 30d`.
 - GitHub release files must be under 2 GiB, so this ISO cannot be attached to a release as one file. Share the repository and let people build it, or host the file elsewhere with its `.sha256`.
+
+## Releases
+
+`scripts/release.sh KEY` makes one folder with everything a public release needs. `KEY` is your own private SSH key:
+
+```bash
+ssh-keygen -t ed25519 -f ~/.ssh/daw-os-release -C "DAW-OS releases"   # once; keep a copy somewhere safe
+scripts/release.sh ~/.ssh/daw-os-release
+```
+
+It refuses to start when something is not committed, when there is no `LICENSE`, or when `CHANGELOG.md` has no part for this version. Then it builds the release ISO, starts that same file through UEFI and BIOS, installs it on a virtual disk, and writes:
+
+| File | Holds |
+|---|---|
+| the `.iso` | the image that was tested |
+| `software.csv` | every program with version, licence and home page |
+| `source.tar.gz` | this project, as built |
+| `SHA256SUMS`, `SHA256SUMS.sig`, `allowed_signers` | checksums, your signature, your public key |
+| `VERIFY.md`, `CHANGES.md`, `LICENSE`, `tests/` | how to check the download, what is new, the test results |
+
+It uploads nothing. Publish the line in `allowed_signers` on the project's page, away from the download, so that people can compare it.
+
+**Licences.** The image holds GPL programs, so whoever gets the ISO is entitled to their source code. The programs come unchanged from the NixOS release in `flake.lock`; keep that file and `source.tar.gz` available with every ISO. Five firmware packages may be passed on but are not open source (`unfreeRedistributableFirmware` in the list). This is not legal advice.
+
+## Secure Boot
+
+Secure Boot must be off, for the ISO and for an installed system. The boot loader and kernel are not signed with a key that PCs know. A signed start needs either Microsoft's review of a signed loader, or your own key added to each PC's firmware. For your own PC, [lanzaboote](https://github.com/nix-community/lanzaboote) does the second; it is not part of this project and was not tried.

@@ -44,8 +44,8 @@ The menu also lists **Discover**, KDE's software store. It does not install Nix 
 
 ## Change it
 
-- **Pinned apps:** edit the `launchers` list in `pkgs/win11-look/default.nix`.
+- **Pinned apps, language, keyboard, time zone:** pages in the builder, or `taskbar` and `locale` in `profile.json`.
 - **Shortcuts:** Plasma ignores a system-wide shortcut file in `/etc/xdg`. Add keys to the application's `.desktop` entry, as `taskManagerKey` in `modules/desktop.nix` does, or set them per user in System Settings.
-- **Wallpaper, logo and Start button:** use the branding tool (`scripts/studio.sh`) or put the files in `branding/` ([guide 04](04-iso-builder.md#branding)). Use pictures you have the right to share.
+- **Wallpaper, logo and Start button:** use the ISO DAW Builder (`scripts/studio.sh`) or put the files in `branding/` ([guide 04](04-iso-builder.md#branding)). Use pictures you have the right to share.
 
 These are system defaults. A user who changes a setting keeps their own choice, and an installed user's existing panel layout does not change when you rebuild. To see a new layout, use a fresh account or reset it with `plasma-apply-lookandfeel -a org.nixdaw.win11 --resetLayout`.

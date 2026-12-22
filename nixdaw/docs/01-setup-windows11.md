@@ -65,6 +65,8 @@ Without `/dev/kvm` everything still builds; only the boot test becomes very slow
 
 ## 4. Get the project
 
+**The quick way:** the zip made by `scripts/package-builder.sh` has *Install ISO DAW Builder.cmd*. It does steps 1 to 4 for you, asks before each change, and puts the builder in the Start menu. The rest of this step is the way by hand.
+
 Clone it into the **Linux** file system, not under `/mnt/c` (much slower, and Windows does not keep Linux file permissions).
 
 ```bash
@@ -96,15 +98,18 @@ The live system logs in as `nixos` without a password and does not lock. Nothing
 
 Reference: <https://wiki.nixos.org/wiki/Installing_NixOS_from_a_USB_stick>
 
-## 7. Installing to disk (not tried)
+## 7. Install on a disk
 
-The ISO has no graphical installer. `hosts/installed.nix` describes an installed system that expects a Btrfs file system labelled `nixos` and a FAT32 boot partition labelled `BOOT`. **Partitioning erases data; back up first, and follow the NixOS manual's installation chapter** (<https://nixos.org/manual/nixos/stable/#sec-installation>) up to mounting the target on `/mnt`. Then:
+Start the PC from the stick and choose **Install DAW-OS** in the menu, or run `sudo daw-os-install`. **Everything on the disk you choose is erased**, also Windows; it cannot be installed next to another system on the same disk. Back up first.
+
+It shows each disk with its size and contents, and asks for the disk, your user name, computer name, password, time zone and keyboard. Nothing changes until you type the disk's name a second time. It needs a disk of at least 32 GB and an internet connection, because it downloads what the ISO does not hold.
+
+Afterwards the project is in `/etc/nixos` on the new system. Change `profile.json` there, then:
 
 ```bash
-cp -rL /etc/nixdaw/flake /tmp/nixdaw && chmod -R u+w /tmp/nixdaw
-nixos-generate-config --root /mnt --show-hardware-config > /tmp/nixdaw/hosts/hardware-configuration.nix
-sudo nixos-install --flake /tmp/nixdaw#installed
-sudo nixos-enter --root /mnt -c 'passwd studio'
+cd /etc/nixos && sudo git add -A && sudo nixos-rebuild switch --flake .#installed
 ```
 
-Try this in a virtual machine before using a real disk.
+**If an update does not start:** on a PC with UEFI the start menu tries a new version three times and then goes back to the one before it. On an older PC with BIOS, choose the older version in the start menu yourself. An update that starts but misbehaves is undone with `sudo nixos-rebuild switch --rollback`.
+
+The disk is not encrypted. This was tested on a virtual disk, not on a real PC.

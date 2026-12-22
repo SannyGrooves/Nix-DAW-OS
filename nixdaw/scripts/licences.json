@@ -1,0 +1,14 @@
+{
+  "nixdaw-.*|kmod-nixdaw.*|latency-tray|daw-os-install": "part of this project (see LICENSE; the kernel module is GPL-2.0-only)",
+  "selawik": "OFL-1.1",
+  "c-(dvar|ini|rbtree|shquote|utf8)": "Apache-2.0 OR LGPL-2.1-or-later",
+  "docbook-xml": "DocBook licence (free to use, copy and distribute)",
+  "glibc-(iconv|locales)": "LGPL-2.0-or-later",
+  "linux-headers-static": "GPL-2.0-only",
+  "nix-(cmd|expr|fetchers|flake|main|manual|nswrapper|store|util)": "LGPL-2.1-or-later",
+  "wineasio-settings": "GPL-2.0 AND LGPL-2.1",
+  "xgcc": "GPL-3.0-or-later WITH GCC-exception-3.1",
+  "mbrola-bin": "AGPL-3.0-or-later",
+  "kirigami": "LGPL-2.0-or-later AND others (BSD, MIT, GPL-2.0-or-later, CC0-1.0)",
+  "signond": "LGPL-2.1-only"
+}

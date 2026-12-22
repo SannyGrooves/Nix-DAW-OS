@@ -27,6 +27,10 @@ jobs:
         working-directory: nixdaw/pkgs/nixdaw-tuning
       - run: python3 -m unittest discover -s installer/tests
         working-directory: nixdaw
+      - run: python3 -m unittest discover -s tests
+        working-directory: nixdaw
+      - run: python3 -m unittest discover -s tests
+        working-directory: nixdaw/pkgs/daw-os-install
 
   windows:
     name: Windows installer

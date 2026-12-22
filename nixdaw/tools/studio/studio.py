@@ -233,7 +233,7 @@ class Job:
         self.code = None
         self.cancelled, self.started = False, None
         self.log = collections.deque(maxlen=400)
-        self.steps, self.outcome = [], {}
+        self.steps, self.outcome, self.progress = [], {}, None
 
     def running(self):
         return self.process is not None and self.code is None
@@ -244,7 +244,7 @@ class Job:
                 return False
             self.kind, self.out, self.code, self.cancelled = kind, out, None, False
             self.log.clear()
-            self.steps, self.outcome, self.started = [], {}, time.time()
+            self.steps, self.outcome, self.progress, self.started = [], {}, None, time.time()
             try:
                 self.process = subprocess.Popen(
                     argv, cwd=self.root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -273,6 +273,9 @@ class Job:
             message = json.loads(line)
         except ValueError:
             return
+        if "progress" in message:
+            self.progress = message["progress"]
+            return
         if "step" not in message:
             self.outcome.update(message)
             return
@@ -295,7 +298,7 @@ class Job:
         return {
             "running": self.running(), "kind": self.kind, "out": self.out,
             "code": self.code, "cancelled": self.cancelled, "log": "\n".join(list(self.log)),
-            "steps": [dict(s) for s in self.steps], "outcome": dict(self.outcome), "started": self.started,
+            "steps": [dict(s) for s in self.steps], "outcome": dict(self.outcome), "progress": self.progress, "started": self.started,
         }
 
 

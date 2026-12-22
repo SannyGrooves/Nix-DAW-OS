@@ -9,17 +9,19 @@ A NixOS 26.11 audio workstation with a Windows 11-style desktop, Wine for Window
 
 ## Quick start (Windows 11)
 
-Set up WSL Ubuntu and Nix first ([guide 01](docs/01-setup-windows11.md)). Then, in Ubuntu:
+**Without typing commands:** open `build/iso-daw-builder` (made by `scripts/package-builder.sh`) and double-click *Install ISO DAW Builder.cmd*. It sets up WSL and Nix, and asks before each step.
+
+**By hand:** set up WSL Ubuntu and Nix first ([guide 01](docs/01-setup-windows11.md)). Then, in Ubuntu:
 
 ```bash
 cd ~ && git clone https://github.com/SannyGrooves/Nix-DAW-OS && cd Nix-DAW-OS/nixdaw
-scripts/studio.sh                                  # brand it in the browser, then export
+scripts/studio.sh                                  # the builder in your browser: change, test, export
 scripts/build-iso.sh /mnt/c/Users/<you>/Downloads  # or build without the tool
 ```
 
 Write the `.iso` to a USB stick with balenaEtcher or Rufus (*DD Image* mode), turn Secure Boot off, and boot from it. Guide 01 has the precautions, above all for BitLocker.
 
-To change the image, edit `profile.json` (and put `.exe` files in `payload/`), then build again. The branding tool edits the name, pictures and colours for you; [guide 04](docs/04-iso-builder.md#branding) lists every setting.
+To change the image, edit `profile.json` (and put `.exe` files in `payload/`), then build again. The builder edits everything for you; [guide 04](docs/04-iso-builder.md#profilejson-reference) lists every setting.
 
 ## Guides
 
@@ -33,7 +35,9 @@ To change the image, edit `profile.json` (and put `.exe` files in `payload/`), t
 | [06-desktop](docs/06-desktop.md) | Windows 11 look, features and keys |
 | [07-audio](docs/07-audio.md) | Latency, Ardour, plugins, Windows VSTs |
 | [08-performance](docs/08-performance.md) | Low-latency settings, DAW mode, WineASIO, the Latency Checker and DPC counts |
-| [features.md](features.md) | Specification for the full ISO builder tool. Its branding and export parts are built (`tools/studio/`) |
+| [hardware-checklist](docs/hardware-checklist.md) | What only a real computer can show, as a list to fill in |
+| [installer/](installer/README.md) | Installing, updating and removing the builder on Windows and Linux |
+| [features.md](features.md) | Specification of the ISO builder tool |
 
 ## What was checked
 
@@ -52,11 +56,13 @@ flake.nix  flake.lock   what gets built, from which package versions
 profile.json            your settings
 payload/                Windows programs to put in the image
 branding/               your logo and pictures
-tools/studio/           the branding tool
+tools/studio/           the ISO DAW Builder: page, server, export
+installer/              Windows and Linux installers for the builder
 lib/profile.nix         checks profile.json
 modules/                kernel, audio, low-latency tuning, Windows support, desktop
 hosts/                  live ISO, test ISO, installed system
-pkgs/                   kernel module, Windows 11 look, font, Impossible OS runner, DAW mode, Latency Checker
+pkgs/                   kernel module, Windows 11 look, font, Impossible OS runner, DAW mode, Latency Checker,
+                        daw-os-install
 patches/                the Impossible SDK fix for Wine (apply it in the SDK's repository)
-scripts/  tests/        build the ISO, boot it and check it
+scripts/  tests/        build the ISO, boot it, install it, release it
 ```

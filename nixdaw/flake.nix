@@ -44,8 +44,8 @@
 
       packages.${system} = {
         default = self.packages.${system}.iso;
-        iso = iso.system.build.isoImage;
-        iso-test = self.nixosConfigurations.iso-test.config.system.build.isoImage;
+        iso = iso.system.build.isoImageWithProgress;
+        iso-test = self.nixosConfigurations.iso-test.config.system.build.isoImageWithProgress;
         # The finished .config of the selected kernel, without compiling the kernel.
         kernel-config = kernel.configfile;
         kmod-nixdaw = installed.boot.kernelPackages.callPackage ./pkgs/kmod-nixdaw { };

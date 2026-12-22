@@ -2,7 +2,7 @@
 
 A tool for editing, building and maintaining the Nix-DAW ISO, with an **Export bootable ISO** button.
 
-Status: **partly built** in `tools/studio/`. Built: editing the branding, name and colours; checking the profile; **Export bootable ISO** with a checksum, a live log, one build at a time and a Stop button; a local server that needs its token. Not built: packages, payload upload, the boot test inside export, the record file, updates, history and library. The rest of this file is the specification; see `docs/04-iso-builder.md` for what works today.
+Status: **built** in `tools/studio/`, under the name **ISO DAW Builder**. All settings, package search, your own programs, preview, export with a start test of the finished ISO, a record of each export, updates you can keep or discard, history, a zip of the project, and clean-up. It installs with `installer/`. Where this file and the tool differ, `docs/04-iso-builder.md` describes the tool. Parts of this specification that were not built: several profiles, and a library of ISOs made elsewhere.
 
 The idea follows the ISO Studio in Impossible OS (a local web page over a `profile.json` and a `payload/` folder). The implementation is new: that one edits an Impossible OS disk image, this one drives Nix.
 
@@ -12,7 +12,7 @@ The idea follows the ISO Studio in Impossible OS (a local web page over a `profi
 - What the tool shows is exactly what gets built. No hidden settings.
 - Every build can be repeated and explained later.
 
-Not goals: a general NixOS configuration editor; writing to USB drives; installing to disk; hosting or uploading ISOs.
+Not goals: a general NixOS configuration editor; writing to USB drives; hosting or uploading ISOs.
 
 ## 2. Principles
 

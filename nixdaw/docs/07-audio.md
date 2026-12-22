@@ -4,13 +4,14 @@
 
 | Part | Setting |
 |---|---|
-| Sound server | PipeWire, serving ALSA, PulseAudio and JACK programs |
+| Sound server | PipeWire, serving ALSA, PulseAudio and JACK programs; or `jack2` |
 | Default buffer | `audio.quantum` = 128 frames at `audio.rate` = 48000 Hz (about 2.7 ms per buffer) |
 | Allowed range | 32 to 2048 frames |
 | Realtime rights | Users in the `audio` group: priority up to 95, unlimited locked memory |
-| CPU | `performance` while a DAW runs (DAW mode) |
+| CPU | `performance` all the time, or with `automatic` only while a DAW runs ([`08-performance.md`](08-performance.md#maximum-performance-the-default)) |
 | Kernel | `preempt=full`, `threadirqs`, `rcu_nocbs=all` |
-| Programs | Ardour, Carla, qpwgraph (patch bay), LSP, Calf, Surge XT |
+| Programs | Ardour, Carla, qpwgraph (patch bay), LSP, Calf, Surge XT, x42, Dragonfly Reverb |
+| Codecs | FFmpeg with FLAC, MP3, Opus, AAC and H.264 |
 
 The buffer figure is one buffer's length, not the measured round trip through your audio interface. **No latency was measured**: there was no audio hardware.
 
@@ -22,6 +23,12 @@ pw-top            # live buffer sizes and errors (xruns)
 ```
 
 Latency tuning, DAW mode, ASIO for Windows DAWs and how to measure your computer are in [`08-performance.md`](08-performance.md).
+
+## PipeWire or jack2
+
+PipeWire is the default and suits most people: a DAW, the browser and Windows programs all have sound at the same time, and JACK programs work without changes.
+
+`"audio": { "server": "jack2", "jackDevice": "hw:0" }` runs the original JACK server instead. It opens the sound card alone, so **only JACK programs have sound**: not the browser, not the desktop. Choose it if a program needs a real JACK server. List your cards with `aplay -l`; a USB interface is often `hw:1`.
 
 ## Ardour
 

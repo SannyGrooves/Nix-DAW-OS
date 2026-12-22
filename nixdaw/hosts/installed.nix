@@ -7,19 +7,19 @@
   ...
 }:
 let
-  # Runs when a start ends in emergency mode, before or after the disk is mounted.
-  rebootOnFailure = {
+  # Runs when a start ends in emergency mode, before (initrd) or after the disk is mounted.
+  rebootOnFailure = sleep: systemctl: {
     description = "Restart after a failed start, so that an older version gets its turn";
     wantedBy = [ "emergency.target" ];
-    # systemd-boot sets this while it still counts the attempts of a new version.
     unitConfig = {
       DefaultDependencies = false;
+      # systemd-boot sets this only while it still counts the attempts of a new version.
       ConditionPathExists = "/sys/firmware/efi/efivars/LoaderBootCountPath-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f";
     };
     serviceConfig = {
       Type = "oneshot";
-      ExecStartPre = "/bin/sleep 20";
-      ExecStart = "/bin/systemctl reboot --force";
+      ExecStartPre = "${sleep} 20"; # time to read the message
+      ExecStart = "${systemctl} reboot --force";
     };
   };
 in
@@ -47,7 +47,8 @@ in
       bootCounting.enable = true;
     };
     boot.loader.efi.canTouchEfiVariables = true;
-    boot.initrd.systemd.services.reboot-on-failure = rebootOnFailure;
+    boot.initrd.systemd.services.reboot-on-failure = rebootOnFailure "/bin/sleep" "/bin/systemctl";
+    systemd.services.reboot-on-failure = rebootOnFailure "${pkgs.coreutils}/bin/sleep" "${config.systemd.package}/bin/systemctl";
 
     fileSystems."/" = lib.mkDefault {
       device = "/dev/disk/by-label/nixos";

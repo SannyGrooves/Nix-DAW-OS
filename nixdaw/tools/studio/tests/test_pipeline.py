@@ -177,7 +177,7 @@ class Pipeline(unittest.TestCase):
     def test_clean_up_keeps_the_newest_and_files_it_does_not_know(self):
         for version in ("1", "2", "3"):
             self.export("--test", "none", "--replace")
-            entry = next((self.root / ".studio/history").glob("*"))
+            entry = next(e for e in (self.root / ".studio/history").iterdir() if not e.name.startswith("202601"))
             shutil.copy(self.out / "demo-1.0.iso", self.out / f"v{version}.iso")
             data = json.loads((entry / "entry.json").read_text())
             data["details"]["iso"] = f"v{version}.iso"

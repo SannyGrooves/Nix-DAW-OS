@@ -19,13 +19,15 @@ import shutil
 import signal
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import history  # noqa: E402
 import packages  # noqa: E402
+import progress  # noqa: E402
 
-NIX = ["nix", "--extra-experimental-features", "nix-command flakes"]
+NIX = ["nix", "--extra-experimental-features", "nix-command flakes", "--no-warn-dirty"]
 GIB = 1024 ** 3
 STORE_NEEDS = 20 * GIB  # first build: 3.5 GiB of downloads, 11 GiB unpacked, an ISO of 4.5
 OUT_NEEDS = 5 * GIB
@@ -168,12 +170,16 @@ def preview(project):
 
 def build(project, target="iso", link="result-iso"):
     step("build", "running")
-    process = subprocess.Popen([*NIX, "build", f".#{target}", "-o", link, "--print-build-logs"],
+    process = subprocess.Popen([*NIX, "build", f".#{target}", "-o", link, "--log-format", "internal-json"],
                                cwd=project, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
-    tail = []
+    tail, watch = [], progress.Build()
     for line in process.stdout:
-        print(line, end="", flush=True)
-        tail = (tail + [line])[-60:]
+        for text in watch.read(line):
+            print(text, flush=True)
+            tail = (tail + [text + "\n"])[-60:]
+        now = watch.changed()
+        if now:
+            tell(progress={"step": "build", **now})
     if process.wait() != 0:
         raise Failed(explain("".join(tail)))
     found = sorted((project / link / "iso").glob("*.iso"))
@@ -208,7 +214,14 @@ def boot_test(project, iso, kind, override=False):
         qemu = output([*NIX, "build", ".#qemu", "--no-link", "--print-out-paths"], cwd=project).split()[0]
         argv = [sys.executable, "tests/smoke.py", str(iso), "--ovmf", ovmf, "--qemu", f"{qemu}/bin/qemu-system-x86_64",
                 "--out", str(file.parent), "--result", str(file)]
-        run(argv + (["--quick"] if kind == "quick" else []), cwd=project)
+        started, done = time.time(), 0
+        with subprocess.Popen(argv + (["--quick"] if kind == "quick" else []), cwd=project, stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT, text=True, errors="replace") as process:
+            for line in process.stdout:
+                print(line, end="", flush=True)
+                if line.startswith("["):
+                    done += 1
+                    tell(progress={"step": "test", "text": f"{done} checks done. Last: {line[7:60].split(':')[0].strip()}"})
         if not file.is_file():
             raise Failed("The boot test stopped before it had a result.")
         result = json.loads(file.read_text())
@@ -226,18 +239,28 @@ def boot_test(project, iso, kind, override=False):
 def copy_checked(source, target):
     """Copy under a temporary name, read it back, then rename. Returns SHA-256 and size."""
     part = target.with_name(target.name + ".part")
+    total, seen = max(1, source.stat().st_size), 0
+
+    def moved(count, what):
+        nonlocal seen
+        before, seen = seen, seen + count
+        if seen * 50 // total != before * 50 // total:
+            tell(progress={"step": "publish", "percent": min(100, seen * 50 // total), "text": what})
+
     try:
         digest = hashlib.sha256()
         with open(source, "rb") as src, open(part, "wb") as dst:
             while chunk := src.read(8 << 20):
                 digest.update(chunk)
                 dst.write(chunk)
+                moved(len(chunk), f"copying {total / GIB:.1f} GiB")
             dst.flush()
             os.fsync(dst.fileno())
         again = hashlib.sha256()
         with open(part, "rb") as src:
             while chunk := src.read(8 << 20):
                 again.update(chunk)
+                moved(len(chunk), "reading it back to compare")
         if again.digest() != digest.digest():
             raise Failed("The copy differs from the built image. Check the disk, then try again.")
         os.replace(part, target)

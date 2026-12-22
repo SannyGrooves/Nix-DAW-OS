@@ -4,7 +4,10 @@ let
   installer = pkgs.callPackage ../pkgs/daw-os-install { inherit (config.system.build) nixos-install nixos-generate-config; };
 in
 {
-  imports = [ (modulesPath + "/installer/cd-dvd/installation-cd-graphical-base.nix") ];
+  imports = [
+    (modulesPath + "/installer/cd-dvd/installation-cd-graphical-base.nix")
+    ../modules/iso-progress.nix
+  ];
 
   isoImage.edition = profile.name;
   image.baseName = lib.mkForce "${profile.branding.fileName}-${profile.branding.version}-x86_64";

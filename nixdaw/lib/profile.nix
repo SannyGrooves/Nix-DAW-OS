@@ -47,6 +47,8 @@ let
     windows = {
       enable = true;
       vstBridge = true;
+      parts = [ ]; # winetricks names, such as "vcrun2022"; fetched from their makers at the first start
+      installLive = true; # do the first-start installations on the live system too
     };
     branding = {
       name = "DAW-OS"; # the operating system's name
@@ -64,6 +66,8 @@ let
     apps = [ ]; # { "name": "...", "file": "x.exe" } taken from payload/
     # Installers of Windows plug-ins, run on DAW-OS: { "name", "file", "sha256" }. The files
     # stay in payload/plugins/, out of git; tools/studio/pipeline.py hands them to Nix.
+    # Also possible: "firstStart": true (install by itself, without questions), "target":
+    # "linux" | "windows" | "both", and "switches": "/S" in place of the usual silent ones.
     plugins = [ ];
     iso.compression = "release"; # release (small, slow) | fast (bigger, quick)
   };
@@ -135,6 +139,10 @@ assert check (lib.elem p.tuning.power [ "maximum" "automatic" ]) "tuning.power m
 assert check (bool [ "tuning" "idlePolling" ]) "tuning.idlePolling must be true or false";
 assert check (bool [ "tuning" "dawMode" ] && bool [ "tuning" "tickless" ]) "tuning.dawMode and tuning.tickless must be true or false";
 assert check (bool [ "windows" "enable" ] && bool [ "windows" "vstBridge" ]) "windows.enable and windows.vstBridge must be true or false";
+assert check (bool [ "windows" "installLive" ]) "windows.installLive must be true or false";
+assert check (builtins.isList p.windows.parts && lib.allUnique p.windows.parts && lib.all (
+  n: lib.elem n [ "vcrun2022" "vcrun2013" "vcrun2010" "corefonts" "d3dcompiler_47" "dxvk" ]
+) p.windows.parts) "windows.parts: vcrun2022, vcrun2013, vcrun2010, corefonts, d3dcompiler_47 or dxvk, each once";
 assert check (bool [ "unfree" ]) "unfree must be true or false";
 assert check (lib.all (n: builtins.isString n && safe n) p.tuning.extraDaws) "tuning.extraDaws: program names without spaces or folders";
 assert check (builtins.isBool p.tray.latencyChecker) "tray.latencyChecker must be true or false";
@@ -147,7 +155,10 @@ assert check (builtins.isList p.apps && lib.all (
 ) p.apps) "each app needs a name (letters, digits, space . _ + -) and an .exe file without spaces";
 assert check (lib.allUnique (map (a: lib.toLower a.file) p.apps)) "two apps use the same file";
 assert check (builtins.isList p.plugins && lib.all (
-  a: builtins.isAttrs a && lib.attrNames a == [ "file" "name" "sha256" ]
+  a: builtins.isAttrs a && lib.attrNames (removeAttrs a [ "firstStart" "switches" "target" ]) == [ "file" "name" "sha256" ]
+    && builtins.isBool (a.firstStart or false)
+    && lib.elem (a.target or "linux") [ "linux" "windows" "both" ]
+    && matches "[A-Za-z0-9 ._,:;=/+()\\\\\"-]{0,200}" (a.switches or "")
     && matches "[A-Za-z0-9][A-Za-z0-9 ._+()-]{0,79}" a.name
     && matches "[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.([eE][xX][eE]|[mM][sS][iI])" a.file
     && matches "[0-9a-f]{64}" a.sha256

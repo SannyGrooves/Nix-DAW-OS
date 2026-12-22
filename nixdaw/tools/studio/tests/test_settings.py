@@ -56,6 +56,9 @@ class Rules(unittest.TestCase):
         for bad in [{"file": "../x.exe"}, {"file": "x.zip"}, {"file": "a b.exe"}, {"name": "a\"b"}, {"name": ""}, {"sha256": "x"}, {"sha256": None}, {"size": 1}]:
             self.assertIsNotNone(rules.plugins([{**good, **bad}]), bad)
         self.assertIsNotNone(rules.plugins([good, {**good, "file": "SURGE.exe"}]))
+        self.assertIsNone(rules.plugins([{**good, "firstStart": True, "target": "both", "switches": '/s /v"/qn /norestart" /D=C:\\Synth'}]))
+        for bad in ({"firstStart": 1}, {"target": "mac"}, {"switches": "/S; $(reboot)"}, {"switches": '/v"/qn'}, {"switches": "/S\n"}):
+            self.assertIsNotNone(rules.plugins([{**good, **bad}]), bad)
 
     def test_a_section_that_is_no_section(self):
         self.assertIn("audio", rules.validate({"audio": 5}))
@@ -153,6 +156,31 @@ class Tool(unittest.TestCase):
         self.assertEqual(self.ask("POST", "/api/plugins/remove", {"files": ["setup.exe", "verb.msi"]})[0], 200)
         self.assertEqual([p.name for p in (self.root / "payload/plugins").iterdir()], ["setup-2.exe"])
         self.assertEqual([p["file"] for p in self.saved()["plugins"]], ["setup-2.exe"])
+
+    def test_installing_by_itself_is_set_for_many_at_once(self):
+        self.plugin(EXE + b"Nullsoft")
+        self.plugin(EXE + b"Inno Setup Setup Data", "Pad", "pad.exe")
+        change = lambda files, **values: self.ask("POST", "/api/plugins/change", {"files": files, "set": values})
+        self.assertEqual(change(["setup.exe", "pad.exe"], firstStart=True)[0], 200)
+        state = self.ask("GET", "/api/state")[1]
+        self.assertEqual([(p["kind"], p["firstStart"], bool(p["silent"])) for p in state["plugins"]], [("unknown kind", True, False), ("Inno Setup", True, True)])
+        self.assertIn("Synth cannot install by itself", " ".join(state["warnings"]))
+        self.assertEqual(change(["setup.exe"], switches="/S", target="windows")[0], 200)
+        self.assertEqual(self.ask("GET", "/api/state")[1]["warnings"], [])
+        self.assertEqual({k: v for k, v in self.saved()["plugins"][0].items() if k != "sha256"},
+                         {"name": "Synth", "file": "setup.exe", "firstStart": True, "switches": "/S", "target": "windows"})
+        before = self.saved()
+        for files, values in [(["pad.exe"], {"switches": "$(x)"}), (["pad.exe"], {"file": "x.exe"}), (["pad.exe"], {}), (["no.exe"], {"firstStart": True}), ([], {"firstStart": True})]:
+            self.assertEqual(change(files, **values)[0], 400, values)
+        self.assertEqual(self.saved(), before)
+        change(["setup.exe", "pad.exe"], firstStart=False, switches="", target="linux")
+        self.assertEqual(set(self.saved()["plugins"][0]), {"name", "file", "sha256"})
+
+    def test_windows_parts(self):
+        self.assertEqual(self.ask("PUT", "/api/profile", {"windows": {"parts": ["vcrun2022", "dxvk"]}})[0], 200)
+        for bad in (["steam"], ["dxvk", "dxvk"], "dxvk"):
+            self.assertEqual(self.ask("PUT", "/api/profile", {"windows": {"parts": bad}})[0], 400)
+        self.assertEqual(self.saved()["windows"]["parts"], ["vcrun2022", "dxvk"])
 
     def test_refused_installers_leave_nothing_behind(self):
         before = self.saved()

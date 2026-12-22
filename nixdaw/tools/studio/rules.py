@@ -26,7 +26,7 @@ DEFAULTS = {
     },
     "tuning": {"power": "maximum", "idlePolling": False, "dawMode": True, "tickless": False, "extraDaws": []},
     "tray": {"latencyChecker": True},
-    "windows": {"enable": True, "vstBridge": True},
+    "windows": {"enable": True, "vstBridge": True, "parts": [], "installLive": True},
     "branding": BRANDING,
     "packages": [],
     "unfree": False,
@@ -94,6 +94,10 @@ def apps(value):
 
 
 PLUGIN_NAME = r"[A-Za-z0-9][A-Za-z0-9 ._+()-]{0,79}"
+PLUGIN_TARGETS = ("linux", "windows", "both")
+PLUGIN_SWITCHES = r'[A-Za-z0-9 ._,:;=/+()\\"-]{0,200}'
+# Windows parts that winetricks can fetch at the first start.
+PARTS = ("vcrun2022", "vcrun2013", "vcrun2010", "corefonts", "d3dcompiler_47", "dxvk")
 PLUGIN_FILE = r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}\.([eE][xX][eE]|[mM][sS][iI])"
 
 
@@ -101,8 +105,15 @@ def plugins(value):
     if not isinstance(value, list) or len(value) > 500:
         return "a list of at most 500 installers"
     for item in value:
-        if not isinstance(item, dict) or set(item) != {"name", "file", "sha256"} or not all(isinstance(v, str) for v in item.values()):
+        if not isinstance(item, dict) or set(item) - {"firstStart", "target", "switches"} != {"name", "file", "sha256"} \
+                or not all(isinstance(v, str) for k, v in item.items() if k != "firstStart"):
             return "each installer needs a name, a file and its SHA-256"
+        if not isinstance(item.get("firstStart", False), bool):
+            return "install by itself: on or off"
+        if item.get("target", "linux") not in PLUGIN_TARGETS:
+            return "an installer is for: " + ", ".join(PLUGIN_TARGETS)
+        if not re.fullmatch(PLUGIN_SWITCHES, item.get("switches", "")) or item.get("switches", "").count('"') % 2:
+            return 'switches: letters, digits, spaces and . _ , : ; = / + ( ) \\ - only, with quotes in pairs, at most 200'
         if not re.fullmatch(PLUGIN_NAME, item["name"]):
             return "name: letters, digits, space . _ + ( ) - only, at most 80"
         if not re.fullmatch(PLUGIN_FILE, item["file"]):
@@ -111,6 +122,12 @@ def plugins(value):
             return "that is not a SHA-256"
     files = [item["file"].lower() for item in value]
     return "two installers use the same file" if len(set(files)) != len(files) else None
+
+
+def parts(value):
+    if not isinstance(value, list) or not all(v in PARTS for v in value) or len(set(value)) != len(value):
+        return "each at most once, from: " + ", ".join(PARTS)
+    return None
 
 
 RULES = {
@@ -137,6 +154,8 @@ RULES = {
     "tray.latencyChecker": switch,
     "windows.enable": switch,
     "windows.vstBridge": switch,
+    "windows.parts": parts,
+    "windows.installLive": switch,
     "branding.name": text(r"[A-Za-z0-9][A-Za-z0-9 ._-]{0,31}", "letters, digits, space . _ - only, at most 32"),
     "branding.version": text(r"[A-Za-z0-9._-]{1,16}", "letters, digits . _ - only, at most 16"),
     "branding.volumeId": text(r"[A-Z0-9_-]{1,32}", "capital letters, digits _ - only, at most 32"),

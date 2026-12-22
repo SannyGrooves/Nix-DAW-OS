@@ -2,6 +2,7 @@
 {
   lib,
   stdenv,
+  libnotify,
   pkg-config,
   procps,
   python3,
@@ -9,7 +10,7 @@
 }:
 stdenv.mkDerivation {
   pname = "nixdaw-plugin-installer";
-  version = "1.0";
+  version = "1.1";
   src = lib.cleanSourceWith {
     src = ./.;
     filter = path: _: !(lib.hasSuffix "__pycache__" path);
@@ -40,7 +41,10 @@ stdenv.mkDerivation {
   installPhase = ''
     runHook preInstall
     install -Dm755 nixdaw-plugin-installer -t $out/bin
-    install -Dm755 plugins.py $out/bin/nixdaw-plugins
+    install -Dm755 plugins.py $out/libexec/nixdaw/plugins.py
+    install -Dm644 kinds.py -t $out/libexec/nixdaw
+    substituteInPlace $out/libexec/nixdaw/plugins.py --replace-fail '"notify-send"' '"${libnotify}/bin/notify-send"'
+    ln -s ../libexec/nixdaw/plugins.py $out/bin/nixdaw-plugins
     runHook postInstall
   '';
 }

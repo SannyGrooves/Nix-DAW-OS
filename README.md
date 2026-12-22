@@ -75,7 +75,7 @@ Built and run on Linux, in an emulator without hardware virtualisation.
 
 | Check | Result |
 | --- | --- |
-| Full start test of the image: desktop, sound, Wine, low-latency settings, DAW mode, ASIO test program, shortcuts, Latency Checker, services | 64 passed, 1 failed: Win+I did not open Settings in the last run, because the screen had gone black just before. See the known problems in [development-prompt.md](development-prompt.md) |
+| Full start test of the image: desktop, sound, Wine, low-latency settings, DAW mode, ASIO test program, shortcuts, Latency Checker, services | 64 passed, 1 failed: Win+I did not open Settings in the last run, because the screen had gone black just before. See known problem 5 in [development-prompt.md](development-prompt.md) |
 | Export through the ISO DAW Builder, with its quick start test | 23 of 23 passed, checksum matched |
 | The ISO on a computer that starts through BIOS | 23 of 23 passed |
 | `daw-os-install`: refuses a wrong answer and the disc it runs from; installs; the disk starts through UEFI and BIOS; the new user signs in | passed. The copying itself was run on a virtual disk outside the live ISO, because the emulator was too slow |

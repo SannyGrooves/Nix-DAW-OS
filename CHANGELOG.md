@@ -24,3 +24,4 @@ Not released yet. The first version that is meant for other people.
 - Secure Boot must be off.
 - Not tried on a real computer, with an audio interface, or with a commercial DAW. Round-trip latency was not measured.
 - On a computer that starts through BIOS, a failed update does not go back by itself; choose the older version in the start menu.
+- On a very slow computer or an emulator without KVM the desktop can stay black after signing in. Restart to try again. The cause is not known yet.

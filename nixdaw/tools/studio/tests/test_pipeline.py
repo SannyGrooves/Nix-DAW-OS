@@ -34,6 +34,14 @@ case "$*" in
      mkdir -p result-iso/iso && printf 'an image' > result-iso/iso/demo-1.0.iso ;;
 esac
 """
+NIX_STORE = r"""#!/usr/bin/env bash
+echo "nix-store $*" >> "$FAKE/calls"
+case "$1" in
+  --print-fixed-path) echo "$FAKE/store-$3-$4" ;;
+  --check-validity) [ -e "$2" ] ;;
+  --add-fixed) sum=$(sha256sum "$3"); to="$FAKE/store-${sum%% *}-$(basename "$3")"; cp "$3" "$to"; echo "$to" ;;
+esac
+"""
 SMOKE = r"""
 import json, os, sys
 fake = os.environ["FAKE"]
@@ -58,6 +66,9 @@ class Pipeline(unittest.TestCase):
         nix = self.fake / "bin/nix"
         nix.write_text(NIX)
         nix.chmod(0o755)
+        store = self.fake / "bin/nix-store"
+        store.write_text(NIX_STORE)
+        store.chmod(0o755)
         self.env = {**os.environ, "PATH": f"{self.fake}/bin:{os.environ['PATH']}", "FAKE": str(self.fake),
                     "GIT_CEILING_DIRECTORIES": str(base)}
 
@@ -88,6 +99,31 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(record["nixpkgs"], "nixos-26.11.1.aaaa")
         self.assertEqual((record["test"]["kind"], record["test"]["passed"], record["test"]["overridden"]), ("full", 2, False))
         self.assertEqual(subprocess.run(["sha256sum", "-c", "demo-1.0.iso.sha256"], cwd=self.out, capture_output=True).returncode, 0)
+
+    def installers(self, *names):
+        folder = self.root / "payload/plugins"
+        folder.mkdir(parents=True, exist_ok=True)
+        for name in names:
+            (folder / name).write_text(name)
+        (self.root / "profile.json").write_text(json.dumps({"schema": 1, "plugins": [
+            {"name": n, "file": n, "sha256": hashlib.sha256(n.encode()).hexdigest()} for n in names]}))
+        return folder
+
+    def test_plug_in_installers_reach_nix_once(self):
+        self.installers("a.exe", "b.msi")
+        self.assertEqual(self.run_job("plugins"), 0, self.text)
+        self.assertEqual(self.run_job("export", "--out", str(self.out)), 0, self.text)
+        self.assertEqual((self.fake / "calls").read_text().count("--add-fixed"), 2)
+
+    def test_a_missing_or_changed_installer_stops_before_the_build(self):
+        folder = self.installers("a.exe")
+        (folder / "a.exe").write_text("other")
+        self.assertEqual(self.run_job("export", "--out", str(self.out)), 1)
+        self.assertIn("a.exe changed after you added it", self.text)
+        (folder / "a.exe").unlink()
+        self.assertEqual(self.run_job("export", "--out", str(self.out)), 1)
+        self.assertIn("its file is missing", self.text)
+        self.assertNotIn(" build ", (self.fake / "calls").read_text())
 
     def test_a_failed_boot_test_blocks_the_export(self):
         (self.fake / "broken").touch()

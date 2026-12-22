@@ -37,10 +37,13 @@ from rules import Refused  # noqa: E402
 
 LIMIT = 10 * 1024 * 1024  # largest picture or request
 BIG = 1024 * 1024 * 1024  # largest program or settings zip
+PLUGIN = 16 * BIG  # largest plug-in installer: sample libraries can be big
+SPARE = 200 * 1024 * 1024  # disk space an upload must leave free
 ZONES = zoneinfo.available_timezones()  # empty on a system without the time zone files
 SUPPORT_ENDS = {"26.11": "2027-06-30"}
 
 DEFAULTS = rules.BRANDING
+MSI = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
 ASSETS = {"logo": ("png", "svg"), "wallpaper": ("png", "jpg"), "bootImage": ("png", "jpg")}
 TYPES = {"png": "image/png", "jpg": "image/jpeg", "svg": "image/svg+xml"}
 # Names the page's first fields had before every setting got its path as a name.
@@ -98,7 +101,7 @@ class Project:
         """Merge the changes into the profile. One wrong value and nothing is saved."""
         if not isinstance(changes, dict):
             raise Refused({"request": "a group of settings"})
-        errors = {key: "this tool does not edit that" for key in changes if key not in rules.DEFAULTS or key in ("schema", "apps")}
+        errors = {key: "this tool does not edit that" for key in changes if key not in rules.DEFAULTS or key in ("schema", "apps", "plugins")}
         with self.lock:
             data = rules.merge(json.loads(self.profile.read_text()), changes)
             errors.update({field(path): message for path, message in rules.validate(data).items()})
@@ -155,11 +158,63 @@ class Project:
             found.append(entry)
         return found
 
+    def add_plugin(self, name, file, source, sha256):
+        """Put an uploaded plug-in installer in payload/plugins/, which git ignores.
+
+        Returns the file name it got, or None when the same file was there already."""
+        with self.lock:
+            data = json.loads(self.profile.read_text())
+            plugins = data.get("plugins", [])
+            folder = self.root / "payload" / "plugins"
+            same = [p for p in plugins if p["sha256"] == sha256]
+            if same and (folder / same[0]["file"]).is_file():
+                return None
+            taken = {p["file"].lower() for p in plugins if p not in same}
+            stem, dot, ending = file.rpartition(".")
+            number, wanted = 2, file
+            while wanted.lower() in taken:  # every maker calls it setup.exe
+                wanted, number = f"{stem}-{number}{dot}{ending}", number + 1
+            entry = {"name": name, "file": wanted, "sha256": sha256}
+            problem = rules.plugins([p for p in plugins if p not in same] + [entry])
+            if problem:
+                raise Refused({"plugin": problem})
+            with open(source, "rb") as start:
+                magic = start.read(8)
+            if magic != MSI if wanted.lower().endswith(".msi") else magic[:2] != b"MZ":
+                raise Refused({"plugin": "this is not a Windows installer (.exe or .msi)"})
+            folder.mkdir(parents=True, exist_ok=True)
+            os.chmod(source, 0o644)
+            os.replace(source, folder / wanted)
+            data["plugins"] = [p for p in plugins if p not in same] + [entry]
+            self._write(data)
+            return wanted
+
+    def remove_plugins(self, files):
+        with self.lock:
+            data = json.loads(self.profile.read_text())
+            plugins = data.get("plugins", [])
+            if not isinstance(files, list) or not files or not all(f in [p["file"] for p in plugins] for f in files):
+                raise Refused({"plugin": "no such installer"})
+            data["plugins"] = [p for p in plugins if p["file"] not in files]
+            self._write(data)
+            for file in files:
+                (self.root / "payload" / "plugins" / file).unlink(missing_ok=True)
+
+    def plugins(self):
+        found = []
+        for plugin in json.loads(self.profile.read_text()).get("plugins", []):
+            path = self.root / "payload" / "plugins" / plugin["file"]
+            present = path.is_file()
+            found.append({**plugin, "present": present, "bytes": path.stat().st_size if present else 0})
+        return found
+
     def load(self, source):
         """Replace the settings by those in a zip. The old ones go into the history."""
         with self.lock:
             history.add(self.root, "before import", {})
-            self._write(share.unpack(self.root, source, sniff))
+            # A settings zip has no plug-in installers in it, so the ones here stay.
+            plugins = json.loads(self.profile.read_text()).get("plugins", [])
+            self._write({**share.unpack(self.root, source, sniff), **({"plugins": plugins} if plugins else {})})
 
     def warnings(self):
         profile = json.loads(self.profile.read_text())
@@ -168,6 +223,10 @@ class Project:
         there = {p.name for p in folder.iterdir() if p.suffix.lower() == ".exe"} if folder.is_dir() else set()
         found = [f"{name} is in the list of programs, but its file is missing." for name in sorted(listed - there)]
         found += [f"{name} is in payload/ but not in the list, so it is not on the image." for name in sorted(there - listed)]
+        plugins = self.plugins()
+        found += [f"The plug-in installer {p['file']} is missing. Add it again or remove it from the list." for p in plugins if not p["present"]]
+        if plugins and profile.get("windows", {}).get("enable") is False:
+            found.append("Windows programs are off, so the plug-in installers are not on the image.")
         ends = SUPPORT_ENDS.get(".".join(packages.locked(self.root).get("name", "").removeprefix("nixos-").split(".")[:2]))
         if ends:
             days = (datetime.date.fromisoformat(ends) - datetime.date.today()).days
@@ -350,13 +409,17 @@ class Handler(BaseHTTPRequestHandler):
             return None
         return self.rfile.read(length)
 
-    def big_body(self):
-        """Write a large upload straight to a file. Returns its path, or None when too large."""
+    def big_body(self, most):
+        """Write a large upload straight to a file. Returns its path and SHA-256, or None when too large."""
         length = int(self.headers.get("Content-Length") or 0)
-        if length > BIG:
-            return None
+        if length > most:
+            return None, None
         folder = self.server.project.root / ".studio"
         folder.mkdir(exist_ok=True)
+        if pipeline.free(folder) < length + SPARE:
+            self.close_connection = True
+            raise Refused({"file": "there is not enough free disk space for it"})
+        digest = hashlib.sha256()
         handle, name = tempfile.mkstemp(dir=folder, prefix="upload-")
         try:
             with os.fdopen(handle, "wb") as out:
@@ -365,20 +428,25 @@ class Handler(BaseHTTPRequestHandler):
                     if not chunk:
                         raise ValueError("the upload stopped half way")
                     out.write(chunk)
+                    digest.update(chunk)
                     length -= len(chunk)
         except BaseException:
             os.unlink(name)
             raise
-        return name
+        return name, digest.hexdigest()
 
     def upload(self, path, query):
-        name = self.big_body()
+        most = PLUGIN if path == "/api/plugins" else BIG
+        name, sha256 = self.big_body(most)
         if name is None:
             self.close_connection = True
-            return self.answer(413, {"errors": {"file": "larger than 1 GB"}})
+            return self.answer(413, {"errors": {"file": f"larger than {most // BIG} GB"}})
         try:
             if path == "/api/payload":
                 self.server.project.add_app(query.get("name", [""])[0], query.get("file", [""])[0], name, os.path.getsize(name))
+            elif path == "/api/plugins":
+                added = self.server.project.add_plugin(query.get("name", [""])[0], query.get("file", [""])[0], name, sha256)
+                return self.answer(200, {"file": added, "already": added is None})
             else:
                 self.server.project.load(name)
             return self.answer(200, {})
@@ -396,6 +464,7 @@ class Handler(BaseHTTPRequestHandler):
             # Older names for the first settings the page had.
             "branding": profile["branding"], "theme": profile["theme"], "name": profile["name"], "tray": profile["tray"],
             "apps": project.apps(),
+            "plugins": project.plugins(),
             "release": {**packages.locked(project.root)},
             "warnings": project.warnings(),
             "history": project_history[:100],
@@ -415,7 +484,7 @@ class Handler(BaseHTTPRequestHandler):
         project, job = self.server.project, self.server.job
         data = b""
         busy = {"errors": {"job": "wait until the running job is finished, or stop it"}}
-        if method == "POST" and path in ("/api/payload", "/api/import"):
+        if method == "POST" and path in ("/api/payload", "/api/plugins", "/api/import"):
             try:
                 if job.running():
                     self.close_connection = True
@@ -468,6 +537,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.shot(path.removeprefix("/api/shots/"))
             if method == "DELETE" and path == "/api/payload":
                 project.remove_app(query.get("file", [""])[0])
+                return self.answer(200, {})
+            if method == "POST" and path == "/api/plugins/remove":
+                if job.running():
+                    return self.answer(409, busy)
+                project.remove_plugins(json.loads(data).get("files"))
                 return self.answer(200, {})
             if method == "POST" and path == "/api/restore":
                 if job.running():

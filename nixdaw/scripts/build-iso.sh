@@ -12,6 +12,7 @@ if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   git add -A -- profile.json payload branding
 fi
 
+python3 tools/studio/pipeline.py plugins
 "${nix[@]}" build .#iso -o result-iso
 iso=$(readlink -f result-iso/iso/*.iso)
 name=$(basename "$iso")

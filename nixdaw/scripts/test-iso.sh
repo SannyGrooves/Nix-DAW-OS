@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 nix=(nix --extra-experimental-features "nix-command flakes")
 
+python3 tools/studio/pipeline.py plugins
 "${nix[@]}" build .#iso-test -o result-test
 ovmf=$("${nix[@]}" build .#ovmf --no-link --print-out-paths)
 qemu=$("${nix[@]}" build .#qemu --no-link --print-out-paths)

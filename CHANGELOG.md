@@ -13,6 +13,7 @@ Not released yet. The first version that is meant for other people.
 - Firmware, processor microcode, Bluetooth, 32-bit graphics, firmware updates and automatic clean-up on an installed system.
 - Time zone, language, keyboard and pinned programs are settings.
 - `scripts/release.sh` makes a signed release with a list of all software and licences.
+- Windows plug-ins in bulk: add many `.exe` and `.msi` installers to the ISO at once, and install them one after another on DAW-OS (builder 1.1.0).
 
 ### Changed
 

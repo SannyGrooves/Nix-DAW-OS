@@ -50,7 +50,7 @@ The table is in the [main README](../README.md#what-was-checked-in-the-working-v
 ```
 flake.nix  flake.lock   what gets built, from which package versions
 profile.json            your settings
-payload/                Windows programs to put in the image
+payload/                Windows programs to put in the image; plugins/ holds plug-in installers, not in git
 branding/               your logo and pictures
 tools/studio/           the ISO DAW Builder: page, server, export
 installer/              Windows and Linux installers for the builder

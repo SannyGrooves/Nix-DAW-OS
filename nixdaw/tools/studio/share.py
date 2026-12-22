@@ -1,4 +1,6 @@
-"""Export and import the person's own settings as one zip: profile.json, branding/ and payload/."""
+"""Export and import the person's own settings as one zip: profile.json, branding/ and payload/.
+
+The installers of plug-ins (payload/plugins/) are not in it."""
 import io
 import json
 import re
@@ -14,10 +16,12 @@ MEMBER = re.compile(r"profile\.json|branding/(logo\.(png|svg)|(wallpaper|bootIma
 def pack(project, out):
     project = Path(project)
     profile = json.loads((project / "profile.json").read_text())
-    wanted = ["profile.json"]
-    wanted += ["branding/" + profile["branding"][k] for k in ("logo", "wallpaper", "bootImage") if profile.get("branding", {}).get(k)]
+    wanted = ["branding/" + profile["branding"][k] for k in ("logo", "wallpaper", "bootImage") if profile.get("branding", {}).get(k)]
     wanted += ["payload/" + app["file"] for app in profile.get("apps", [])]
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
+        # Plug-in installers stay out: gigabytes, and mostly not yours to pass on.
+        profile.pop("plugins", None)
+        archive.writestr("profile.json", json.dumps(profile, indent=2, ensure_ascii=False) + "\n")
         for name in wanted:
             if (project / name).is_file():
                 archive.write(project / name, name)
@@ -52,6 +56,7 @@ def unpack(project, source, sniff):
         errors = rules.validate(profile)
         if errors:
             raise rules.Refused(errors)
+        profile.pop("plugins", None)
         needed = {"payload/" + app["file"] for app in profile.get("apps", [])}
         needed |= {"branding/" + profile["branding"][k] for k in ("logo", "wallpaper", "bootImage") if profile.get("branding", {}).get(k)}
         if needed - set(names):

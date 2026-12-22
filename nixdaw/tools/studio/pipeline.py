@@ -78,6 +78,7 @@ def explain(text):
         (r"[Uu]nfree licen[sc]e", "One of the packages is proprietary. Allow proprietary packages under Linux programs, or remove it."),
         (r"No space left on device", "The disk is full. Use Clean up under Maintain, or free some space."),
         (r"payload/([^\s'\"]+)' does not exist", r"The program \1 is in the list, but its file is missing. Add it again."),
+        (r"plug-in installer (\S+) is missing", r"The plug-in installer \1 is in the list, but its file is missing. Add it again."),
         (r"unused option", "A kernel option cannot be used in this combination."),
         (r"unable to download|Could not resolve host", "A download failed. Check the internet connection and try again."),
     ):
@@ -96,6 +97,32 @@ def track(project):
         raise Failed("Git could not add your files. Is another Git program busy in this folder?")
 
 
+def plugin_files(project):
+    """The plug-in installers in profile.json that go on the image."""
+    profile = json.loads((project / "profile.json").read_text())
+    if profile.get("windows", {}).get("enable") is False:
+        return []
+    return [(project / "payload" / "plugins" / p["file"], p["sha256"]) for p in profile.get("plugins", [])]
+
+
+def store_plugins(project):
+    """Hand the installers to Nix. They are not in git, so a build cannot find them itself."""
+    files = plugin_files(project)
+    if not files:
+        return
+    step("plugins", "running")
+    for number, (file, sha256) in enumerate(files):
+        tell(progress={"step": "plugins", "percent": number * 100 // len(files), "text": file.name})
+        path = output(["nix-store", "--print-fixed-path", "sha256", sha256, file.name])
+        if run(["nix-store", "--check-validity", path], stderr=subprocess.DEVNULL) == 0:
+            continue
+        if not file.is_file():
+            raise Failed(f"The plug-in installer {file.name} is in the list, but its file is missing. Add it again.")
+        if output(["nix-store", "--add-fixed", "sha256", str(file)]) != path:
+            raise Failed(f"The plug-in installer {file.name} changed after you added it. Remove it and add it again.")
+    step("plugins", "done", f"{len(files)} installers")
+
+
 def commit(project):
     done = subprocess.run(["git", "-C", str(project), "rev-parse", "HEAD"], capture_output=True, text=True)
     return done.stdout.strip() if done.returncode == 0 else None
@@ -108,14 +135,15 @@ def free(path):
     return shutil.disk_usage(path).free
 
 
-def preflight(out=None, store=Path("/nix/store")):
+def preflight(out=None, store=Path("/nix/store"), extra=0):
     step("preflight", "running")
     if not shutil.which("nix"):
         raise Failed("Nix is not installed. See docs/01-setup-windows11.md.")
     print(output([*NIX, "--version"]), flush=True)
     room = free(store)
-    if room < OUT_NEEDS:
-        raise Failed(f"Only {room / GIB:.0f} GiB free for building. An ISO alone needs 5. Use Clean up under Maintain.")
+    needs = OUT_NEEDS + extra
+    if room < needs + extra:  # the installers themselves, and the ISO they are in
+        raise Failed(f"Only {room / GIB:.0f} GiB free for building. This ISO needs {(needs + extra) / GIB:.0f}. Use Clean up under Maintain.")
     note = "" if room > STORE_NEEDS else f"{room / GIB:.0f} GiB free; a first build uses about 20"
     if out is not None:
         try:
@@ -125,8 +153,8 @@ def preflight(out=None, store=Path("/nix/store")):
             probe.unlink()
         except OSError as error:
             raise Failed(f"Cannot write to {out}: {error.strerror}.")
-        if free(out) < OUT_NEEDS:
-            raise Failed(f"Only {free(out) / GIB:.1f} GiB free in {out}. The ISO needs about 5.")
+        if free(out) < needs:
+            raise Failed(f"Only {free(out) / GIB:.1f} GiB free in {out}. The ISO needs about {needs / GIB:.0f}.")
     step("preflight", "done", note)
 
 
@@ -281,11 +309,12 @@ def write(path, text):
 
 
 def export(project, out, test, override, replace):
-    preflight(out)
+    preflight(out, extra=sum(file.stat().st_size for file, _ in plugin_files(project) if file.is_file()))
     step("save", "running")
     track(project)
     step("save", "done")
     check(project)
+    store_plugins(project)
     iso = build(project)
     target = out / iso.name
     if target.exists() and not replace:
@@ -320,12 +349,13 @@ def candidate_folder(project):
 def update(project, test):
     """Newer packages in a copy of the project. The project itself does not change."""
     preflight()
+    store_plugins(project)
     folder = candidate_folder(project)
     if folder.exists():
         shutil.rmtree(folder)
     step("lock", "running")
     shutil.copytree(project, folder, symlinks=True, ignore=shutil.ignore_patterns(
-        ".studio", ".git", "result*", "dist", "test-output", "__pycache__", "*.iso"))
+        ".studio", ".git", "plugins", "result*", "dist", "test-output", "__pycache__", "*.iso"))
     if run([*NIX, "flake", "update", "--flake", f"path:{folder}"]) != 0:
         raise Failed("Nix could not look for newer packages. Check the internet connection.")
     before, after = packages.locked(project), packages.locked(folder)
@@ -396,6 +426,7 @@ def main():
     parser.add_argument("--project", type=Path, default=Path.cwd())
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("check", help="are the settings valid?")
+    commands.add_parser("plugins", help="hand the plug-in installers to Nix, before a build by hand")
     commands.add_parser("preview", help="what would a build download and compile?")
     sub = commands.add_parser("export", help="build, test and copy the ISO")
     sub.add_argument("--out", type=Path, default=Path("dist"))
@@ -415,6 +446,8 @@ def main():
         if args.command == "check":
             track(project)
             check(project)
+        elif args.command == "plugins":
+            store_plugins(project)
         elif args.command == "preview":
             preview(project)
         elif args.command == "export":

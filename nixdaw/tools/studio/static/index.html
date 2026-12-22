@@ -82,6 +82,19 @@
   .found small { display: block; color: var(--quiet); }
   .found .paid { color: var(--warn); }
 
+  .drop { border: 2px dashed var(--line); border-radius: 8px; padding: 16px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .drop.over { border-color: var(--accent); background: #f2f7fc; }
+  .drop span { color: var(--quiet); }
+  .bulk { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 14px 0 4px; }
+  .bulk label.tick { margin: 0; color: var(--ink); }
+  .bulk .hint { margin: 0; flex: 1; }
+  .ticks { max-height: 380px; overflow: auto; border-top: 1px solid var(--line); }
+  .ticks td:first-child, .ticks th:first-child { width: 30px; padding-right: 4px; }
+  .ticks td { overflow-wrap: anywhere; }
+  .ticks td:nth-child(4) { white-space: nowrap; }
+  .ticks input[type=checkbox] { width: 17px; height: 17px; margin: 1px 0 0 2px; accent-color: var(--accent); }
+  .ticks small { display: block; color: var(--warn); }
+
   .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 20px; margin: 0; }
   .facts dt { color: var(--quiet); }
   .facts dd { margin: 0; overflow-wrap: anywhere; }
@@ -344,7 +357,38 @@
       <label class="tick" data-when="windows.enable=true"><input type="checkbox" data-key="windows.vstBridge"><span><strong>Windows VST plug-ins in Linux programs</strong> Through yabridge.</span></label>
     </div>
     <div class="card" data-when="windows.enable=true">
-      <h3>On the image</h3>
+      <h3>Plug-in installers</h3>
+      <p>Add the installers of your Windows plug-ins, many at a time. On DAW-OS, <strong>Install Windows plug-ins</strong> in the Start menu runs them one after another.</p>
+      <div class="drop" id="plugDrop">
+        <button type="button" id="plugChoose">Choose files</button>
+        <button type="button" id="plugFolder">Choose a folder</button>
+        <span>or drop .exe and .msi files here. Ctrl+A in the file window takes all of them.</span>
+        <input type="file" id="plugFiles" accept=".exe,.msi" multiple hidden>
+        <input type="file" id="plugDir" webkitdirectory hidden>
+      </div>
+      <div id="found" hidden>
+        <div class="bulk">
+          <label class="tick"><input type="checkbox" id="foundAll"><span>Select all</span></label>
+          <p class="hint" id="foundCount" role="status"></p>
+          <button type="button" id="foundCancel">Cancel</button>
+          <button type="button" id="foundAdd" class="primary">Add selected</button>
+        </div>
+        <div class="ticks"><table id="foundList"></table></div>
+      </div>
+      <div class="progress" id="plugProgress" hidden><progress id="plugBar" max="100" aria-labelledby="plugText"></progress><p><span id="plugText"></span><button type="button" class="plain" id="plugStop">Stop</button></p></div>
+      <p class="result" id="plugResult" role="status"></p>
+      <div id="plugged" hidden>
+        <div class="bulk">
+          <label class="tick"><input type="checkbox" id="pluggedAll"><span>Select all</span></label>
+          <p class="hint" id="pluggedCount"></p>
+          <button type="button" id="pluggedRemove">Remove selected</button>
+        </div>
+        <div class="ticks"><table id="pluggedList"></table></div>
+      </div>
+      <p class="hint">The files make the ISO larger. They stay on this computer and never go into git, but anyone who has the ISO can copy them, and most plug-ins may not be passed on. yabridge runs 64-bit plug-ins only.</p>
+    </div>
+    <div class="card" data-when="windows.enable=true">
+      <h3>Programs in the Start menu</h3>
       <div class="scroll"><table id="apps"></table></div>
       <div class="row" style="margin-top:14px">
         <label>Name in the Start menu<input type="text" id="appName" maxlength="48"></label>
@@ -381,7 +425,7 @@
     </div>
     <div class="card">
       <h3>Your settings as a file</h3>
-      <p>All settings with your pictures and programs, to keep or to use on another computer.</p>
+      <p>All settings with your pictures and programs, to keep or to use on another computer. Plug-in installers are not in it.</p>
       <div class="row"><button type="button" id="saveZip">Save settings to a zip</button><button type="button" id="loadZip">Load settings from a zip</button></div>
       <input type="file" id="zipFile" accept=".zip" hidden>
     </div>
@@ -581,7 +625,7 @@ async function refresh() {
   const { ok, data } = await call("GET", "/api/state");
   if (!ok) { message(data.errors?.connection || "Open the address that the tool printed in the terminal.", "bad"); return false; }
   state = data;
-  fill(); touched(); drawApps(); drawHistory(); drawCandidate();
+  fill(); touched(); drawApps(); drawPlugins(); drawHistory(); drawCandidate();
   return true;
 }
 
@@ -654,16 +698,157 @@ function drawApps() {
     } }, "Remove"))));
   $("apps").replaceChildren(...(rows.length ? [node("tr", {}, ...["Menu name", "File", "Size", "SHA-256", ""].map((t) => node("th", {}, t))), ...rows] : [node("tr", {}, node("td", {}, "No programs added."))]));
 }
+/* ---- plug-in installers, many at a time ---- */
+const INSTALLER = /\.(exe|msi)$/i;
+let found = [];             // chosen on this computer, not added yet: { file, name, ticked, note }
+let picked = new Set();     // ticked installers that are on the image
+let sending = null;
+const clean = (text, allowed) => text.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(allowed, " ").replace(/\s+/g, " ").trim().replace(/^[^A-Za-z0-9]+/, "");
+/* "setup.exe" says nothing; the folder it is in does. */
+function plugName(file) {
+  const stem = file.name.replace(INSTALLER, "");
+  const parent = (file.path || "").split("/").slice(-2, -1)[0] || "";
+  const plain = /^(setup|install|installer|autorun)[ _-]?(x?64|win64|x86|win32)?$/i.test(stem);
+  return clean(plain && parent ? `${parent} ${stem}` : stem.replace(/_/g, " "), /[^A-Za-z0-9 ._+()-]+/g).slice(0, 80).trim() || "Plug-in";
+}
+function plugFile(file) {
+  const ending = file.name.match(INSTALLER)[0].toLowerCase();
+  return (file.name.replace(INSTALLER, "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^[^A-Za-z0-9]+/, "").slice(0, 90) || "plugin") + ending;
+}
+function offer(files) {
+  const all = [...files], installers = all.filter((f) => INSTALLER.test(f.name));
+  const folder = (f) => (f.path || "").split("/").slice(0, -1).join("/");
+  const parts = new Set(all.filter((f) => f.path && /\.(bin|cab|7z|pak)$/i.test(f.name)).map(folder));
+  const known = new Set(found.map((f) => `${f.file.path || f.file.name}:${f.file.size}`));
+  for (const file of installers) {
+    if (known.has(`${file.path || file.name}:${file.size}`)) continue;
+    found.push({ file, name: plugName(file), ticked: true, note: parts.has(folder(file)) ? "Has other files next to it. If it needs those, it will not work from the ISO." : "" });
+  }
+  $("plugResult").textContent = installers.length ? "" : "There is no .exe or .msi file in that.";
+  $("plugResult").className = "result" + (installers.length ? "" : " bad");
+  drawFound();
+}
+function ticks(all, count, items, isOn, word) {
+  const on = items.filter(isOn), bytes = on.reduce((sum, i) => sum + (i.file.size ?? i.bytes), 0);
+  $(all).checked = on.length === items.length && items.length > 0;
+  $(all).indeterminate = on.length > 0 && on.length < items.length;
+  $(count).textContent = `${on.length} of ${items.length} ${word}${on.length ? `, ${size(bytes)}` : ""}`;
+  return on.length;
+}
+function tickBox(name, on, change) {
+  const box = node("input", { type: "checkbox", "aria-label": name });
+  box.checked = on;
+  box.onchange = () => change(box.checked);
+  return node("td", {}, box);
+}
+function drawFound() {
+  $("found").hidden = !found.length || !!sending;
+  const count = () => { $("foundAdd").disabled = !ticks("foundAll", "foundCount", found, (f) => f.ticked, "selected"); };
+  $("foundList").replaceChildren(...found.map((f) => node("tr", {}, tickBox(f.name, f.ticked, (on) => { f.ticked = on; count(); }),
+    node("td", {}, f.name, f.note ? node("small", {}, f.note) : null), node("td", {}, f.file.path || f.file.name), node("td", {}, size(f.file.size)))));
+  count();
+}
+function drawPlugins() {
+  const list = state.plugins;
+  picked = new Set([...picked].filter((file) => list.some((p) => p.file === file)));
+  $("plugged").hidden = !list.length;
+  const count = () => { $("pluggedRemove").disabled = !ticks("pluggedAll", "pluggedCount", list, (p) => picked.has(p.file), "on the image selected") || !!sending; };
+  $("pluggedList").replaceChildren(...list.map((p) => node("tr", {}, tickBox(p.name, picked.has(p.file), (on) => { on ? picked.add(p.file) : picked.delete(p.file); count(); }),
+    node("td", {}, p.name), node("td", {}, p.file), node("td", {}, p.present ? size(p.bytes) : "file missing"))));
+  count();
+}
+/* fetch() cannot say how much of a file is sent; this can. */
+function send(path, file, moved) {
+  const request = new XMLHttpRequest();
+  const answer = new Promise((resolve) => {
+    request.onloadend = () => {
+      let data = {};
+      try { data = JSON.parse(request.responseText); } catch { /* no answer */ }
+      resolve({ ok: request.status === 200, stopped: request.status === 0 && request.stopped, data: request.status ? data : { errors: { connection: "it could not be sent. Is the file still there, and is the builder running?" } } });
+    };
+  });
+  request.upload.onprogress = (event) => moved(event.loaded);
+  request.open("POST", path);
+  request.setRequestHeader("X-Studio-Token", token);
+  request.send(file);
+  return { answer, stop() { request.stopped = true; request.abort(); } };
+}
+$("foundAdd").onclick = async () => {
+  const list = found.filter((f) => f.ticked), total = list.reduce((sum, f) => sum + f.file.size, 0) || 1;
+  let before = 0, added = 0, already = 0, stopped = false;
+  const bad = [];
+  sending = { stop() {} };
+  $("found").hidden = true; $("plugProgress").hidden = false; $("plugResult").textContent = "";
+  for (const [i, f] of list.entries()) {
+    const show = (loaded) => {
+      $("plugBar").value = (before + loaded) * 100 / total;
+      $("plugText").textContent = `Adding ${i + 1} of ${list.length}: ${f.name}`;
+    };
+    show(0);
+    sending = send(`/api/plugins?name=${encodeURIComponent(f.name)}&file=${encodeURIComponent(plugFile(f.file))}`, f.file, show);
+    const { ok, stopped: end, data } = await sending.answer;
+    if (end) { stopped = true; break; }
+    if (ok) { data.already ? already++ : added++; found = found.filter((x) => x !== f); } else bad.push(`${f.name}: ${problems(data)}`);
+    before += f.file.size;
+  }
+  sending = null;
+  $("plugProgress").hidden = true;
+  if (!stopped && !bad.length) found = [];
+  await reload();
+  drawFound();
+  $("plugResult").textContent = [`${added} installer${added === 1 ? "" : "s"} added.`, already ? `${already} ${already === 1 ? "was" : "were"} on the list already.` : "", stopped ? "Stopped." : "", ...bad].filter(Boolean).join("\n");
+  $("plugResult").className = "result " + (bad.length ? "bad" : stopped ? "" : "good");
+};
+$("plugStop").onclick = () => sending?.stop();
+$("foundCancel").onclick = () => { found = []; drawFound(); };
+$("foundAll").onclick = () => { const on = $("foundAll").checked; found.forEach((f) => { f.ticked = on; }); drawFound(); };
+$("pluggedAll").onclick = () => { picked = new Set($("pluggedAll").checked ? state.plugins.map((p) => p.file) : []); drawPlugins(); };
+$("pluggedRemove").onclick = async () => {
+  const files = [...picked];
+  if (!await ask(`Remove ${files.length} installer${files.length === 1 ? "" : "s"}?`, "They are deleted from the project's payload/plugins folder. Your own copies stay.", "Remove")) return;
+  const { ok, data } = await call("POST", "/api/plugins/remove", JSON.stringify({ files }));
+  await reload();
+  $("plugResult").textContent = ok ? "Removed." : problems(data);
+  $("plugResult").className = "result " + (ok ? "good" : "bad");
+};
+$("plugChoose").onclick = () => $("plugFiles").click();
+$("plugFolder").onclick = () => $("plugDir").click();
+for (const id of ["plugFiles", "plugDir"]) $(id).onchange = (event) => {
+  for (const file of event.target.files) file.path = file.webkitRelativePath;
+  offer(event.target.files);
+  event.target.value = "";
+};
+/* A dropped folder has to be read piece by piece. */
+async function dropped(entry) {
+  if (entry.isFile) return [await new Promise((yes, no) => entry.file((f) => { f.path = entry.fullPath.slice(1); yes(f); }, no))];
+  const reader = entry.createReader(), inside = [];
+  for (;;) {
+    const part = await new Promise((yes, no) => reader.readEntries(yes, no));
+    if (!part.length) break;
+    inside.push(...part);
+  }
+  return (await Promise.all(inside.map(dropped))).flat();
+}
+$("plugDrop").ondragover = (event) => { event.preventDefault(); $("plugDrop").classList.add("over"); };
+$("plugDrop").ondragleave = () => $("plugDrop").classList.remove("over");
+$("plugDrop").ondrop = async (event) => {
+  event.preventDefault();
+  $("plugDrop").classList.remove("over");
+  if (sending) return;
+  const entries = [...event.dataTransfer.items].map((i) => i.webkitGetAsEntry()).filter(Boolean);
+  offer((await Promise.all(entries.map(dropped))).flat());
+};
+
 /* After an upload the saved profile changes; keep what the person typed but did not save. */
 async function reload() {
   const { ok, data } = await call("GET", "/api/state");
   if (!ok) return;
   const profile = structuredClone(state.profile);
-  profile.apps = data.profile.apps; profile.branding = { ...profile.branding, ...Object.fromEntries(PICTURES.map(([k]) => [k, data.profile.branding[k]])) };
+  profile.apps = data.profile.apps; profile.plugins = data.profile.plugins; profile.branding = { ...profile.branding, ...Object.fromEntries(PICTURES.map(([k]) => [k, data.profile.branding[k]])) };
   state = { ...data, profile };
   for (const [k] of PICTURES) branding[k] = data.profile.branding[k];
   stamp = Date.now();
-  drawApps(); drawHistory(); drawCandidate(); touched();
+  drawApps(); drawPlugins(); drawHistory(); drawCandidate(); touched();
 }
 $("appChoose").onclick = () => $("appFile").click();
 $("appFile").onchange = async (event) => {
@@ -771,8 +956,8 @@ function buildPictureRows() {
 
 /* ---- jobs ---- */
 const STEPS = {
-  export: [["preflight", "Look at disk space"], ["save", "Save settings"], ["check", "Check settings"], ["build", "Build the system"], ["test", "Start it in an emulator"], ["publish", "Copy and compare"], ["record", "Write checksum and record"]],
-  update: [["preflight", "Look at disk space"], ["lock", "Look for newer packages"], ["compare", "Compare versions"], ["build", "Build the system"], ["test", "Start it in an emulator"]],
+  export: [["preflight", "Look at disk space"], ["save", "Save settings"], ["check", "Check settings"], ["plugins", "Add the plug-in installers"], ["build", "Build the system"], ["test", "Start it in an emulator"], ["publish", "Copy and compare"], ["record", "Write checksum and record"]],
+  update: [["preflight", "Look at disk space"], ["plugins", "Add the plug-in installers"], ["lock", "Look for newer packages"], ["compare", "Compare versions"], ["build", "Build the system"], ["test", "Start it in an emulator"]],
   preview: [["check", "Check settings"], ["preview", "Work out the downloads"]],
   check: [["check", "Check settings"]], clean: [["clean", "Clean up"]],
 };
@@ -801,7 +986,7 @@ function showJob() {
   $("jobTitle").textContent = TITLES[job.kind];
   const marks = { done: "✓", running: "…", failed: "✕", skipped: "–", waiting: "" };
   const known = Object.fromEntries(job.steps.map((s) => [s.step, s]));
-  $("steps").replaceChildren(...(STEPS[job.kind] || []).map(([id, title]) => {
+  $("steps").replaceChildren(...(STEPS[job.kind] || []).filter(([id]) => id !== "plugins" || known[id] || state?.plugins.length).map(([id, title]) => {
     let status = known[id]?.state || "waiting";
     if (status === "running" && !running) status = "failed";
     return node("li", { "data-state": status }, node("b", { "aria-label": status }, marks[status]), title, node("small", {}, known[id]?.note || ""));
@@ -913,7 +1098,7 @@ tabs.forEach((tab, i) => {
 });
 
 $("settings").addEventListener("input", (event) => { if (event.target.dataset.key) touched(); });
-window.addEventListener("beforeunload", (event) => { if (dirty()) event.preventDefault(); });
+window.addEventListener("beforeunload", (event) => { if (dirty() || sending) event.preventDefault(); });
 
 (async function () {
   buildPictureRows();

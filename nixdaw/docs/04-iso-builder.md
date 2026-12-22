@@ -86,6 +86,7 @@ A flake inside a git repository **only sees files that git tracks**. After addin
 | `packages` | `[]` | extra nixpkgs names, for example `"obs-studio"` or `"kdePackages.kdenlive"` |
 | `unfree` | `false` | must be `true` for proprietary packages |
 | `apps` | `[]` | `{ "name": "...", "file": "x.exe" }`, the file taken from `payload/` |
+| `plugins` | `[]` | `{ "name": "...", "file": "x.msi", "sha256": "..." }`, a plug-in installer in `payload/plugins/`. Let the builder fill this in |
 | `iso.compression` | `"release"` | `release` (smaller, slower to build), `fast` |
 
 A misspelled key stops the build with a message naming it.
@@ -99,6 +100,10 @@ A misspelled key stops the build with a message naming it.
 ```
 
 It appears in the Start menu and lives in `/etc/nixdaw/apps/` (read-only). The launcher runs `.exe` files. Installers are not run at build time; run them after boot.
+
+**Add Windows plug-ins in bulk.** In the builder, open **Windows programs** and use **Choose files** (Ctrl+A takes all), **Choose a folder** or drag and drop. Untick what you do not want, then **Add selected**. On DAW-OS, **Install Windows plug-ins** in the Start menu runs the `.exe` and `.msi` installers one after another: [guide 05](05-windows-and-sdk.md#windows-plug-ins-in-bulk).
+
+The files are in `payload/plugins/`, which git ignores, so they are never pushed. Nix finds them by checksum; `scripts/build-iso.sh` and `scripts/test-iso.sh` hand them over. If you run `nix build` yourself, run `python3 tools/studio/pipeline.py plugins` first. The ISO grows by about the size of the installers, and they stay in the Nix store until you clean up.
 
 **Add a Linux program.** Add its name to `packages`. Search names at <https://search.nixos.org/packages>.
 

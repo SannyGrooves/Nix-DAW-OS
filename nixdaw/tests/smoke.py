@@ -144,8 +144,9 @@ def check_tuning(sh, check, profile):
     def priorities():
         return [line.split()[0] for line in sh(threads)[1].splitlines() if "irq/" in line]
 
-    def wait_for(active):
-        sh(f"for i in $(seq 1 30); do {idle} | grep -q '\"active\":{active}' && break; sleep 2; done", 150)
+    def wait_for(active, mode="[a-z]*"):
+        # The service looks every two seconds, so an answer can still be the one from before.
+        sh(f"for i in $(seq 1 30); do {idle} | grep -q '\"active\":{active},\"mode\":\"{mode}\"' && break; sleep 2; done", 150)
         return sh(idle)[1]
 
     rest = "off" if maximum else "auto"  # the setting in which nothing is tuned
@@ -174,10 +175,10 @@ def check_tuning(sh, check, profile):
 
     # By hand, as the desktop user.
     status, _ = sh("nixdaw-dawmode on", 60)
-    out = wait_for("true")
+    out = wait_for("true", "on")
     check("DAW mode can be switched on by hand", status == 0 and '"mode":"on"' in out and '"active":true' in out, out.strip())
     status, _ = sh("nixdaw-dawmode auto", 60)
-    out = wait_for("true" if maximum else "false")
+    out = wait_for("true" if maximum else "false", "auto")
     check("and back to automatic", status == 0 and '"mode":"auto"' in out and f'"active":{"true" if maximum else "false"}' in out, out.strip())
 
     # The ASIO test program stands in for FL Studio, under its file name, through Wine.
@@ -370,6 +371,15 @@ def check_programs(sh, check, profile):
         entry = "/run/current-system/sw/share/applications/nixdaw-" + app["file"].replace(".", "-") + ".desktop"
         status, _ = sh(f"grep -qxF 'Name={app['name']}' {entry} && test -s /etc/nixdaw/apps/{app['file']}")
         check(f"{app['name']} is in the Start menu", status == 0, app["file"])
+    if profile["windows"]["enable"]:
+        _, out = sh("nixdaw-plugins list")
+        try:
+            there = [os.path.basename(e["path"]) for e in json.loads(out.strip().splitlines()[-1])["installers"]]
+        except (ValueError, IndexError):
+            there = None
+        status, _ = sh("(for f in /etc/nixdaw/plugins/*; do [ ! -L \"$f\" ] || test -s \"$f\" || exit 1; done)")
+        check("the plug-in installers are on the image", there == [p["file"] for p in profile["plugins"]] and status == 0,
+              f"{len(there or [])} of {len(profile['plugins'])}")
 
 
 DEFAULTS = {
@@ -388,7 +398,7 @@ def load_profile(path=None):
     with open(path) as f:
         given = json.load(f)
     merged = {key: {**value, **given.get(key, {})} for key, value in DEFAULTS.items()}
-    return {**merged, "apps": given.get("apps", []), "packages": given.get("packages", [])}
+    return {**merged, "apps": given.get("apps", []), "packages": given.get("packages", []), "plugins": given.get("plugins", [])}
 
 
 def main():

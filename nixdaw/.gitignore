@@ -6,3 +6,4 @@ __pycache__/
 hosts/hardware-configuration.nix.bak
 dist/
 .studio/
+payload/plugins/

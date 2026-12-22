@@ -62,6 +62,9 @@ let
     packages = [ ]; # extra nixpkgs attribute names, for example "obs-studio"
     unfree = false;
     apps = [ ]; # { "name": "...", "file": "x.exe" } taken from payload/
+    # Installers of Windows plug-ins, run on DAW-OS: { "name", "file", "sha256" }. The files
+    # stay in payload/plugins/, out of git; tools/studio/pipeline.py hands them to Nix.
+    plugins = [ ];
     iso.compression = "release"; # release (small, slow) | fast (bigger, quick)
   };
 
@@ -143,4 +146,11 @@ assert check (builtins.isList p.apps && lib.all (
     && matches "[A-Za-z0-9][A-Za-z0-9._-]{0,63}\\.[eE][xX][eE]" a.file
 ) p.apps) "each app needs a name (letters, digits, space . _ + -) and an .exe file without spaces";
 assert check (lib.allUnique (map (a: lib.toLower a.file) p.apps)) "two apps use the same file";
+assert check (builtins.isList p.plugins && lib.all (
+  a: builtins.isAttrs a && lib.attrNames a == [ "file" "name" "sha256" ]
+    && matches "[A-Za-z0-9][A-Za-z0-9 ._+()-]{0,79}" a.name
+    && matches "[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.([eE][xX][eE]|[mM][sS][iI])" a.file
+    && matches "[0-9a-f]{64}" a.sha256
+) p.plugins) "each plug-in installer needs a name, an .exe or .msi file without spaces, and its sha256";
+assert check (lib.allUnique (map (a: lib.toLower a.file) p.plugins)) "two plug-in installers use the same file";
 p

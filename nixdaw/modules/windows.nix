@@ -79,6 +79,35 @@ let
       categories = [ "Utility" ];
     }
   ) profile.apps;
+
+  pluginInstaller = pkgs.callPackage ../pkgs/plugin-installer { };
+  # Nix knows these files by their checksum. The builder puts them in the store before a build,
+  # so they are never in git: they are large, and most may not be passed on.
+  pluginFile =
+    item:
+    pkgs.runCommandLocal item.file
+      {
+        outputHashMode = "flat";
+        outputHashAlgo = "sha256";
+        outputHash = item.sha256;
+        allowSubstitutes = true; # daw-os-install takes it from the running image
+      }
+      ''
+        echo "plug-in installer ${item.file} is missing: build with the ISO builder or scripts/build-iso.sh"
+        exit 1
+      '';
+  pluginFiles = pkgs.linkFarm "nixdaw-plugins" (
+    map (item: {
+      name = item.file;
+      path = pluginFile item;
+    }) profile.plugins
+    ++ [
+      {
+        name = "names.json";
+        path = pkgs.writeText "names.json" (builtins.toJSON (map (item: { inherit (item) name file; }) profile.plugins));
+      }
+    ]
+  );
 in
 lib.mkIf profile.windows.enable {
   fonts.packages = [ selawik ];
@@ -90,6 +119,15 @@ lib.mkIf profile.windows.enable {
     nixdawWine
     wineOpen
     pkgs.winetricks
+    pluginInstaller
+    (pkgs.makeDesktopItem {
+      name = "nixdaw-plugin-installer";
+      desktopName = "Install Windows plug-ins";
+      comment = "Run many .exe and .msi plug-in installers, one after another";
+      exec = "${pluginInstaller}/bin/nixdaw-plugin-installer";
+      icon = "system-software-install";
+      categories = [ "AudioVideo" "Audio" ];
+    })
     pkgs.wineasio # for wineasio-settings, the driver's settings window
   ]
   ++ launchers
@@ -104,7 +142,8 @@ lib.mkIf profile.windows.enable {
       name = "nixdaw/apps/${app.file}";
       value.source = ../payload + "/${app.file}";
     }) profile.apps
-  );
+  )
+  // lib.optionalAttrs (profile.plugins != [ ]) { "nixdaw/plugins".source = pluginFiles; };
 
   # Let "./program.exe" start in Wine.
   boot.binfmt.registrations.windows-exe = {

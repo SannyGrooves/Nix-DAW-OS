@@ -15,6 +15,8 @@ class BuildScript(unittest.TestCase):
         root = Path(self.tmp.name)
         (root / "scripts").mkdir()
         shutil.copy(SCRIPT, root / "scripts")
+        shutil.copytree(SCRIPT.parents[1] / "tools/studio", root / "tools/studio", ignore=shutil.ignore_patterns("tests", "__pycache__"))
+        (root / "profile.json").write_text('{"schema": 1}')
         self.bin, self.out, self.root = root / "bin", root / "out", root
         self.bin.mkdir()
         self.fake("nix", "mkdir -p result-iso/iso && printf 'an image' > result-iso/iso/demo-1.0.iso")

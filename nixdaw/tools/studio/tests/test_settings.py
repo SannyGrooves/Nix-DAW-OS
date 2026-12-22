@@ -1,4 +1,5 @@
 """Settings, programs, package search, history and sharing. No Nix and no network."""
+import hashlib
 import io
 import json
 import re
@@ -7,6 +8,7 @@ import tempfile
 import threading
 import time
 import unittest
+import unittest.mock
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -47,6 +49,13 @@ class Rules(unittest.TestCase):
             section, _, key = path.partition(".")
             profile = rules.merge(rules.DEFAULTS, {section: {key: wrong}} if key else {section: wrong})
             self.assertEqual(list(rules.validate(profile)), [path], f"{path} = {wrong!r}")
+
+    def test_plug_in_installers_need_a_safe_name_file_and_checksum(self):
+        good = {"name": "Surge XT (64)", "file": "surge.exe", "sha256": "0a" * 32}
+        self.assertIsNone(rules.plugins([good, {**good, "file": "verb.MSI"}]))
+        for bad in [{"file": "../x.exe"}, {"file": "x.zip"}, {"file": "a b.exe"}, {"name": "a\"b"}, {"name": ""}, {"sha256": "x"}, {"sha256": None}, {"size": 1}]:
+            self.assertIsNotNone(rules.plugins([{**good, **bad}]), bad)
+        self.assertIsNotNone(rules.plugins([good, {**good, "file": "SURGE.exe"}]))
 
     def test_a_section_that_is_no_section(self):
         self.assertIn("audio", rules.validate({"audio": 5}))
@@ -129,6 +138,53 @@ class Tool(unittest.TestCase):
     def test_removing_a_file_outside_the_list_is_refused(self):
         self.assertEqual(self.ask("DELETE", "/api/payload", file="../profile.json")[0], 400)
         self.assertTrue((self.root / "profile.json").exists())
+
+    def plugin(self, body, name="Synth", file="setup.exe"):
+        return self.ask("POST", "/api/plugins", body, name=name, file=file)
+
+    def test_many_installers_with_the_same_name(self):
+        self.assertEqual(self.plugin(EXE + b"1"), (200, {"file": "setup.exe", "already": False}))
+        self.assertEqual(self.plugin(EXE + b"2")[1]["file"], "setup-2.exe")
+        self.assertEqual(self.plugin(EXE + b"1", "Again", "other.exe"), (200, {"file": None, "already": True}))
+        self.assertEqual(self.plugin(studio.MSI + b"x", "Verb", "verb.msi")[0], 200)
+        shown = self.ask("GET", "/api/state")[1]["plugins"]
+        self.assertEqual([(p["file"], p["present"]) for p in shown], [("setup.exe", True), ("setup-2.exe", True), ("verb.msi", True)])
+        self.assertEqual(self.saved()["plugins"][0], {"name": "Synth", "file": "setup.exe", "sha256": hashlib.sha256(EXE + b"1").hexdigest()})
+        self.assertEqual(self.ask("POST", "/api/plugins/remove", {"files": ["setup.exe", "verb.msi"]})[0], 200)
+        self.assertEqual([p.name for p in (self.root / "payload/plugins").iterdir()], ["setup-2.exe"])
+        self.assertEqual([p["file"] for p in self.saved()["plugins"]], ["setup-2.exe"])
+
+    def test_refused_installers_leave_nothing_behind(self):
+        before = self.saved()
+        for body, file in [(b"#!/bin/sh", "x.exe"), (EXE, "x.msi"), (studio.MSI, "x.exe"), (EXE, "../x.exe"), (EXE, "x.zip")]:
+            self.assertEqual(self.plugin(body, file=file)[0], 400, file)
+        for files in [["../../profile.json"], [], "x", None]:
+            self.assertEqual(self.ask("POST", "/api/plugins/remove", {"files": files})[0], 400)
+        self.assertEqual(self.ask("PUT", "/api/profile", {"plugins": []})[0], 400)
+        self.assertEqual(self.saved(), before)
+        self.assertFalse((self.root / "payload/plugins").exists())
+        self.assertEqual(list((self.root / ".studio").iterdir()), [])
+
+    def test_an_upload_that_does_not_fit_on_the_disk(self):
+        with unittest.mock.patch.object(studio.pipeline, "free", return_value=1000):
+            status, answer = self.plugin(EXE)
+        self.assertEqual((status, list(answer["errors"])), (400, ["file"]))
+
+    def test_installers_stay_out_of_git_and_of_the_settings_zip(self):
+        self.plugin(EXE)
+        subprocess.run(["git", "init", "-q", self.root], check=True)
+        (self.root / ".gitignore").write_text((REPO / ".gitignore").read_text())
+        self.server.project.track()
+        listed = subprocess.run(["git", "-C", self.root, "ls-files"], capture_output=True, text=True).stdout
+        self.assertIn("profile.json", listed)
+        self.assertNotIn("setup.exe", listed)
+        packed = self.ask("GET", "/api/settings.zip")[1]
+        with zipfile.ZipFile(io.BytesIO(packed)) as archive:
+            self.assertEqual((archive.namelist(), "plugins" in json.loads(archive.read("profile.json"))), (["profile.json"], False))
+        self.assertEqual(self.ask("POST", "/api/import", packed)[0], 200)
+        self.assertEqual(self.saved()["plugins"][0]["file"], "setup.exe")
+        (self.root / "payload/plugins/setup.exe").unlink()
+        self.assertIn("installer setup.exe is missing", " ".join(self.ask("GET", "/api/state")[1]["warnings"]))
 
     def test_settings_zip_round_trip(self):
         self.ask("POST", "/api/payload", EXE, name="My Synth", file="synth.exe")

@@ -77,3 +77,16 @@ These are not the SDK's full Python test suite, which needs real Windows. Wine n
 - Screen readers: the SDK's automation bridge stays off on Wine (one function missing).
 - Windows drivers, anti-cheat systems and copy protection that needs a Windows kernel do not work on Wine.
 - Microsoft fonts are not included and must not be put into an image you share.
+
+## Windows plug-ins in bulk
+
+**Install Windows plug-ins** in the Start menu lists the installers that the ISO builder put on the image. **Add files** takes others, for example from a USB stick. Tick the ones you want, or **Select all**, and press **Install**.
+
+- **Where:** for Linux music programs they go in `~/.wine-vst`, and yabridge makes them visible to Ardour and others. For Windows music programs they go in `~/.wine`.
+- **Without questions:** Inno Setup, NSIS and `.msi` installers run with their standard choices, and their licence terms are accepted for you. Other installers show their own window. Untick it to see every window.
+- **Skip this one** stops an installer that hangs and goes on with the next.
+- In a terminal: `nixdaw-plugins install --all`, or `nixdaw-plugins install file.exe file.msi`.
+
+They are not installed while the ISO is built: installers need a desktop, and many tie the plug-in to the computer it runs on. On the live ISO an installed plug-in is gone after a restart, so install DAW-OS on a disk first.
+
+What does not work: 32-bit plug-ins with yabridge, installers that need other files next to them (`setup-1.bin`, `.cab`), and some copy protection and licence managers. In a test with the same versions of Wine and yabridge as on the image, Surge XT 1.3.4, ChowMatrix 1.3.0 and two small test installers installed without questions, and yabridge set up Surge XT and ChowMatrix. Playing them in a music program was not tested.

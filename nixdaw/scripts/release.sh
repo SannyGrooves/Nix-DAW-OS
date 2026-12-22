@@ -29,6 +29,11 @@ mkdir -p "$part/tests"
 part=$(realpath "$part")
 
 echo "== Build"
+python3 - <<'PY'
+import json, sys
+if json.load(open("profile.json")).get("plugins"):
+    sys.exit("profile.json lists plug-in installers. Most may not be passed on, so remove them before a public release.")
+PY
 "${nix[@]}" build .#iso -o result-iso
 iso=$(readlink -f result-iso/iso/*.iso)
 file=$(basename "$iso")

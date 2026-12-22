@@ -75,11 +75,12 @@ Built and run on Linux, in an emulator without hardware virtualisation.
 
 | Check | Result |
 | --- | --- |
-| Full start test of the image: desktop, sound, Wine, low-latency settings, DAW mode, ASIO test program, shortcuts, Latency Checker, services | 64 passed, 1 failed: Win+I did not open Settings in the last run, because the screen had gone black just before. See known problem 5 in [development-prompt.md](development-prompt.md) |
+| Full start test of the image: desktop, sound, Wine, low-latency settings, DAW mode, ASIO test program, shortcuts, Latency Checker, services | On GitHub's machines (KVM), 22 December 2026: 64 passed, 1 failed because the test looked too early; the test is repaired. In a slow emulator the desktop went black twice: see known problem 5 in [development-prompt.md](development-prompt.md) |
 | Export through the ISO DAW Builder, with its quick start test | 23 of 23 passed, checksum matched |
 | The ISO on a computer that starts through BIOS | 23 of 23 passed |
 | `daw-os-install`: refuses a wrong answer and the disc it runs from; installs; the disk starts through UEFI and BIOS; the new user signs in | passed. The copying itself was run on a virtual disk outside the live ISO, because the emulator was too slow |
 | An update that cannot start | the PC restarted by itself and was back on the old version after three attempts (UEFI) |
+| Plug-in installers in bulk: Surge XT, ChowMatrix and two small test installers, with the same Wine and yabridge as on the image | all four installed without questions; yabridge set up Surge XT and ChowMatrix. Not played in a music program |
 | Windows installer | its logic passed in PowerShell 7 with a stand-in for WSL; **not run on Windows** |
 | Unit tests: builder, both installers, DAW mode, Latency Checker, software list | pass |
 | A real PC, audio hardware and latency, commercial DAWs, Windows 11 or WSL, the realtime kernel | **not tested** |

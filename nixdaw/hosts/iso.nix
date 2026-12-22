@@ -1,0 +1,81 @@
+# The live ISO.
+{ config, lib, pkgs, profile, flakeSelf, modulesPath, ... }:
+{
+  imports = [ (modulesPath + "/installer/cd-dvd/installation-cd-graphical-base.nix") ];
+
+  isoImage.edition = profile.name;
+  image.baseName = lib.mkForce "${profile.branding.fileName}-${profile.branding.version}-x86_64";
+
+  # Boot menu text, disc label and boot screens.
+  isoImage.volumeID = profile.branding.volumeId;
+  isoImage.appendToMenuLabel = lib.optionalString (profile.branding.menuLabel != "") " ${profile.branding.menuLabel}";
+  isoImage.grubTheme = "${config.daw.branding.assets}/grub-theme";
+  isoImage.efiSplashImage = "${config.daw.branding.assets}/grub-theme/background.png";
+  isoImage.splashImage = "${config.daw.branding.assets}/isolinux.png";
+  isoImage.syslinuxTheme = ''
+    MENU TITLE ${profile.branding.name}
+    MENU RESOLUTION 800 600
+    MENU CLEAR
+    MENU ROWS 6
+    MENU VSHIFT 11
+    MENU WIDTH 60
+    MENU HSHIFT 19
+    MENU MARGIN 2
+    MENU CMDLINEROW -4
+    MENU TIMEOUTROW -3
+    MENU TABMSGROW  -2
+    MENU HELPMSGROW -1
+    MENU HELPMSGENDROW -1
+
+    #                                FG:AARRGGBB  BG:AARRGGBB   shadow
+    MENU COLOR BORDER       30;44      #00000000    #00000000   none
+    MENU COLOR SCREEN       37;40      #FFC7CFDD    #00000000   none
+    MENU COLOR TABMSG       31;40      #80C7CFDD    #00000000   none
+    MENU COLOR TIMEOUT      1;37;40    #FFFFFFFF    #00000000   none
+    MENU COLOR TIMEOUT_MSG  37;40      #FFC7CFDD    #00000000   none
+    MENU COLOR CMDMARK      1;36;40    #FFC7CFDD    #00000000   none
+    MENU COLOR CMDLINE      37;40      #FFFFFFFF    #00000000   none
+    MENU COLOR TITLE        1;36;44    #FFFFFFFF    #00000000   none
+    MENU COLOR UNSEL        37;44      #FFC7CFDD    #00000000   none
+    MENU COLOR SEL          7;37;40    #FFFFFFFF    #FF${lib.substring 1 6 profile.theme.accent}   std
+  '';
+  isoImage.squashfsCompression =
+    if profile.iso.compression == "fast" then
+      "zstd -Xcompression-level 3"
+    else
+      "zstd -Xcompression-level 19";
+
+  services.displayManager = {
+    plasma-login-manager.enable = true;
+    autoLogin = {
+      enable = true;
+      user = "nixos";
+    };
+  };
+  programs.kde-pim.enable = false;
+
+  users.users.nixos.extraGroups = [ "audio" ];
+
+  # A live session must not lock or blank itself: its user has no password, and a
+  # screen that turns off in the middle of a take or an install looks like a crash.
+  environment.etc."xdg/kscreenlockerrc".text = ''
+    [Daemon]
+    Autolock=false
+    LockOnResume=false
+  '';
+  environment.etc."xdg/powerdevilrc".text = ''
+    [AC][Display]
+    DimDisplayWhenIdle=false
+    TurnOffDisplayWhenIdle=false
+
+    [AC][SuspendAndShutdown]
+    AutoSuspendAction=0
+  '';
+
+  # The base ISO profile enables guest agents for several hypervisors. The Xen one
+  # fails on every other machine and leaves a red "failed unit" behind.
+  services.xe-guest-utilities.enable = lib.mkForce false;
+
+  # The ISO carries its own source, so an installed system can start from it.
+  environment.etc."nixdaw/flake".source = flakeSelf;
+}

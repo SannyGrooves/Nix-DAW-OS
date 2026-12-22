@@ -1,10 +1,93 @@
 # DAW-OS
 
+A NixOS system for music production that you build yourself: low-latency audio, a desktop with a centred taskbar, Wine for Windows programs, and a tool that puts your name on it and exports a bootable ISO.
+
+![The DAW-OS desktop with its Start menu open](site/img/desktop.jpg)
+
+> **Early project.** The image builds and boots in an emulator. It has not been tried on a real PC, with real audio hardware or with a commercial DAW.
+
+This repository holds two things:
+
+| Folder | What it is |
+| --- | --- |
+| [`nixdaw/`](nixdaw/) | **A working first version.** Source code you can build into an ISO today |
+| [`docs/`](docs/), [`features.md`](features.md) | **The design** of the larger system, including a Windows NT layer in the kernel that the working version does not have |
+
+## Quick start
+
+You need Nix with flakes, on Linux or in Ubuntu on Windows 11 through WSL ([setup guide](nixdaw/docs/01-setup-windows11.md)). The first build downloads several gigabytes.
+
+```bash
+git clone https://github.com/SannyGrooves/Nix-DAW-OS
+cd Nix-DAW-OS/nixdaw
+scripts/studio.sh        # open the address it prints, brand the system, export
+scripts/build-iso.sh     # or build straight away into ./dist
+```
+
+Write the ISO to a USB stick with Rufus (*DD Image* mode) or balenaEtcher, turn Secure Boot off and boot from it. Read the setup guide first if the PC uses BitLocker.
+
+## Branding tool
+
+![The branding tool](site/img/studio.jpg)
+
+A local web page that edits `profile.json` and the `branding/` folder. It sets:
+
+| Setting | Where you see it |
+| --- | --- |
+| System name, version, menu word | Boot menu, start-up files, About page |
+| Logo | Boot menu, start-up screen, Start button, About page |
+| Wallpaper, boot menu picture | Desktop, boot menu |
+| Accent colour, dark or light | Boot menu highlight, desktop |
+| Disc label, ISO file name, computer name | The USB stick, the exported file, the network |
+
+**Check settings** catches mistakes without building. **Export bootable ISO** builds the image, copies it to a folder you choose and writes its SHA-256 beside it. The tool listens on `127.0.0.1` only, needs the token in the address it prints, and publishes nothing.
+
+| Default brand | The same project exported as "Night Shift" |
+| --- | --- |
+| ![DAW-OS boot menu](site/img/boot-menu.jpg) | ![Night Shift boot menu](site/img/custom-boot.jpg) |
+
+## Architecture
+
+```mermaid
+flowchart TB
+  programs["<b>Programs</b><br/>Ardour, Carla, qpwgraph, LSP, Calf, Surge XT<br/>Windows programs you add"]
+  windows["<b>Windows support</b><br/>Wine 11, WineASIO, yabridge<br/>.exe files start through binfmt_misc"]
+  desktop["<b>Desktop</b><br/>KDE Plasma 6, centred taskbar, your branding"]
+  services["<b>System services</b><br/>PipeWire for ALSA, PulseAudio and JACK<br/>DAW mode, which tunes the machine while a DAW runs"]
+  kernel["<b>Linux 6.18, the stock NixOS build</b><br/>preempt=full, threadirqs, rcu_nocbs=all<br/>ntsync and a small example module"]
+  hardware["<b>PC and audio interface</b>"]
+
+  programs -- "Windows programs" --> windows
+  programs -- "Linux programs" --> services
+  windows --> services
+  desktop --> services
+  services --> kernel
+  kernel --> hardware
+```
+
+More diagrams (build pipeline, boot, audio path, folder layout) are in [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## What was checked in the working version
+
+Built and run on Linux, in an emulator without hardware virtualisation.
+
+| Check | Result |
+| --- | --- |
+| Boot test of the built ISO: boot, kernel, desktop, PipeWire, Wine, low-latency settings, DAW mode, ASIO test program, keyboard shortcuts, branding, no failed services | 45 of 45 passed (one start-up screen timeout caused by slow emulation is ignored) |
+| Export of a differently branded ISO from the tool's page | checksum matched; its boot menu and start-up screen showed the new brand |
+| Legacy BIOS boot menu | appears; nothing beyond the menu was checked |
+| Unit tests for the branding tool and DAW mode | pass |
+| A real PC, audio hardware and latency, commercial DAWs, Windows 11 or WSL, installing to disk, Secure Boot | **not tested** |
+
+A marketing page is in [`site/`](site/index.html). Open `site/index.html` in a browser.
+
+## Design documents
+
 DAW-OS is a NixOS system with three additions: a Windows NT layer beside the Linux kernel, the ability to run Impossible SDK (Windows x64) programs, and a desktop that looks and behaves like Windows 11. It is made for music production, so low-latency audio is part of the base system.
 
 These documents describe how to build it. They were written on 22 December 2026 from the sources listed below.
 
-## Read in this order
+### Read in this order
 
 | Document | What it answers |
 | --- | --- |
@@ -18,14 +101,14 @@ These documents describe how to build it. They were written on 22 December 2026 
 | [features.md](features.md) | What must the graphical ISO builder tool do? |
 | [development-prompt.md](development-prompt.md) | What does an AI coding agent build, phase by phase? Includes the audio, performance and legacy hardware requirements |
 
-## The four decisions behind the design
+### The four decisions behind the design
 
 1. **Linux stays the kernel. Impossible OS is added to it, not ported over it.** Linux already has a multi-core scheduler, TCP, USB, GPU drivers and writable NTFS, which Impossible OS lacks or has in part. Only what Linux has no equivalent for becomes new code.
 2. **New kernel code is one loadable module, `impossible.ko`.** The kernel itself stays the cached NixOS build, so a change to the NT layer compiles in seconds instead of an hour.
 3. **Windows programs run through Wine first.** Wine already exports the functions the SDK asks for, and Linux already has Wine's kernel part (`ntsync`). `impossible.ko` takes over a service only when it does something Wine cannot.
 4. **No code is copied from the Impossible OS kernel into the Linux kernel.** Impossible OS is GPL-3.0-only and Linux is GPL-2.0-only. See [licences](docs/01-architecture.md#licences).
 
-## What was tested for these documents
+### What was tested for these documents
 
 The code in the documents is complete, and each block starts with the path of the file it belongs to. It was run on a Linux machine without hardware virtualisation:
 
@@ -40,7 +123,7 @@ The code in the documents is complete, and each block starts with the path of th
 | Starting an `.exe` by name through `binfmt_misc` | evaluates; not run |
 | Writing to USB, Secure Boot, and any real hardware | not tested |
 
-## Sources
+### Sources
 
 | Source | Version read |
 | --- | --- |
@@ -49,3 +132,7 @@ The code in the documents is complete, and each block starts with the path of th
 | [SannyGrooves/impossible-os](https://github.com/SannyGrooves/impossible-os) | `a910e4378`, the PDF's commit |
 | [SannyGrooves/ImpossibleSDK](https://github.com/SannyGrooves/ImpossibleSDK) | `f1ee894a`, newer than the PDF |
 | [SannyGrooves/Nix-DAW](https://github.com/SannyGrooves/Nix-DAW) | `6aca0a67`; a copy of nixpkgs 27.05 (in development). No DAW-OS changes were found in it. The documents pin the older commit `23bf3288`, for [this reason](docs/02-kernel.md#updating-the-tree) |
+
+## Trademarks
+
+DAW-OS is not affiliated with or endorsed by Microsoft, Image-Line, Ableton, Steinberg, Cockos or the NixOS Foundation. Product names belong to their owners. No commercial DAW and no Microsoft artwork or fonts are included.

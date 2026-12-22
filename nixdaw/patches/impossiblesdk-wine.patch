@@ -1,0 +1,78 @@
+diff -ru a/abi/tiers.json b/abi/tiers.json
+--- a/abi/tiers.json	2026-12-22 02:04:18.976562862 +0100
++++ b/abi/tiers.json	2026-12-22 02:04:18.978458067 +0100
+@@ -39,7 +39,7 @@
+           "GetSystemInfo",
+           "GetSystemTimeAsFileTime",
+           "FileTimeToSystemTime",
+-          "SystemTimeToTzSpecificLocalTimeEx",
++          "SystemTimeToTzSpecificLocalTime", "SystemTimeToTzSpecificLocalTimeEx",
+           "HeapAlloc",
+           "HeapFree",
+           "HeapReAlloc",
+diff -ru a/samples/gallery/main.c b/samples/gallery/main.c
+--- a/samples/gallery/main.c	2026-12-22 02:04:18.985600662 +0100
++++ b/samples/gallery/main.c	2026-12-22 02:04:18.989600662 +0100
+@@ -355,7 +355,8 @@
+     /* Match the hosted reference's explicit family without relying on installed fonts. */
+     bool loaded = st->caption_probe
+         ? im_win_fonts_find_family_in_dir(L"fonts", "Selawik", &st->font_buf)
+-        : im_win_fonts_find_family("Segoe UI", &st->font_buf) || im_win_fonts_find_family("Consolas", &st->font_buf);
++        : im_win_fonts_find_family("Segoe UI", &st->font_buf) || im_win_fonts_find_family("Consolas", &st->font_buf)
++          || im_win_fonts_find_family("Selawik", &st->font_buf); /* Wine has neither Windows font */
+     if (loaded) {
+         if (im_font_init_face(&st->font, st->font_buf.data, st->font_buf.size, st->font_buf.face_index)) {
+             st->has_font = true;
+diff -ru a/samples/window/main.c b/samples/window/main.c
+--- a/samples/window/main.c	2026-12-22 02:04:19.008274042 +0100
++++ b/samples/window/main.c	2026-12-22 02:04:23.999259974 +0100
+@@ -47,7 +47,8 @@
+ static void ensure_sample_ui(state *at) {
+     if (!at->has_font) {
+         if (im_win_fonts_find_family("Segoe UI", &at->font_buf) ||
+-            im_win_fonts_find_family("Consolas", &at->font_buf)) {
++            im_win_fonts_find_family("Consolas", &at->font_buf) ||
++            im_win_fonts_find_family("Selawik", &at->font_buf)) { /* Wine has neither Windows font */
+             if (im_font_init_face(&at->font, at->font_buf.data, at->font_buf.size, at->font_buf.face_index)) {
+                 at->has_font = true;
+             } else {
+diff -ru a/src/thread.c b/src/thread.c
+--- a/src/thread.c	2026-12-22 02:04:18.967205131 +0100
++++ b/src/thread.c	2026-12-22 02:04:18.969228428 +0100
+@@ -145,6 +145,7 @@
+ __declspec(dllimport) im_win_dword GetLastError(void);
+ __declspec(dllimport) im_win_bool FileTimeToSystemTime(const im_win_filetime *ft, im_win_systemtime *utc);
+ __declspec(dllimport) im_win_bool SystemTimeToTzSpecificLocalTimeEx(const im_win_zone *zone, const im_win_systemtime *utc, im_win_systemtime *local);
++__declspec(dllimport) im_win_bool SystemTimeToTzSpecificLocalTime(const void *zone, const im_win_systemtime *utc, im_win_systemtime *local);
+ __declspec(dllimport) void GetSystemTimeAsFileTime(im_win_filetime *ft);
+ __declspec(dllimport) im_win_bool QueryPerformanceCounter(im_win_large_int *cnt);
+ __declspec(dllimport) im_win_bool QueryPerformanceFrequency(im_win_large_int *freq);
+@@ -411,23 +412,23 @@
+ 
+ /* Intercept each call at the host boundary, preserving the private import names elsewhere. */
+ #pragma push_macro("GetSystemTimeAsFileTime")
+-#pragma push_macro("SystemTimeToTzSpecificLocalTimeEx")
++#pragma push_macro("SystemTimeToTzSpecificLocalTime")
+ #undef GetSystemTimeAsFileTime
+-#undef SystemTimeToTzSpecificLocalTimeEx
++#undef SystemTimeToTzSpecificLocalTime
+ #define GetSystemTimeAsFileTime im_test_filetime
+-#define SystemTimeToTzSpecificLocalTimeEx im_test_local_time
++#define SystemTimeToTzSpecificLocalTime im_test_local_time
+ #endif
+ static bool im_os_local_time(im_calendar_time *date) {
+     im_win_filetime ft;
+     im_win_systemtime utc, local;
+     GetSystemTimeAsFileTime(&ft);
+-    if (!FileTimeToSystemTime(&ft, &utc) || !SystemTimeToTzSpecificLocalTimeEx(NULL, &utc, &local)) return false;
++    if (!FileTimeToSystemTime(&ft, &utc) || !SystemTimeToTzSpecificLocalTime(NULL, &utc, &local)) return false;
+     *date = (im_calendar_time){local.year, local.month, local.day, local.hour, local.minute, local.second,
+                                local.milliseconds};
+     return true;
+ }
+ #ifdef IM_THREADING_TEST_HOOKS
+-#pragma pop_macro("SystemTimeToTzSpecificLocalTimeEx")
++#pragma pop_macro("SystemTimeToTzSpecificLocalTime")
+ #pragma pop_macro("GetSystemTimeAsFileTime")
+ #endif
+ 

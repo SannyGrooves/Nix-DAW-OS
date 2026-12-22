@@ -1,0 +1,12 @@
+{
+  imports = [
+    ./base.nix
+    ./branding.nix
+    ./kernel.nix
+    ./audio.nix
+    ./performance.nix
+    ./windows.nix
+    ./desktop.nix
+    ./impossible.nix
+  ];
+}

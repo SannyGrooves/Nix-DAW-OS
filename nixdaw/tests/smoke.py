@@ -1,0 +1,383 @@
+#!/usr/bin/env python3
+"""Boot the test ISO in QEMU (UEFI), check the system through the serial console, take screenshots.
+
+    python3 tests/smoke.py result/iso/NAME.iso --ovmf DIR [--qemu PATH] [--out DIR]
+
+Use the ISO from `nix build .#iso-test`: only that one has a serial console.
+Uses the Python standard library only.
+"""
+
+import argparse
+import codecs
+import json
+import os
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+
+
+class Serial:
+    def __init__(self, path, log):
+        self.sock = socket.socket(socket.AF_UNIX)
+        self.sock.connect(path)
+        self.sock.settimeout(1)
+        self.buf = ""
+        # A serial line delivers a byte or two at a time; do not decode half a character.
+        self.decoder = codecs.getincrementaldecoder("utf-8")("replace")
+        self.log = open(log, "w", encoding="utf-8", errors="replace")
+
+    def read_until(self, pattern, timeout):
+        end = time.time() + timeout
+        while time.time() < end:
+            m = re.search(pattern, self.buf)
+            if m:
+                out, self.buf = self.buf[: m.end()], self.buf[m.end() :]
+                return out
+            try:
+                raw = self.sock.recv(4096)
+            except TimeoutError:
+                continue
+            if not raw:
+                raise RuntimeError("QEMU closed the serial line")
+            data = self.decoder.decode(raw)
+            self.log.write(data)
+            self.log.flush()
+            self.buf += data
+        raise TimeoutError(f"no {pattern!r} within {timeout}s")
+
+    def send(self, text):
+        # The guest UART has a small buffer; feed it in pieces.
+        data = text.encode()
+        for i in range(0, len(data), 32):
+            self.sock.sendall(data[i : i + 32])
+            time.sleep(0.05)
+
+    def run(self, command, timeout=120):
+        """Run a shell command; return (exit status, output)."""
+        self.counter = getattr(self, "counter", 0) + 1
+        tag = f"@@{self.counter}@@"
+        # The tag is split in the typed line, so the echo of the command never matches it.
+        self.buf = ""
+        self.send(f"{{ {command} ; }} 2>&1; echo \"@\"\"@{self.counter}@@:$?\"\n")
+        out = self.read_until(re.escape(tag) + r":(\d+)", timeout)
+        status = int(out.rsplit(":", 1)[1])
+        body = out[: out.rfind(tag)]
+        body = re.sub(r"\x1b\[[0-9;?]*[a-zA-Z]|\x1b\][^\x07]*\x07|\r", "", body)
+        return status, body.strip("\n")
+
+
+class Qmp:
+    def __init__(self, path):
+        self.sock = socket.socket(socket.AF_UNIX)
+        self.sock.connect(path)
+        self.file = self.sock.makefile("r")
+        self.file.readline()
+        self.cmd("qmp_capabilities")
+
+    def cmd(self, name, **arguments):
+        self.sock.sendall((json.dumps({"execute": name, "arguments": arguments}) + "\n").encode())
+        while True:
+            reply = json.loads(self.file.readline())
+            if "return" in reply or "error" in reply:
+                return reply
+
+    def screenshot(self, path):
+        self.cmd("screendump", filename=os.path.abspath(path), format="png")
+
+    def keys(self, *names):
+        self.cmd("send-key", keys=[{"type": "qcode", "data": n} for n in names])
+
+
+def check_tuning(sh, check):
+    """The low-latency settings, the ASIO driver and DAW mode (modules/performance.nix)."""
+    _, out = sh("cat /proc/cmdline")
+    check("low-latency boot settings", all(w in out.split() for w in ("threadirqs", "preempt=full", "rcu_nocbs=all")), out.strip())
+
+    _, out = sh("sysctl -n vm.swappiness vm.compaction_proactiveness | tr '\\n' ' '")
+    check("memory settings", out.split()[-2:] == ["10", "0"], out.strip())
+
+    idle = "nixdaw-dawmode status | tr -d ' \\n'"
+    status, out = sh(f"systemctl is-active nixdaw-dawmode; {idle}", 120)
+    check("DAW mode service runs and waits", status == 0 and '"active":false' in out, " ".join(out.split()))
+
+    # What the settings look like now, to compare after DAW mode.
+    threads = "ps -eLo rtprio=,comm= | grep -E 'irq/[0-9]+-.*(snd|xhci|ehci)'"
+    latency = "sudo od -An -td4 /dev/cpu_dma_latency"
+
+    def priorities():
+        return [line.split()[0] for line in sh(threads)[1].splitlines() if "irq/" in line]
+
+    def wait_for(active):
+        sh(f"for i in $(seq 1 30); do {idle} | grep -q '\"active\":{active}' && break; sleep 2; done", 150)
+        return sh(idle)[1]
+
+    before = priorities()
+    check("sound interrupt threads exist", bool(before) and "90" not in before, " ".join(before))
+
+    # A program called "reaper" stands in for REAPER.
+    # The copy is read-only, so a second run on the same machine has to remove it first.
+    sh("rm -f /tmp/reaper; cp $(readlink -f $(command -v bash)) /tmp/reaper && systemd-run --user --collect --unit=fake-reaper /tmp/reaper -c 'sleep 900; true'", 120)
+    out = wait_for("true")
+    check("a program called reaper switches DAW mode on", '"active":true' in out and '"REAPER"' in out, out.strip())
+    now = priorities()
+    check("sound interrupts run at priority 90", bool(now) and set(now) == {"90"}, " ".join(now))
+    _, out = sh(latency)
+    check("deep sleep is held off", out.split()[-1:] == ["10"], out.strip())
+
+    sh("systemctl --user stop fake-reaper", 120)
+    out = wait_for("false")
+    check("DAW mode switches off when it closes", '"active":false' in out, out.strip())
+    check("interrupt priorities are put back", priorities() == before, " ".join(priorities()))
+    _, out = sh(latency)
+    check("sleep limit is released", out.split()[-1:] != ["10"], out.strip())
+
+    # By hand, as the desktop user.
+    status, _ = sh("nixdaw-dawmode on", 60)
+    out = wait_for("true")
+    check("DAW mode can be switched on by hand", status == 0 and '"mode":"on"' in out and '"active":true' in out, out.strip())
+    status, _ = sh("nixdaw-dawmode auto", 60)
+    out = wait_for("false")
+    check("and back to automatic", status == 0 and '"mode":"auto"' in out and '"active":false' in out, out.strip())
+
+    # The ASIO test program stands in for FL Studio, under its file name, through Wine.
+    status, _ = sh("test -e /etc/nixdaw-test/asio-probe.exe")
+    if status != 0 or sh("command -v nixdaw-wine")[0] != 0:
+        return
+    # The first Wine program creates the Wine folder, which takes minutes without KVM.
+    # Do that first, so the waits below are only for the test program.
+    sh("WINEDEBUG=-all WINEDLLOVERRIDES=mscoree,mshtml= nixdaw-wine --version", 900)
+    status, _ = sh("test -e ~/.wine/.nixdaw-wineasio")
+    check("WineASIO is registered in the Wine folder", status == 0)
+
+    sh("rm -f /tmp/probe.log; cp /etc/nixdaw-test/asio-probe.exe /tmp/FL64.exe && chmod 755 /tmp/FL64.exe && systemd-run --user --collect --unit=fake-fl "
+       "--property=StandardOutput=file:/tmp/probe.log --setenv=WINEDEBUG=-all --setenv=WINEDLLOVERRIDES=mscoree,mshtml= "
+       "/run/current-system/sw/bin/nixdaw-wine /tmp/FL64.exe 90", 120)
+    status, out = sh("for i in $(seq 1 100); do grep -q 'probe: ' /tmp/probe.log 2>/dev/null && break; sleep 3; done; cat /tmp/probe.log", 400)
+    check("WineASIO opens and starts", "probe: running" in out, " ".join(out.split())[-200:])
+    out = wait_for("true")
+    check("a Windows DAW under Wine is detected", '"FLStudio"' in out, out.strip())
+    # Only the program's own threads: PipeWire's are realtime anyway.
+    _, out = sh("for p in $(pgrep -f 'FL64[.]exe'); do ps -Lo cls=,rtprio=,ni=,comm= -p $p; done")
+    realtime = [line.strip() for line in out.splitlines() if line.split()[:1] == ["FF"]]
+    check("the ASIO audio thread is realtime", bool(realtime), "; ".join(realtime))
+    status, out = sh("for i in $(seq 1 100); do grep -q 'callbacks in' /tmp/probe.log && break; sleep 3; done; cat /tmp/probe.log", 400)
+    found = re.search(r"probe: (\d+) callbacks", out)
+    check("audio callbacks arrive", bool(found) and int(found.group(1)) > 0, " ".join(out.split())[-120:])
+    wait_for("false")
+
+    _, out = sh("nixdaw-latency-check --seconds 5 2>&1 || true; sudo nixdaw-latency-check --seconds 5 2>&1", 200)
+    check("the latency check times wake-ups", bool(re.search(r"core +0: average +\d+ us", out)), " ".join(out.split())[-300:])
+
+
+def check_branding(sh, check, brand):
+    """The name and pictures from profile.json (modules/branding.nix)."""
+    _, out = sh('. /etc/os-release; echo "$NAME|$ID|$LOGO"; hostname')
+    check("the system carries the brand name", out.startswith(f"{brand['name']}|{brand['fileName'].lower()}|daw-os-logo"), " ".join(out.split()))
+    status, _ = sh(f"test -e /dev/disk/by-label/{brand['volumeId']}")
+    check("the disc has the chosen label", status == 0, brand["volumeId"])
+    title = f"{brand['name']} {brand['version']} {brand['menuLabel']}".strip()
+    status, _ = sh(f"grep -qF '{title}' /iso/EFI/BOOT/grub.cfg && grep -qF 'text = \"{brand['name']}\"' /iso/EFI/BOOT/grub-theme/theme.txt")
+    check("the boot menu shows the brand", status == 0, title)
+    status, _ = sh("sw=/run/current-system/sw/share; test -s $sw/wallpapers/daw-os.png -a -s $sw/icons/hicolor/256x256/apps/daw-os-logo.png -a -s /etc/plymouth/logo.png")
+    check("wallpaper, Start icon and splash logo are installed", status == 0)
+    status, _ = sh(f"grep -qxF 'Name={brand['name']}' /etc/xdg/kcm-about-distrorc")
+    check("the About page is branded", status == 0)
+
+
+def load_branding():
+    profile = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "profile.json")
+    with open(profile) as f:
+        given = json.load(f).get("branding", {})
+    return {"name": "DAW-OS", "version": "1.0", "volumeId": "DAWOS", "fileName": "daw-os", "menuLabel": "Live", **given}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("iso")
+    ap.add_argument("--ovmf", required=True, help="folder with FV/OVMF_CODE.fd and FV/OVMF_VARS.fd")
+    ap.add_argument("--qemu", default="qemu-system-x86_64")
+    ap.add_argument("--out", default="test-output")
+    ap.add_argument("--memory", default="4608")
+    ap.add_argument("--keep", action="store_true", help="leave the VM running and print how to reach it")
+    args = ap.parse_args()
+
+    os.makedirs(args.out, exist_ok=True)
+    tmp = tempfile.mkdtemp(prefix="nixdaw-test-")
+    nvram = os.path.join(tmp, "vars.fd")
+    shutil.copy(os.path.join(args.ovmf, "FV/OVMF_VARS.fd"), nvram)
+    os.chmod(nvram, 0o644)
+    serial_path, qmp_path = os.path.join(tmp, "serial"), os.path.join(tmp, "qmp")
+
+    kvm = os.access("/dev/kvm", os.R_OK | os.W_OK)
+    slow = 1 if kvm else 6  # plain emulation is several times slower
+    qemu = [
+        args.qemu,
+        "-machine", "q35",
+        "-accel", "kvm" if kvm else "tcg,thread=multi,tb-size=512",
+        "-cpu", "host" if kvm else "max",
+        "-smp", "2" if not kvm else "4",
+        "-m", args.memory,
+        "-drive", f"if=pflash,format=raw,readonly=on,file={args.ovmf}/FV/OVMF_CODE.fd",
+        "-drive", f"if=pflash,format=raw,file={nvram}",
+        "-cdrom", args.iso,
+        "-vga", "none", "-device", "virtio-vga,xres=1280,yres=800",
+        "-device", "qemu-xhci", "-device", "usb-tablet",
+        "-audiodev", "none,id=snd", "-device", "intel-hda", "-device", "hda-duplex,audiodev=snd",
+        "-nic", "user,model=virtio-net-pci",
+        "-display", "none",
+        "-serial", f"unix:{serial_path},server=on,wait=off",
+        "-qmp", f"unix:{qmp_path},server=on,wait=off",
+    ]
+    print("KVM" if kvm else "no KVM: emulating, this is slow", flush=True)
+    proc = subprocess.Popen(qemu)
+    results = []
+    started = time.time()
+
+    def check(name, ok, detail=""):
+        results.append(ok)
+        print(f"[{'PASS' if ok else 'FAIL'}] {name}" + (f": {detail}" if detail else ""), flush=True)
+
+    try:
+        for _ in range(100):
+            if os.path.exists(serial_path) and os.path.exists(qmp_path):
+                break
+            time.sleep(0.2)
+        serial = Serial(serial_path, os.path.join(args.out, "serial.log"))
+        qmp = Qmp(qmp_path)
+
+        serial.read_until(r"nixos@[\w-]+:", 300 * slow)
+        check("boots to a login", True, f"{time.time() - started:.0f}s")
+        serial.run("stty -echo cols 200; export PS1= PAGER=cat SYSTEMD_PAGER=cat", 60 * slow)
+
+        def sh(command, timeout=60):
+            return serial.run(command, timeout * slow)
+
+        status, out = sh("uname -r")
+        check("kernel", status == 0, out.splitlines()[-1] if out else "")
+
+        status, out = sh("cat /proc/nixdaw")
+        check("example module loaded", status == 0 and "release:" in out, " ".join(out.split()))
+
+        status, out = sh("ls -l /dev/ntsync")
+        check("/dev/ntsync exists", status == 0, out.strip())
+
+        status, out = sh("sudo cat /sys/kernel/debug/sched/preempt")
+        check("preemption model", status == 0 and ("(full)" in out or "(lazy)" in out), out.strip())
+
+        status, out = sh("cat /sys/module/drm/parameters/panic_screen")
+        check("panic screen is a QR code", "qr_code" in out, out.strip())
+
+        status, out = sh("cat /proc/sys/fs/binfmt_misc/windows-exe | head -3")
+        check(".exe files are registered to Wine", "enabled" in out, " ".join(out.split()))
+
+        # Wait for the desktop.
+        status, out = sh("for i in $(seq 1 120); do pgrep -f 'bin/plasmashell' >/dev/null && break; sleep 5; done; pgrep -f 'bin/plasmashell'", 700)
+        check("Plasma desktop is running", status == 0)
+        time.sleep(20 * slow)
+        qmp.screenshot(os.path.join(args.out, "desktop.png"))
+
+        status, out = sh("systemctl --user is-active pipewire.socket pipewire wireplumber; pw-metadata -n settings 0 2>/dev/null | grep -E 'clock.(rate|quantum)'", 120)
+        check("PipeWire is running", "active" in out and "clock.quantum" in out, " ".join(out.split()))
+
+        # Inside a VM PipeWire raises the quantum to at least 1024 by itself, so check the file.
+        status, out = sh("cat /etc/pipewire/pipewire.conf.d/92-nixdaw-latency.conf")
+        check("latency settings are installed", "default.clock.quantum" in out, " ".join(out.split()))
+
+        status, out = sh("ls /run/current-system/sw/lib/lv2 | head -5; ls /run/current-system/sw/lib/lv2 | wc -l")
+        check("audio plugins are visible", status == 0 and "lv2" in out, " ".join(out.split()))
+
+        status, out = sh("wine --version")
+        check("Wine version", status == 0, out.strip().splitlines()[-1] if out else "")
+
+        status, out = sh("ls /etc/nixdaw/apps 2>/dev/null")
+        if "hello-console.exe" in out:
+            env = "export WINEDLLOVERRIDES='mscoree,mshtml=' WINEDEBUG=-all"
+            status, out = sh(f"{env}; nixdaw-wine /etc/nixdaw/apps/hello-console.exe", 600)
+            check("SDK console sample runs through Wine", status == 0 and "Hello" in out, out.strip()[-200:])
+
+            status, out = sh("ls ~/.wine/drive_c/users/*/AppData/Local/Microsoft/Windows/Fonts/")
+            check("Selawik font is in the Wine prefix", "selawk.ttf" in out, " ".join(out.split()))
+
+            status, out = sh("cp /etc/nixdaw/apps/hello-console.exe /tmp/direct.exe && chmod 755 /tmp/direct.exe && /tmp/direct.exe", 300)
+            check("running ./program.exe works", status == 0 and "Hello" in out, out.strip()[-200:])
+
+        if "gallery.exe" in out or sh("test -e /etc/nixdaw/apps/gallery.exe")[0] == 0:
+            sh("systemd-run --user --collect --setenv=WINEDEBUG=-all --setenv=WINEDLLOVERRIDES=mscoree,mshtml= /run/current-system/sw/bin/nixdaw-wine /etc/nixdaw/apps/gallery.exe", 60)
+            status, out = sh("for i in $(seq 1 60); do pgrep -f 'gallery[.]exe' >/dev/null && break; sleep 3; done; pgrep -f 'gallery[.]exe'", 300)
+            time.sleep(25 * slow)
+            qmp.screenshot(os.path.join(args.out, "sdk-gallery.png"))
+            status, _ = sh("pgrep -f 'gallery[.]exe'")
+            check("SDK gallery window stays open", status == 0)
+            # Count while a Windows program is running: wineserver exits soon after the last one.
+            status, out = sh("ls -l /proc/$(pgrep -o wineserver)/fd | grep -c /dev/ntsync")
+            check("Wine uses NTSYNC", any(int(n) > 0 for n in re.findall(r"^\d+$", out, re.M)), " ".join(out.split()))
+            sh("pkill -f 'gallery[.]exe'; true")
+
+        check_tuning(sh, check)
+
+        check_branding(sh, check, load_branding())
+        sh("systemd-run --user --collect --unit=about /run/current-system/sw/bin/kcmshell6 kcm_about-distro", 60)
+        status, _ = sh("for i in $(seq 1 30); do pgrep -f '[k]cm_about-distro' >/dev/null && break; sleep 2; done; pgrep -f '[k]cm_about-distro'", 100)
+        check("the About page opens", status == 0)
+        time.sleep(25 * slow)
+        qmp.screenshot(os.path.join(args.out, "about.png"))
+        sh("systemctl --user stop about; true", 60)
+
+        # Windows-style shortcuts, pressed on the virtual keyboard.
+        for shot, keys, process in (
+            ("shortcut-explorer", ("meta_l", "e"), "dolphin"),
+            ("shortcut-taskmanager", ("ctrl", "shift", "esc"), "plasma-systemmonitor"),
+            ("shortcut-settings", ("meta_l", "i"), "systemsettings"),
+            ("shortcut-snip", ("meta_l", "shift", "s"), "spectacle"),
+        ):
+            # A program that is already running would make this check pass without the shortcut.
+            check(f"{process} is closed before its shortcut", sh(f"pgrep -f {process}")[0] != 0)
+            qmp.keys(*keys)
+            status, _ = sh(f"for i in $(seq 1 30); do pgrep -f {process} >/dev/null && break; sleep 2; done; pgrep -f {process}", 100)
+            check(f"shortcut {'+'.join(keys)} opens {process}", status == 0)
+            time.sleep(10 * slow)
+            qmp.screenshot(os.path.join(args.out, f"{shot}.png"))
+            sh(f"pkill -f {process}; true")
+
+        time.sleep(3 * slow)
+        qmp.keys("meta_l")
+        time.sleep(10 * slow)
+        qmp.screenshot(os.path.join(args.out, "start-menu.png"))
+
+        status, out = sh("systemctl --failed --no-legend; systemctl --user --failed --no-legend")
+        failed = [line for line in out.splitlines() if line.strip()]
+        if not kvm:
+            # Without KVM the splash screen can exceed its 40 s start limit. Not an image fault.
+            splash = [line for line in failed if "plasma-ksplash.service" in line]
+            if splash:
+                print("[note] ignoring plasma-ksplash start timeout (emulation is slow)")
+                failed = [line for line in failed if line not in splash]
+        check("no failed services", not failed, " ".join(" ".join(failed).split()))
+
+        if args.keep:
+            print(f"VM still running (pid {proc.pid}); serial: {serial_path}; press Ctrl+C to stop")
+            proc.wait()
+    except (TimeoutError, RuntimeError) as e:
+        check("test ran to the end", False, str(e))
+        try:
+            Qmp(qmp_path).screenshot(os.path.join(args.out, "failure.png"))
+        except OSError:
+            pass
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(20)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+        shutil.rmtree(tmp, ignore_errors=True)
+
+    print(f"{results.count(True)} passed, {results.count(False)} failed")
+    return 0 if results and all(results) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

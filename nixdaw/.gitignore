@@ -1,0 +1,7 @@
+result
+result-*
+test-output/
+__pycache__/
+*.iso
+hosts/hardware-configuration.nix.bak
+dist/

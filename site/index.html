@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DAW-OS: a studio system you build yourself</title>
+<meta name="description" content="A NixOS image tuned for recording, with a tool that puts your name on it and exports a bootable ISO.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect x='8' y='8' width='240' height='240' rx='56' fill='%230078d4'/%3E%3Cpath d='M52 112v32M90 84v88M128 52v152M166 96v64M204 116v24' stroke='%23fff' stroke-width='18' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  @font-face {
+    font-family: "Archivo";
+    src: url("fonts/archivo.woff2") format("woff2");
+    font-weight: 100 900;
+    font-stretch: 62% 125%;
+    font-display: swap;
+  }
+  :root {
+    --paper: #f3f5f9;
+    --ink: #141b2c;
+    --quiet: #4f5a70;
+    --line: #cdd4e0;
+    --blue: #0078d4;
+    --blue-deep: #005a9e;
+    --deep: #0e1730;
+    --on-deep: #e6ebf5;
+    --yes: #13744a;
+    --no: #8a5300;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 400 17px/1.6 "Archivo", "Segoe UI", system-ui, sans-serif; }
+  img { display: block; max-width: 100%; height: auto; }
+  a { color: var(--blue-deep); }
+  :focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+  nav { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; padding: 18px 0; }
+  nav .brand { display: flex; align-items: center; gap: 10px; font-weight: 750; font-stretch: 120%; color: var(--ink); text-decoration: none; margin-right: auto; }
+  nav a { color: var(--quiet); text-decoration: none; font-size: 15px; }
+  nav a:hover { color: var(--ink); text-decoration: underline; }
+
+  h1, h2, h3 { font-stretch: 122%; line-height: 1.08; margin: 0; text-wrap: balance; }
+  h1 { font-size: clamp(38px, 6.4vw, 76px); font-weight: 750; letter-spacing: -.015em; max-width: 17ch; }
+  h2 { font-size: clamp(27px, 3.6vw, 42px); font-weight: 700; margin-bottom: 14px; }
+  h3 { font-size: 19px; font-weight: 700; margin: 26px 0 6px; }
+  p { margin: 0 0 14px; max-width: 66ch; }
+  .lead { font-size: 20px; color: var(--quiet); max-width: 56ch; margin-top: 22px; }
+
+  .hero { padding-top: 44px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin: 26px 0 12px; }
+  .button { display: inline-block; background: var(--blue); color: #fff; text-decoration: none; font-weight: 650; padding: 12px 22px; border-radius: 8px; }
+  .button:hover { background: var(--blue-deep); }
+  .status { color: var(--no); font-weight: 600; font-size: 15px; }
+  .screen { border: 7px solid #1d2536; border-radius: 14px; overflow: hidden; background: #000; box-shadow: 0 30px 60px -30px rgba(14, 23, 48, .55); }
+  .hero .screen { margin-top: 34px; }
+
+  section { padding: 92px 0 0; }
+
+  /* Screenshots laid out like clips on an arrangement timeline. */
+  .deep { background: var(--deep); color: var(--on-deep); margin-top: 92px; padding: 76px 0 70px; }
+  .deep p { color: #b7c1d8; }
+  .deep .screen { border-color: #000; max-width: 940px; margin: 26px auto 0; aspect-ratio: 16 / 10; }
+  .deep .screen img { width: 100%; height: 100%; object-fit: cover; }
+  .timeline { max-width: 954px; margin: 22px auto 0; }
+  .ruler { height: 14px; background: repeating-linear-gradient(90deg, #5d6b8c 0 1px, transparent 1px 25%), repeating-linear-gradient(90deg, #354262 0 1px, transparent 1px 6.25%); border-bottom: 1px solid #354262; }
+  .clips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; margin-top: 6px; }
+  .clips button { font: inherit; font-size: 14px; text-align: left; cursor: pointer; color: #c5cee2; background: #1b2747; border: 0; border-top: 4px solid #41537f; border-radius: 3px 3px 6px 6px; padding: 8px 10px 10px; }
+  .clips button b { display: block; color: #fff; font-weight: 650; }
+  .clips button[aria-selected=true] { background: #15436f; border-top-color: #4db1ff; }
+  @media (max-width: 640px) { .clips { grid-template-columns: 1fr 1fr; } .ruler { display: none; } .clips button span { display: none; } }
+
+  .split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 46px; align-items: start; }
+  @media (max-width: 860px) { .split { grid-template-columns: minmax(0, 1fr); } }
+  .shot { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; box-shadow: 0 20px 40px -28px rgba(14, 23, 48, .45); }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+  .pair figure { margin: 0; }
+  figcaption { font-size: 14px; color: var(--quiet); margin-top: 6px; }
+  ol.steps { padding-left: 22px; margin: 0; }
+  ol.steps li { margin-bottom: 8px; }
+
+  .meter { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 24px; }
+  .meter label { display: block; font-size: 14px; color: var(--quiet); margin-bottom: 12px; }
+  .meter select { display: block; width: 100%; font: inherit; margin-top: 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; background: #fff; color: var(--ink); }
+  output { display: block; font-size: 62px; font-weight: 750; font-stretch: 122%; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  .meter small { display: block; color: var(--quiet); font-size: 14px; }
+
+  table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  th, td { text-align: left; vertical-align: top; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  th { font-weight: 450; }
+  td:last-child { font-weight: 650; white-space: nowrap; }
+  .yes { color: var(--yes); }
+  .no { color: var(--no); }
+  @media (max-width: 560px) { td:last-child { white-space: normal; } th, td { padding: 10px; font-size: 15px; } }
+
+  pre { background: var(--deep); color: #dce4f5; padding: 20px 22px; border-radius: 10px; overflow-x: auto; font: 14px/1.7 "Cascadia Code", Consolas, ui-monospace, monospace; }
+
+  footer { margin-top: 96px; border-top: 1px solid var(--line); padding: 26px 0 46px; color: var(--quiet); font-size: 14px; }
+  footer p { max-width: 90ch; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <nav aria-label="Main">
+    <a class="brand" href="#top">
+      <svg width="30" height="30" viewBox="0 0 256 256" aria-hidden="true"><rect x="8" y="8" width="240" height="240" rx="56" fill="#0078d4"/><path d="M52 112v32M90 84v88M128 52v152M166 96v64M204 116v24" stroke="#fff" stroke-width="18" stroke-linecap="round"/></svg>
+      DAW-OS
+    </a>
+    <a href="#screens">Screens</a>
+    <a href="#brand-it">Brand it</a>
+    <a href="#audio">Audio</a>
+    <a href="#tested">What is tested</a>
+    <a href="https://github.com/SannyGrooves/Nix-DAW-OS">GitHub</a>
+  </nav>
+
+  <header class="hero" id="top">
+    <h1>A studio system with your name on it</h1>
+    <p class="lead">DAW-OS is a NixOS image tuned for recording, with a centred taskbar desktop and Wine for Windows programs. Change its name and pictures, then export your own bootable ISO.</p>
+    <div class="actions">
+      <a class="button" href="#build">Build the ISO</a>
+      <span class="status">Early project: tested in an emulator, not yet on a real PC.</span>
+    </div>
+    <div class="screen"><img src="img/desktop.jpg" width="1280" height="800" alt="The DAW-OS desktop with its Start menu open above a centred taskbar"></div>
+  </header>
+</div>
+
+<div class="deep" id="screens">
+  <div class="wrap">
+    <h2>From power button to desktop</h2>
+    <p>Screenshots of the built image running in an emulator. The name, logo and pictures on every one of them come from the settings file.</p>
+    <div class="screen"><img id="big" src="img/boot-menu.jpg" alt="Boot menu showing the DAW-OS logo and the entry DAW-OS 1.0 Live"></div>
+    <div class="timeline">
+      <div class="ruler" aria-hidden="true"></div>
+      <div class="clips" role="tablist" aria-label="Screenshots in the order you meet them">
+        <button type="button" role="tab" aria-selected="true" data-src="img/boot-menu.jpg" data-alt="Boot menu showing the DAW-OS logo and the entry DAW-OS 1.0 Live"><b>Boot menu</b><span>Your logo and name</span></button>
+        <button type="button" role="tab" aria-selected="false" data-src="img/desktop.jpg" data-alt="Desktop with the Start menu open"><b>Start menu</b><span>Your logo on the button</span></button>
+        <button type="button" role="tab" aria-selected="false" data-src="img/files.jpg" data-alt="File manager open on the desktop, listing the disc DAWOS"><b>Files</b><span>Opens with Win + E</span></button>
+        <button type="button" role="tab" aria-selected="false" data-src="img/about.jpg" data-alt="About this System window reading DAW-OS 1.0"><b>About page</b><span>Name, version, website</span></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<main class="wrap">
+  <section id="brand-it">
+    <div class="split">
+      <div>
+        <h2>Brand it, then export it</h2>
+        <p>A small web page runs on your own computer and edits the settings file for you. Nothing is uploaded anywhere.</p>
+        <ol class="steps">
+          <li>Start the tool with <code>scripts/studio.sh</code> and open the address it prints.</li>
+          <li>Set the name, disc label, ISO file name and accent colour. Add your logo and pictures.</li>
+          <li>Press <strong>Check settings</strong> to catch mistakes before a long build.</li>
+          <li>Press <strong>Export bootable ISO</strong>. You get the image and its SHA-256 checksum.</li>
+        </ol>
+      </div>
+      <div>
+        <div class="shot"><img src="img/studio.jpg" alt="The branding tool: settings on the left, a preview of the boot menu on the right, the export button below"></div>
+        <div class="pair">
+          <figure class="shot-figure"><div class="shot"><img src="img/custom-boot.jpg" alt="Boot menu of a second build named Night Shift with an orange logo"></div><figcaption>A second brand exported with the tool: boot menu.</figcaption></figure>
+          <figure class="shot-figure"><div class="shot"><img src="img/custom-desktop.jpg" alt="Desktop of the Night Shift build with its own logo on the Start button"></div><figcaption>The same build at the desktop.</figcaption></figure>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="audio">
+    <div class="split">
+      <div>
+        <h2>Tuned for recording</h2>
+        <p>The kernel boots with full preemption and threaded interrupts. PipeWire starts with a buffer of 128 frames.</p>
+        <p>When REAPER, FL Studio, Ableton Live, Cubase, Nuendo or Ardour starts, DAW mode raises the priority of the sound card's interrupts, keeps the processor out of deep sleep and selects its performance setting. When you close the program, your earlier settings come back.</p>
+        <p>Ardour, Carla, a patch bay and the LSP, Calf and Surge XT plugins are included.</p>
+        <h3>Windows programs</h3>
+        <p>Wine 11 and the WineASIO driver are set up, so a Windows music program can reach the sound system through ASIO. Commercial DAWs are not included, their makers do not support Linux, and some need patched Wine or will not run.</p>
+      </div>
+      <div class="meter">
+        <label>Buffer size
+          <select id="frames"><option>32</option><option>64</option><option selected>128</option><option>256</option><option>512</option><option>1024</option></select>
+        </label>
+        <label>Sample rate
+          <select id="rate"><option value="44100">44.1 kHz</option><option value="48000" selected>48 kHz</option><option value="96000">96 kHz</option></select>
+        </label>
+        <output id="ms" for="frames rate">2.7 ms</output>
+        <small>The length of one buffer, worked out from the two numbers above. The delay from microphone to headphones is longer and depends on your audio interface. It has not been measured.</small>
+      </div>
+    </div>
+  </section>
+
+  <section id="tested">
+    <h2>What is tested, and what is not</h2>
+    <p>Every check ran on a Linux machine inside an emulator without hardware virtualisation.</p>
+    <table>
+      <tbody>
+        <tr><th scope="row">The ISO builds and boots through UEFI to the desktop</th><td class="yes">Passed</td></tr>
+        <tr><th scope="row">Name, disc label, boot menu, wallpaper, Start button and About page follow the settings</th><td class="yes">Passed</td></tr>
+        <tr><th scope="row">DAW mode switches on and off with a stand-in program</th><td class="yes">Passed</td></tr>
+        <tr><th scope="row">A Windows test program plays through WineASIO</th><td class="yes">Passed</td></tr>
+        <tr><th scope="row">The legacy BIOS boot menu appears</th><td class="yes">Seen, menu only</td></tr>
+        <tr><th scope="row">A real PC, a real audio interface, measured latency</th><td class="no">Not tested</td></tr>
+        <tr><th scope="row">FL Studio, Ableton Live, Cubase, REAPER themselves</th><td class="no">Not tested</td></tr>
+        <tr><th scope="row">Building on Windows 11 with WSL, installing to disk, Secure Boot</th><td class="no">Not tested</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="build">
+    <h2>Build it</h2>
+    <p>You need Nix with flakes on Linux, or in Ubuntu on Windows 11 through WSL, and plenty of free disk space. The first build downloads several gigabytes.</p>
+<pre>git clone https://github.com/SannyGrooves/Nix-DAW-OS
+cd Nix-DAW-OS/nixdaw
+scripts/studio.sh        # brand it in your browser, then export
+scripts/build-iso.sh     # or build straight away into ./dist</pre>
+    <p>Write the ISO to a USB stick with Rufus (DD Image mode) or balenaEtcher and turn Secure Boot off. The <a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/nixdaw/docs/01-setup-windows11.md">setup guide</a> explains each step, including what to do about BitLocker first.</p>
+  </section>
+
+  <footer>
+    <p>DAW-OS is not affiliated with or endorsed by Microsoft, Image-Line, Ableton, Steinberg, Cockos or the NixOS Foundation. Product names belong to their owners. No commercial DAW and no Microsoft artwork or fonts are included.</p>
+    <p>Page set in Archivo, used under the SIL Open Font License.</p>
+  </footer>
+</main>
+
+<script>
+  "use strict";
+  const big = document.getElementById("big");
+  const clips = [...document.querySelectorAll(".clips button")];
+  function show(clip) {
+    clips.forEach((c) => { c.setAttribute("aria-selected", String(c === clip)); c.tabIndex = c === clip ? 0 : -1; });
+    big.src = clip.dataset.src;
+    big.alt = clip.dataset.alt;
+  }
+  clips.forEach((clip, i) => {
+    clip.tabIndex = i ? -1 : 0;
+    clip.onclick = () => show(clip);
+    clip.onkeydown = (event) => {
+      const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+      if (!step) return;
+      const next = clips[(i + step + clips.length) % clips.length];
+      show(next);
+      next.focus();
+    };
+  });
+  const frames = document.getElementById("frames");
+  const rate = document.getElementById("rate");
+  function latency() {
+    document.getElementById("ms").textContent = `${(1000 * frames.value / rate.value).toFixed(1)} ms`;
+  }
+  frames.onchange = rate.onchange = latency;
+  latency();
+</script>
+</body>
+</html>

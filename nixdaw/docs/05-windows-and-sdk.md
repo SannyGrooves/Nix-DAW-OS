@@ -1,0 +1,79 @@
+# Windows programs and the Impossible SDK
+
+## What the image does
+
+| Piece | What it is for |
+|---|---|
+| Wine 11 (`wineWow64Packages.stable`) | Runs 64-bit and 32-bit Windows programs |
+| `/dev/ntsync` | Kernel support Wine uses for Windows-style waiting and locking |
+| `binfmt_misc` | `./program.exe` starts without typing `wine` |
+| `nixdaw-wine` | Wine, plus a one-time setup of the Wine folder: the Selawik font and the ASIO driver |
+| WineASIO | Low-latency ASIO driver for Windows DAWs, 64-bit only (see [`08-performance.md`](08-performance.md)) |
+| Launchers | Each entry in `profile.json` → `apps` appears in the Start menu |
+| `wine-vst` + yabridge | Windows VST plugins inside Linux DAWs (see `07-audio.md`) |
+
+The first Windows program started in a session takes a while, because Wine creates its folder (`~/.wine`, about 540 MB here). On a live ISO that folder is in RAM and is lost at shutdown.
+
+## Building an SDK program for the image
+
+Build on WSL Ubuntu with the SDK's own pinned tools, not inside NixOS:
+
+```bash
+git clone https://github.com/SannyGrooves/ImpossibleSDK && cd ImpossibleSDK
+git apply ~/Nix-DAW-OS/nixdaw/patches/impossiblesdk-wine.patch   # needed on Wine, see below
+python3 tools/bootstrap.py          # downloads llvm-mingw, CMake, Ninja
+python3 tools/build.py --no-test    # results in build/linux/
+cp build/linux/gallery.exe ~/Nix-DAW-OS/nixdaw/payload/
+```
+
+Then list it in `profile.json`:
+
+```json
+"apps": [ { "name": "Impossible Gallery", "file": "gallery.exe" } ]
+```
+
+For your own program, use `tools/new_app.py` and `tools/app_build.py` from the SDK.
+
+## Two changes the SDK needs on Wine
+
+`patches/impossiblesdk-wine.patch` contains both. It was made against commit `3ab4f3cf` and is **not applied to your repository**. The commands above apply it to your local copy. On a fresh copy of that commit they built without errors.
+
+### 1. Text does not appear
+
+The window and gallery samples load a font file themselves, and only accept a family named "Segoe UI" or "Consolas". Wine has neither, so the controls draw with no text.
+
+The patch adds a third choice, **Selawik**: Microsoft's open-source substitute for Segoe UI, which the SDK already pins. The image copies it into the Wine folder. Do the same in your own programs, or ship a font next to the program and load it with `im_win_fonts_find_family_in_dir`.
+
+With the patch and the font, the gallery showed its button, switch, text box and list with their text.
+
+### 2. Asking for the time crashes
+
+`im_local_time()` imports `SystemTimeToTzSpecificLocalTimeEx`, which Wine 11.0 does not have. The program stops:
+
+```
+wine: Call ... to unimplemented function kernel32.dll.SystemTimeToTzSpecificLocalTimeEx, aborting
+```
+
+The SDK always passes "current time zone", so the older `SystemTimeToTzSpecificLocalTime` gives the same answer, and Wine has it. The patch switches to it and adds the name to tier 0 in `abi/tiers.json`.
+
+This changes the SDK's contract: by the SDK's own rule, Impossible OS then has to implement that function too. The other choice is to add the `Ex` function to Wine.
+
+## What was run on Wine 11
+
+| SDK program | Result |
+|---|---|
+| `hello-console` | Runs. Redirected or piped output is exact UTF-8; in a terminal, Wine shows the emoji as two `�` characters |
+| `hello-cxx` | Runs: constructors, exceptions, thread-local values |
+| `selftest` | All base checks pass (files, memory, arguments, text) |
+| `ui-tests`, `unicode-tests`, `image-tests` | Exit 0 |
+| `gallery` | Window opens; text needs change 1 |
+| Local time | Fails without change 2, works with it |
+
+These are not the SDK's full Python test suite, which needs real Windows. Wine needs a UTF-8 locale for file names with accents; NixOS sets one.
+
+## Not covered
+
+- Direct3D (tier 6): Wine translates it to OpenGL by default. DXVK is not included, and no GPU program was run.
+- Screen readers: the SDK's automation bridge stays off on Wine (one function missing).
+- Windows drivers, anti-cheat systems and copy protection that needs a Windows kernel do not work on Wine.
+- Microsoft fonts are not included and must not be put into an image you share.

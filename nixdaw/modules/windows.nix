@@ -1,0 +1,118 @@
+# Windows programs through Wine. Impossible SDK programs are ordinary Windows .exe files.
+{ lib, pkgs, profile, ... }:
+let
+  wine = pkgs.wineWow64Packages.stable; # Wine 11, uses NTSYNC
+  # yabridge is tied to its own older Wine. Keep its plugins in a separate prefix.
+  wineVst = pkgs.writeShellScriptBin "wine-vst" ''
+    export WINEPREFIX="''${WINEPREFIX:-$HOME/.wine-vst}"
+    exec ${pkgs.wineWow64Packages.yabridge}/bin/wine "$@"
+  '';
+  selawik = pkgs.callPackage ../pkgs/selawik.nix { };
+
+  # WineASIO gives Windows DAWs an ASIO driver that plays through PipeWire.
+  wineasio = pkgs.runCommand "nixdaw-wineasio" { nativeBuildInputs = [ pkgs.patchelf ]; } ''
+    mkdir -p $out/lib/wine/x86_64-windows $out/lib/wine/x86_64-unix
+    ln -s ${pkgs.wineasio}/lib/wine/x86_64-windows/wineasio64.dll $out/lib/wine/x86_64-windows/
+    cd $out/lib/wine/x86_64-unix
+    install -m755 ${pkgs.wineasio}/lib/wine/x86_64-unix/wineasio64.dll.so .
+    # Use PipeWire's JACK library however the program was started.
+    patchelf --add-rpath ${pkgs.pipewire.jack}/lib wineasio64.dll.so
+    # Wine looks the driver up by the name built into it, which has no "64".
+    ln -s wineasio64.dll.so wineasio.dll.so
+  '';
+
+  # Wine ships neither Segoe UI nor Consolas, and leaves the prefix's font folder empty.
+  # Programs that read font files themselves (the Impossible SDK does) need one there.
+  nixdawWine = pkgs.writeShellApplication {
+    name = "nixdaw-wine";
+    text = ''
+      export WINEDLLPATH="${wineasio}/lib/wine''${WINEDLLPATH:+:$WINEDLLPATH}"
+      prefix="''${WINEPREFIX:-$HOME/.wine}"
+      fonts="$prefix/drive_c/users/''${USER:-$(id -un)}/AppData/Local/Microsoft/Windows/Fonts"
+      system32="$prefix/drive_c/windows/system32"
+      asio="$prefix/.nixdaw-wineasio"
+      if [ ! -e "$fonts/selawk.ttf" ] || [ ! -e "$asio" ]; then
+        ${wine}/bin/wineboot --init || true
+        if [ -d "$prefix/drive_c/users" ]; then
+          mkdir -p "$fonts"
+          install -m644 ${selawik}/share/fonts/truetype/*.ttf "$fonts/"
+        fi
+        if [ -d "$system32" ]; then
+          install -m644 ${wineasio}/lib/wine/x86_64-windows/wineasio64.dll "$system32/"
+          if ${wine}/bin/wine regsvr32 wineasio64.dll; then
+            touch "$asio"
+          fi
+        fi
+      fi
+      exec ${wine}/bin/wine "$@"
+    '';
+  };
+
+  # Same file name as Wine's own entry, so double-clicking an .exe goes through nixdaw-wine.
+  wineOpen = lib.hiPrio (
+    pkgs.makeDesktopItem {
+      name = "wine";
+      desktopName = "Wine Windows Program Loader";
+      exec = "${nixdawWine}/bin/nixdaw-wine start /unix %f";
+      icon = "wine";
+      noDisplay = true;
+      mimeTypes = [
+        "application/x-ms-dos-executable"
+        "application/x-msdownload"
+        "application/vnd.microsoft.portable-executable"
+        "application/x-msi"
+        "application/x-ms-shortcut"
+        "application/x-bat"
+        "application/x-mswinurl"
+      ];
+    }
+  );
+
+  appId = file: "nixdaw-" + lib.replaceStrings [ "." ] [ "-" ] file;
+  launchers = map (
+    app:
+    pkgs.makeDesktopItem {
+      name = appId app.file;
+      desktopName = app.name;
+      exec = "${nixdawWine}/bin/nixdaw-wine /etc/nixdaw/apps/${app.file}";
+      icon = "application-x-ms-dos-executable";
+      categories = [ "Utility" ];
+    }
+  ) profile.apps;
+in
+lib.mkIf profile.windows.enable {
+  fonts.packages = [ selawik ];
+  # Programs started from Wine's own menu entries need to find the ASIO driver too.
+  environment.sessionVariables.WINEDLLPATH = "${wineasio}/lib/wine";
+
+  environment.systemPackages = [
+    wine
+    nixdawWine
+    wineOpen
+    pkgs.winetricks
+    pkgs.wineasio # for wineasio-settings, the driver's settings window
+  ]
+  ++ launchers
+  ++ lib.optionals profile.windows.vstBridge [
+    pkgs.yabridge
+    pkgs.yabridgectl
+    wineVst
+  ];
+
+  environment.etc = lib.listToAttrs (
+    map (app: {
+      name = "nixdaw/apps/${app.file}";
+      value.source = ../payload + "/${app.file}";
+    }) profile.apps
+  );
+
+  # Let "./program.exe" start in Wine.
+  boot.binfmt.registrations.windows-exe = {
+    recognitionType = "magic";
+    magicOrExtension = "MZ";
+    interpreter = "${nixdawWine}/bin/nixdaw-wine";
+  };
+
+  # Generic Linux binaries (for example the SDK's pinned llvm-mingw) expect a normal loader.
+  programs.nix-ld.enable = true;
+}

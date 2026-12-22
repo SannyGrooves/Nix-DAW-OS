@@ -1,0 +1,49 @@
+# Low-latency tuning. docs/08-performance.md gives the reason for every setting.
+{ lib, pkgs, profile, ... }:
+let
+  tuning = pkgs.callPackage ../pkgs/nixdaw-tuning { };
+  inherit (profile.tuning) dawMode tickless extraDaws;
+  realtime = profile.kernel == "realtime";
+in
+{
+  # The stock kernel already has everything Ubuntu's linux-lowlatency was built for:
+  # a 1000 Hz tick, tickless mode, RCU offloading and switchable preemption.
+  boot.kernelParams = [
+    "threadirqs" # interrupt handlers become threads that can be prioritised
+    "rcu_nocbs=all" # run RCU callbacks in threads instead of soft interrupts
+  ]
+  ++ lib.optional (!realtime) "preempt=full"
+  # Stops the timer tick on a core that runs a single task. Off unless asked for.
+  ++ lib.optional tickless "nohz_full=all";
+
+  boot.kernel.sysctl = {
+    "vm.swappiness" = 10; # keep samples and plugins in memory
+    "vm.compaction_proactiveness" = 0; # no memory reshuffling in the background
+  };
+
+  # With DAW mode the processor saves power as usual until a music program starts.
+  powerManagement.cpuFreqGovernor = lib.mkIf (!dawMode) (lib.mkDefault "performance");
+
+  environment.etc."nixdaw/dawmode.json".text = builtins.toJSON { extra = extraDaws; };
+  environment.systemPackages = [ tuning pkgs.rt-tests ];
+
+  systemd.services.nixdaw-dawmode = lib.mkIf dawMode {
+    description = "Tune the machine while a music program runs";
+    wantedBy = [ "multi-user.target" ];
+    serviceConfig = {
+      ExecStart = "${tuning}/bin/nixdaw-dawmode daemon";
+      Restart = "on-failure";
+      # Members of the audio group may switch DAW mode by hand.
+      Group = "audio";
+      RuntimeDirectory = "nixdaw-dawmode";
+      RuntimeDirectoryMode = "0775";
+      # It runs as root for the processor and interrupt settings. Take away the rest.
+      CapabilityBoundingSet = [ "CAP_SYS_NICE" ];
+      NoNewPrivileges = true;
+      ProtectSystem = "strict";
+      ProtectHome = true;
+      PrivateNetwork = true;
+      RestrictAddressFamilies = [ "AF_UNIX" ];
+    };
+  };
+}

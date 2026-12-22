@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "name": "daw-os",
+  "kernel": "default",
+  "theme": { "mode": "dark", "accent": "#0078D4" },
+  "audio": {
+    "rate": 48000,
+    "quantum": 128,
+    "daws": ["ardour"],
+    "plugins": ["lsp-plugins", "calf", "surge-xt"]
+  },
+  "tuning": { "dawMode": true, "tickless": false, "extraDaws": [] },
+  "windows": { "enable": true, "vstBridge": true },
+  "branding": {
+    "name": "DAW-OS",
+    "version": "1.0",
+    "volumeId": "DAWOS",
+    "fileName": "daw-os",
+    "menuLabel": "Live",
+    "website": "https://github.com/SannyGrooves/Nix-DAW-OS",
+    "logo": "",
+    "wallpaper": "",
+    "bootImage": ""
+  },
+  "packages": [],
+  "unfree": false,
+  "apps": [],
+  "iso": { "compression": "release" }
+}

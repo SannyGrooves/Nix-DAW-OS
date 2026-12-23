@@ -9,7 +9,7 @@ A NixOS 26.11 audio workstation with a Windows 11-style desktop, Wine for Window
 
 ## Quick start
 
-**To make an ISO,** follow the [installation guide](docs/01-setup-windows11.md). On Windows 11 you double-click `installer\windows\Install.cmd`; on Linux you run `installer/linux/install.sh`. Both put the builder in `~/iso-daw-builder`.
+**To make an ISO,** follow the [installation guide](docs/01-setup-windows11.md). On Windows 11 you double-click the installer in [`iso-daw-builder.zip`](../iso-daw-builder/); on Linux you run `installer/linux/install.sh`. Both put the builder in `~/iso-daw-builder`.
 
 **To change the code,** work in a clone. You need Nix, which `installer/linux/install.sh` can set up:
 

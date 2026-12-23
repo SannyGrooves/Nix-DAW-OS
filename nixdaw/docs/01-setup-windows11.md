@@ -22,9 +22,9 @@ All three install the same builder. It is a page in your own browser, served by 
 
 ## A. Windows installer
 
-1. [Download the project as a zip](https://github.com/SannyGrooves/Nix-DAW-OS/archive/refs/heads/main.zip) and extract all of it.
-2. Open `nixdaw\installer\windows` and double-click **Install.cmd**. Windows may warn about an unknown publisher, because the installer is not signed.
-3. **Only if WSL was not there yet:** restart the PC, open **Ubuntu** from the Start menu once to choose a user name and password, and double-click **Install.cmd** again.
+1. [Download iso-daw-builder.zip](https://github.com/SannyGrooves/Nix-DAW-OS/raw/main/iso-daw-builder/iso-daw-builder.zip) (3 MB) and extract all of it.
+2. Double-click **Install ISO DAW Builder.cmd**. Windows may warn about an unknown publisher, because the installer is not signed.
+3. **Only if WSL was not there yet:** restart the PC, open **Ubuntu** from the Start menu once to choose a user name and password, and double-click **Install ISO DAW Builder.cmd** again.
 4. Start **ISO DAW Builder** from the Start menu. Keep its window open while you work.
 
 The installer asks before it adds WSL or Nix. Next: [limit the memory of WSL](#limit-the-memory-of-wsl), then [make your ISO](#make-your-iso).
@@ -87,7 +87,7 @@ In Linux or Ubuntu:
 | `~/.local/bin/iso-daw-builder --update` | Gets the newest version from GitHub. Close the builder first |
 | `~/.local/bin/iso-daw-builder --remove` | Removes the builder and keeps your settings in `~/iso-daw-builder-settings`. Add `--everything` to delete those too |
 
-After installing with **A**, update by downloading the zip again and double-clicking **Install.cmd**, and remove under **Settings > Apps > ISO DAW Builder**.
+After installing with **A**, update by downloading the zip again and double-clicking **Install ISO DAW Builder.cmd**, and remove under **Settings > Apps > ISO DAW Builder**.
 
 An update keeps your settings, pictures, added programs and history. Removing leaves exported ISO files, WSL, Ubuntu and Nix in place. The builder is in `~/iso-daw-builder`, so you may delete the folder you downloaded.
 

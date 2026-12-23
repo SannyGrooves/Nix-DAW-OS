@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 # Make the builder ready to hand out: a folder and a zip with the source and the installers.
 #   scripts/package-builder.sh [folder]        default: ../build
+#   scripts/package-builder.sh --publish       also renew ../iso-daw-builder/iso-daw-builder.zip, the download in the README
 # Only files that git tracks go in, without your own programs and pictures.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+publish=false
+[ "${1:-}" != --publish ] || { publish=true; shift; }
 out=${1:-../build}
 version=$(cat VERSION)
 git rev-parse --is-inside-work-tree >/dev/null
@@ -58,3 +61,10 @@ digest = hashlib.sha256(archive.read_bytes()).hexdigest()
 (out / f"{archive.name}.sha256").write_text(f"{digest}  {archive.name}\n")
 print(f"{folder}\n{archive} ({archive.stat().st_size // 1024} KiB, {len(files)} source files)")
 PY
+
+if $publish; then
+  mkdir -p ../iso-daw-builder
+  cp "$out/$name-$version.zip" "../iso-daw-builder/$name.zip"
+  (cd ../iso-daw-builder && sha256sum "$name.zip" >"$name.zip.sha256")
+  echo "../iso-daw-builder/$name.zip is version $version. Commit it."
+fi

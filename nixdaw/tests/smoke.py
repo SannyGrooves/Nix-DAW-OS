@@ -221,6 +221,11 @@ def check_tuning(sh, check, profile):
     check("the latency check times wake-ups", bool(re.search(r"core +0: average +\d+ us", out)), " ".join(out.split())[-300:])
 
 
+# Start something the way the desktop does. The launchers of GNOME (gio, xdg-open) start the program as
+# their own child and leave. Without ExitType systemd then ends the service, and the new program with it.
+LAUNCH = "systemd-run --user --collect --property=ExitType=cgroup"
+
+
 def check_latency_checker(sh, check, qmp, out_dir, slow, gnome):
     """DPC counts per thread, the audio buffer and the menu entry (pkgs/nixdaw-tuning)."""
     # Something must be playing, so that there is a stream and a buffer to report.
@@ -249,7 +254,7 @@ def check_latency_checker(sh, check, qmp, out_dir, slow, gnome):
 
     # The menu entry, started the way the menu starts it.
     launch = "gio launch" if gnome else "kioclient exec"
-    sh(f"rm -rf ~/latency-reports; systemd-run --user --collect {launch} "
+    sh(f"rm -rf ~/latency-reports; {LAUNCH} {launch} "
        "/run/current-system/sw/share/applications/nixdaw-latency-checker.desktop", 60)
     status, out = sh("for i in $(seq 1 150); do ls ~/latency-reports/*.html 2>/dev/null && break; sleep 4; done; "
                      "ls ~/latency-reports/*.html", 700)
@@ -350,7 +355,7 @@ def check_file_manager(sh, check, qmp, out_dir, slow, name):
     sh("mkdir -p ~/Music/Takes && echo take > ~/Music/Takes/take-1.wav")
     bus = "org.freedesktop.FileManager1 /org/freedesktop/FileManager1 org.freedesktop.FileManager1"
     for shot, what, command in (
-        ("open-folder", "opening a folder", "systemd-run --user --collect --unit=open-folder /run/current-system/sw/bin/xdg-open $HOME/Music"),
+        ("open-folder", "opening a folder", f"{LAUNCH} --unit=open-folder /run/current-system/sw/bin/xdg-open $HOME/Music"),
         ("show-in-folder", "Show in folder", f"busctl --user call {bus} ShowItems ass 1 file://$HOME/Music/Takes/take-1.wav ''"),
     ):
         check(f"{name} is closed before {what}", sh(running)[0] != 0)
@@ -748,6 +753,9 @@ def main():
         _, out = sh("sudo coredumpctl list --no-legend --no-pager 2>/dev/null | grep -o '/nix/store/[^ ]*'")
         crashed = [line.rsplit("/", 1)[-1] for line in out.split() if line.startswith("/nix/store/")]
         check("no program crashed, the desktop included", not crashed, " ".join(crashed))
+        if crashed:  # "wine-preloader" alone does not say which Windows program it was
+            _, out = sh("sudo coredumpctl info --no-pager 2>/dev/null | grep -E '^ *(Timestamp|Signal|Command Line|Executable|Unit|User Unit):|^ *#[0-9]+ '", 120)
+            print(out, flush=True)
         check("no failed services", not failed, " ".join(" ".join(failed).split()))
 
         if args.keep:

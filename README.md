@@ -13,7 +13,7 @@ DAW-OS is built on NixOS 26.11. The audio settings are tuned for low latency fro
 > [!IMPORTANT]
 > **DAW-OS is an early version.** It is tested in virtual machines only, so not yet on a real PC, with an audio interface or with a commercial DAW. Do not put it on a computer you depend on. [What was tested](#what-was-tested)
 
-**Contents:** [What you get](#what-you-get) · [Get started](#get-started) · [Icons and theme](#icons-and-theme) · [File manager](#file-manager) · [Windows plug-ins](#windows-plug-ins-many-at-once) · [Latency Checker](#latency-checker) · [Install on a disk](#install-on-a-disk) · [How it fits together](#how-it-fits-together) · [What was tested](#what-was-tested) · [Guides](#guides)
+**Contents:** [What you get](#what-you-get) · [Installation guide](#installation-guide) · [Make and start your ISO](#make-and-start-your-iso) · [Icons and theme](#icons-and-theme) · [File manager](#file-manager) · [Windows plug-ins](#windows-plug-ins-many-at-once) · [Latency Checker](#latency-checker) · [Install on a disk](#install-on-a-disk) · [How it fits together](#how-it-fits-together) · [What was tested](#what-was-tested) · [Guides](#guides)
 
 ## What you get
 
@@ -31,26 +31,28 @@ DAW-OS is built on NixOS 26.11. The audio settings are tuned for low latency fro
 
 Commercial DAWs are not included. You install your own copy, with your own licence.
 
-## Get started
+## Installation guide
 
-You need a 64-bit Intel or AMD PC, 8 GB of memory (16 GB is better on Windows) and 30 GB of free disk space (60 GB is better). The first build downloads about 5 GB.
+This installs the ISO DAW Builder, the program that makes your ISO.
 
-### 1. Install the ISO DAW Builder
+| You have | Use | Where you work |
+| --- | --- | --- |
+| Windows 11 | [A. Windows installer](#a-windows-installer) | Your Windows browser, started from the Start menu |
+| Windows 11 with Ubuntu in WSL | [B. Ubuntu terminal](#b-ubuntu-terminal-in-wsl) | Your Windows browser, started from Ubuntu |
+| Linux on the machine itself | [C. Linux](#c-linux) | Your Linux browser |
 
-| You have | Use |
-| --- | --- |
-| Windows 11 | The Windows installer, or the Ubuntu terminal if you already use WSL |
-| Linux | The Linux commands |
+**For every option:** a 64-bit Intel or AMD PC, 8 GB of memory (16 GB is better on Windows) and 30 GB of free disk space (60 GB is better). The first build downloads about 5 GB.
 
-**Windows installer**
+### A. Windows installer
 
-1. [Download iso-daw-builder.zip](https://github.com/SannyGrooves/Nix-DAW-OS/raw/main/iso-daw-builder/iso-daw-builder.zip) (3 MB) and extract all of it.
-2. Double-click **Install ISO DAW Builder.cmd**. It sets up Linux inside Windows (WSL) and Nix, and asks before each step. If WSL is new, restart, open **Ubuntu** once, and run it again.
-3. Start **ISO DAW Builder** from the Start menu.
+1. **[Download iso-daw-builder.zip](https://github.com/SannyGrooves/Nix-DAW-OS/raw/main/iso-daw-builder/iso-daw-builder.zip)** (3 MB) and extract all of it.
+2. Double-click **Install ISO DAW Builder.cmd**. It sets up Linux inside Windows (WSL) and Nix, and asks before each step. Windows may warn about an unknown publisher, because the installer is not signed.
+3. Only if WSL was new: restart the PC, open **Ubuntu** once to choose a user name and password, and double-click the installer again.
+4. Start **ISO DAW Builder** from the Start menu.
 
-Windows may warn about an unknown publisher, because the installer is not signed.
+### B. Ubuntu terminal in WSL
 
-**Linux, or Ubuntu in WSL**
+No Ubuntu yet? Run `wsl --install -d Ubuntu` in PowerShell as administrator, and restart if asked. Then, in Ubuntu:
 
 ```bash
 sudo apt update && sudo apt install -y git
@@ -59,11 +61,35 @@ Nix-DAW-OS/nixdaw/installer/linux/install.sh
 ~/.local/bin/iso-daw-builder --open
 ```
 
-Later, `iso-daw-builder --check` looks for problems, `--update` gets the newest version and `--remove` takes it away.
+Stay in your Linux home folder, not under `/mnt/c`: builds are slow and fail there.
 
-**[Installation guide](nixdaw/docs/01-setup-windows11.md):** every step, the memory settings for WSL, updating, removing, and what to do when something fails.
+### C. Linux
 
-### 2. Make your ISO
+The same four commands as in B, on Ubuntu 22.04 or newer or Debian 12 or newer. On another distribution, install Git, Python 3.10 or newer, curl and xz first and skip the `apt` line. Run them as your own user, not with `sudo`.
+
+### Keep Windows quick (A and B)
+
+WSL may take half of the PC's memory during a build. To limit it, put this in `%UserProfile%\.wslconfig` and run `wsl --shutdown` once in PowerShell. That also stops a running build.
+
+```ini
+[wsl2]
+memory=8GB
+processors=4
+```
+
+### Check, update or remove
+
+| | Windows installer (A) | Ubuntu or Linux (B and C) |
+| --- | --- | --- |
+| **Check the computer** | In Ubuntu, the command on the right | `~/.local/bin/iso-daw-builder --check` |
+| **Update** | Download the zip again and run its installer | `~/.local/bin/iso-daw-builder --update` |
+| **Remove** | **Settings > Apps > ISO DAW Builder** | `~/.local/bin/iso-daw-builder --remove` |
+
+An update keeps your settings, pictures, added programs and history. Something does not work? [Problems and solutions](nixdaw/docs/01-setup-windows11.md#problems)
+
+## Make and start your ISO
+
+### 1. Make your ISO
 
 ![The ISO DAW Builder in the browser](site/img/studio.jpg)
 
@@ -77,7 +103,7 @@ You can also give the system your own name, logo and pictures:
 | --- | --- |
 | ![The DAW-OS boot menu](site/img/boot-menu.jpg) | ![The Night Shift boot menu](site/img/custom-boot.jpg) |
 
-### 3. Start it from a USB stick
+### 2. Start it from a USB stick
 
 1. If the PC uses BitLocker, save its recovery key first.
 2. Write the ISO with balenaEtcher, or with Rufus in *DD Image* mode. **This erases the stick.**
@@ -179,6 +205,7 @@ The kernel is the ready-made one from NixOS, with low-latency settings at start-
 | [`iso-daw-builder/`](iso-daw-builder/) | The builder as a zip, ready to install |
 | [`nixdaw/docs/`](nixdaw/docs/) | The guides below |
 | [`docs/`](docs/README.md) | The design of a larger system with a Windows NT layer in the kernel. **That part is not built** |
+| [`reference/`](reference/) | How Impossible OS and its SDK are built, with their architecture as PDF |
 | [`site/`](site/) | The web page about DAW-OS. `daw-os-marketing.html` is the same page in one file |
 | [`DAW OS icons/`](DAW%20OS%20icons/) | The two icon packs as `.zip`, for other Linux systems too |
 | [`backgrounds/`](backgrounds/), [`logo/`](logo/) | Wallpapers and logos to use in the builder, under **Name and look** |
@@ -363,7 +390,8 @@ Last updated on 23 December 2026.
 | Installed on a virtual disk, UEFI and BIOS: starts, signs in | Passed. The installer's copying step was run outside the live ISO |
 | An update that cannot start (UEFI) | The old version was back after three attempts |
 | Plug-in installers: Surge XT, ChowMatrix and two test installers | All installed. Not played in a music program |
-| The builder's Windows installer | Its script passed on a Windows machine at GitHub, with a stand-in for WSL. A complete installation was not tried |
+| The builder 1.5.0 on Linux, in a clean Ubuntu 24.04 container without systemd: install, `--check`, start, `--update`, `--remove`, and an installation from the zip | All worked. No ISO was built in that test |
+| The builder's Windows installer | Its script passed on a Windows machine at GitHub, with a stand-in for WSL. A complete installation, and opening the Windows browser from Ubuntu, were not tried |
 | Real PCs, audio interfaces, measured round-trip latency, commercial DAWs, the realtime kernel | **Not tested** |
 
 ### Known problems

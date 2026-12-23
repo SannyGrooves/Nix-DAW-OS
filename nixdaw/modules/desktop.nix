@@ -1,4 +1,4 @@
-# Windows 11 style on KDE Plasma 6.
+# KDE Plasma 6 in the style of Windows 11: profile.json desktop = "plasma". GNOME is in gnome.nix.
 { config, lib, pkgs, profile, ... }:
 let
   qtFont = size: "${profile.theme.font},${toString size},-1,5,400,0,0,0,0,0,0,0,0,0,0,1";
@@ -25,11 +25,12 @@ let
     ''
   );
 in
-{
+lib.mkIf (profile.desktop == "plasma") {
   services.desktopManager.plasma6 = {
     enable = true;
     enableQt5Integration = false;
   };
+  services.displayManager.plasma-login-manager.enable = true;
   environment.plasma6.excludePackages = [ pkgs.kdePackages.plasma-workspace-wallpapers ];
 
   environment.systemPackages = [

@@ -5,6 +5,7 @@ let
   tuning = pkgs.callPackage ../pkgs/nixdaw-tuning { };
   latencyTray = pkgs.callPackage ../pkgs/latency-tray {
     report = "${tuning}/bin/nixdaw-latency-report";
+    terminal = if profile.desktop == "gnome" then [ "ptyxis" "--new-window" "--" ] else [ "konsole" "-e" ];
   };
 in
 {

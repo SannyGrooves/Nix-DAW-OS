@@ -16,6 +16,8 @@ Not released yet. The first version that is meant for other people.
 - Windows plug-ins in bulk: add many `.exe` and `.msi` installers to the ISO at once, and install them one after another on DAW-OS (builder 1.1.0).
 - Icons and theme editor: DAW-OS glass icons (standard) or dark icons, your own icons from a `.zip`, 28 colour schemes, all 16 colours, fonts, mouse pointer, terminal and taskbar, with a preview (builder 1.3.0).
 - Glass effect: the taskbar, menus and popups can look like glass, in three strengths, with sliders for optics and blur. Off unless you choose it (builder 1.4.0).
+- GNOME is a second desktop and the standard choice for new ISOs. KDE Plasma stays available. A `profile.json` without the new `desktop` setting keeps Plasma (builder 1.5.0).
+- MacOSStyle theme, in two variants: MacOS WhiteSur and MacOS Tahoe. Both have the MacTahoe icons and mouse pointer, a dock and blur. They need GNOME, so choosing one sets the desktop to GNOME (builder 1.5.0).
 - Folders open in RustyFiles, with the look of Windows Explorer. Choose KDE's Dolphin instead in the builder; it is always installed, so you can also switch later. RustyFiles cannot drag files on Linux yet.
 - Wallpapers, logos and both icon packs are in the repository.
 - Windows programs that install by themselves: choose installers in the builder, and DAW-OS runs them without questions at the first sign-in. It recognises six kinds of installer, takes your own switches for others, and can fetch Windows parts such as Visual C++ (builder 1.2.0).

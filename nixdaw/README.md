@@ -1,6 +1,6 @@
 # DAW-OS: the working version
 
-A NixOS 26.11 audio workstation with a Windows 11-style desktop, Wine for Windows and Impossible SDK programs, and a bootable ISO built from one settings file. The wider design is in the [repository root](../README.md).
+A NixOS 26.11 audio workstation with a GNOME or Windows 11-style Plasma desktop, Wine for Windows and Impossible SDK programs, and a bootable ISO built from one settings file. The wider design is in the [repository root](../README.md).
 
 ## Two things to know first
 
@@ -32,7 +32,7 @@ To change the image, edit `profile.json` (and put `.exe` files in `payload/`), t
 | [03-kernel](docs/03-kernel.md) | Custom kernel development: config, modules, patches, debugging |
 | [04-iso-builder](docs/04-iso-builder.md) | How the ISO is made, `profile.json`, changing and testing it |
 | [05-windows-and-sdk](docs/05-windows-and-sdk.md) | Wine, SDK programs, two needed SDK fixes |
-| [06-desktop](docs/06-desktop.md) | Windows 11 look, features and keys |
+| [06-desktop](docs/06-desktop.md) | GNOME, Plasma, the MacOSStyle theme, features and keys |
 | [07-audio](docs/07-audio.md) | Latency, Ardour, plugins, Windows VSTs |
 | [08-performance](docs/08-performance.md) | Low-latency settings, DAW mode, WineASIO, the Latency Checker and DPC counts |
 | [hardware-checklist](docs/hardware-checklist.md) | What only a real computer can show, as a list to fill in |

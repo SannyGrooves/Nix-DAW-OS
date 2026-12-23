@@ -63,16 +63,16 @@ in
       };
     };
 
-    services.desktopManager.plasma6.enable = true;
-    services.displayManager.plasma-login-manager.enable = true;
-    # Your wallpaper on the sign-in screen as well.
-    environment.etc."plasmalogin.conf.d/50-wallpaper.conf".text = ''
-      [Greeter]
-      WallpaperPluginId=org.kde.image
+    # Your wallpaper on Plasma's sign-in screen as well. GNOME's has a plain background.
+    environment.etc."plasmalogin.conf.d/50-wallpaper.conf" = lib.mkIf (profile.desktop == "plasma") {
+      text = ''
+        [Greeter]
+        WallpaperPluginId=org.kde.image
 
-      [Greeter][Wallpaper][org.kde.image][General]
-      Image=file:///run/current-system/sw/share/wallpapers/daw-os.png
-    '';
+        [Greeter][Wallpaper][org.kde.image][General]
+        Image=file:///run/current-system/sw/share/wallpapers/daw-os.png
+      '';
+    };
 
     users.users.${config.daw.user} = {
       isNormalUser = true;

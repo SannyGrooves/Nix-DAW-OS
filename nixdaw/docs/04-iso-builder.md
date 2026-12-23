@@ -63,14 +63,16 @@ A flake inside a git repository **only sees files that git tracks**. After addin
 | `schema` | `1` | must be `1` |
 | `name` | `"daw-os"` | up to 16 of `A-Z a-z 0-9 . _ -`; used as host name and ISO name |
 | `kernel` | `"default"` | `default` (6.18 LTS), `latest` (7.3), `realtime` (6.18 + PREEMPT_RT, compiled locally) |
+| `desktop` | `"gnome"` | `gnome` or `plasma`. Without this key: `plasma`, so an older `profile.json` keeps its desktop |
+| `theme.macStyle` | `"off"` | the MacOSStyle theme: `off`, `whitesur` or `tahoe`. The last two need `"desktop": "gnome"` ([guide 06](06-desktop.md#macosstyle-theme)) |
 | `theme.mode` | `"dark"` | `dark`, `light` |
 | `theme.accent` | `"#0078D4"` | `#RRGGBB` |
 | `theme.*`, `icons.*` | | colours, fonts, taskbar and icons: [guide 06](06-desktop.md#icons-and-theme) |
 | `locale.timeZone` | `"Europe/Amsterdam"` | a name such as `America/New_York` |
 | `locale.language` | `"en_US"` | `nl_NL`, `de_DE` and so on; always UTF-8 |
 | `locale.keyboard` | `"us"` | an XKB layout, with an optional variant: `"us:intl"` |
-| `fileManager` | `"rustyfiles"` | what opens folders and `Meta+E`: `rustyfiles` or `dolphin`. Dolphin is always installed ([guide 06](06-desktop.md#file-manager)) |
-| `taskbar.pinned` | file manager, Firefox, terminal, settings | names of `.desktop` files, left to right |
+| `fileManager` | `"rustyfiles"` | what opens folders and `Meta+E`: `rustyfiles`, or the desktop's own: `nautilus` on GNOME, `dolphin` on Plasma. The desktop's own is always installed ([guide 06](06-desktop.md#file-manager)) |
+| `taskbar.pinned` | file manager, Firefox, terminal, settings | names of `.desktop` files, left to right. The terminal, settings, files and system monitor of the other desktop are replaced by those of this one |
 | `audio.server` | `"pipewire"` | `pipewire`, or `jack2`: then only JACK programs have sound ([guide 07](07-audio.md#pipewire-or-jack2)) |
 | `audio.jackDevice` | `"hw:0"` | the ALSA device `jack2` opens |
 | `audio.rate` | `48000` | 44100, 48000, 88200, 96000, 176400 or 192000 |
@@ -123,7 +125,9 @@ The files are in `payload/plugins/`, which git ignores, so they are never pushed
 | `modules/performance.nix` | low-latency boot and memory settings, DAW mode, latency check |
 | `modules/tray.nix` | tools in the system tray |
 | `modules/windows.nix` | WineASIO, Wine, fonts for Windows programs, yabridge, `.exe` handling |
-| `modules/desktop.nix` | Plasma, fonts, accent colour, shortcuts |
+| `modules/desktop.nix` | Plasma: accent colour, shortcuts |
+| `modules/gnome.nix` | GNOME: dock, extensions, settings, shortcuts |
+| `modules/mac-style.nix`, `pkgs/mac-style/` | the MacOSStyle theme |
 | `modules/impossible.nix` | logs, panic screen, watchdog, memory protection |
 | `hosts/iso.nix` | things only the live ISO does (auto-login, no screen lock) |
 | `modules/hardware.nix` | firmware, processor microcode, Bluetooth, 32-bit graphics, firmware updates |
@@ -147,7 +151,7 @@ Both ISOs are over 4 GiB, so neither can be stored as a file on a FAT32 drive. W
 
 ## Testing
 
-`scripts/test-iso.sh` boots the test ISO with UEFI firmware and checks it over a serial console, then saves screenshots to `test-output/`. Checks: login, kernel release, example module, `/dev/ntsync`, preemption mode, panic screen setting, `.exe` registration, Plasma, PipeWire and its latency file, plugins, Wine, SDK sample programs (if they are in `payload/`), NTSYNC use, low-latency settings, DAW mode, WineASIO, the Latency Checker and its tray icon, Windows-style shortcuts, and failed services.
+`scripts/test-iso.sh` boots the test ISO with UEFI firmware and checks it over a serial console, then saves screenshots to `test-output/`. Checks: login, kernel release, example module, `/dev/ntsync`, preemption mode, panic screen setting, `.exe` registration, GNOME or Plasma, the MacOSStyle theme and its extensions, PipeWire and its latency file, plugins, Wine, SDK sample programs (if they are in `payload/`), NTSYNC use, low-latency settings, DAW mode, WineASIO, the Latency Checker and its tray icon, Windows-style shortcuts, and failed services.
 
 DAW mode and the latency check also have unit tests, which run during every build; see [`08-performance.md`](08-performance.md#working-on-it).
 

@@ -221,7 +221,7 @@ def check_tuning(sh, check, profile):
     check("the latency check times wake-ups", bool(re.search(r"core +0: average +\d+ us", out)), " ".join(out.split())[-300:])
 
 
-def check_latency_checker(sh, check, qmp, out_dir, slow):
+def check_latency_checker(sh, check, qmp, out_dir, slow, gnome):
     """DPC counts per thread, the audio buffer and the menu entry (pkgs/nixdaw-tuning)."""
     # Something must be playing, so that there is a stream and a buffer to report.
     sh("systemd-run --user --collect --unit=fake-play pw-cat --playback --raw --format s16 --rate 48000 --channels 2 /dev/zero", 60)
@@ -248,7 +248,8 @@ def check_latency_checker(sh, check, qmp, out_dir, slow):
     check("no tracing buffer is left behind", status == 0 and "nixdaw" not in out, out.strip())
 
     # The menu entry, started the way the menu starts it.
-    sh("rm -rf ~/latency-reports; systemd-run --user --collect kioclient exec "
+    launch = "gio launch" if gnome else "kioclient exec"
+    sh(f"rm -rf ~/latency-reports; systemd-run --user --collect {launch} "
        "/run/current-system/sw/share/applications/nixdaw-latency-checker.desktop", 60)
     status, out = sh("for i in $(seq 1 150); do ls ~/latency-reports/*.html 2>/dev/null && break; sleep 4; done; "
                      "ls ~/latency-reports/*.html", 700)
@@ -264,7 +265,7 @@ def check_latency_checker(sh, check, qmp, out_dir, slow):
 
 
 def check_latency_tray(sh, check, qmp, out_dir, slow, wanted):
-    """The icon next to the clock (modules/tray.nix), using the same D-Bus calls Plasma makes."""
+    """The icon next to the clock (modules/tray.nix), using the same D-Bus calls the desktop makes."""
     status, _ = sh("test -e /etc/xdg/autostart/nixdaw-latency-tray.desktop")
     if not wanted:
         check("the tray icon is left out, as the profile says", status != 0)
@@ -273,10 +274,10 @@ def check_latency_tray(sh, check, qmp, out_dir, slow, wanted):
                    "pgrep -f nixdaw-latency-tray", 100)
     check("the tray icon starts with the desktop", status == 0)
 
-    # The icon waits for Plasma's tray, which comes late on a slow computer.
+    # The icon waits for the desktop's tray, which comes late on a slow computer.
     sh("for i in $(seq 1 60); do busctl --user get-property org.kde.StatusNotifierWatcher /StatusNotifierWatcher "
        "org.kde.StatusNotifierWatcher RegisteredStatusNotifierItems | grep -q '\"' && break; sleep 2; done", 150)
-    # Find the icon among the ones Plasma's tray knows about.
+    # Find the icon among the ones the tray knows about.
     _, out = sh(
         "for item in $(busctl --user get-property org.kde.StatusNotifierWatcher /StatusNotifierWatcher "
         "org.kde.StatusNotifierWatcher RegisteredStatusNotifierItems | cut -d' ' -f3- | tr -d '\"'); do "
@@ -284,7 +285,7 @@ def check_latency_tray(sh, check, qmp, out_dir, slow, wanted):
         "id=$(busctl --user get-property $n $p org.kde.StatusNotifierItem Id); echo \"SEEN $id\"; "
         "case $id in *nixdaw-latency*) echo \"ITEM $n $p $(busctl --user get-property $n $p org.kde.StatusNotifierItem Menu)\";; esac; done", 120)
     found = re.search(r'ITEM (\S+) (\S+) o "([^"]+)"', out)
-    check("Plasma's system tray holds the icon", bool(found), found.group(0) if found else " ".join(out.split())[-300:])
+    check("the system tray holds the icon", bool(found), found.group(0) if found else " ".join(out.split())[-300:])
     if not found:
         return
     name, _path, menu = found.groups()
@@ -315,7 +316,7 @@ def check_latency_tray(sh, check, qmp, out_dir, slow, wanted):
     qmp.screenshot(os.path.join(out_dir, "tray.png"))
 
 
-def check_branding(sh, check, brand):
+def check_branding(sh, check, brand, gnome):
     """The name and pictures from profile.json (modules/branding.nix)."""
     _, out = sh('. /etc/os-release; echo "$NAME|$ID|$LOGO"; hostname')
     check("the system carries the brand name", out.startswith(f"{brand['name']}|{brand['fileName'].lower()}|daw-os-logo"), " ".join(out.split()))
@@ -326,11 +327,13 @@ def check_branding(sh, check, brand):
     check("the boot menu shows the brand", status == 0, title)
     status, _ = sh("sw=/run/current-system/sw/share; test -s $sw/wallpapers/daw-os.png -a -s $sw/icons/hicolor/256x256/apps/daw-os-logo.png -a -s /etc/plymouth/logo.png")
     check("wallpaper, Start icon and splash logo are installed", status == 0)
-    status, _ = sh(f"grep -qxF 'Name={brand['name']}' /etc/xdg/kcm-about-distrorc")
-    check("the About page is branded", status == 0)
+    if not gnome:  # GNOME's About page reads os-release
+        status, _ = sh(f"grep -qxF 'Name={brand['name']}' /etc/xdg/kcm-about-distrorc")
+        check("the About page is branded", status == 0)
 
 
-FOLDERS = {"rustyfiles": "com.rustyfiles.linux", "dolphin": "org.kde.dolphin"}  # fileManager: its .desktop entry
+# fileManager: its .desktop entry
+FOLDERS = {"rustyfiles": "com.rustyfiles.linux", "dolphin": "org.kde.dolphin", "nautilus": "org.gnome.Nautilus"}
 
 
 def changed(before, after):
@@ -371,8 +374,10 @@ def check_file_manager(sh, check, qmp, out_dir, slow, name):
 
 def check_desktop(sh, check, qmp, out_dir, slow, profile):
     """The About page and the Windows-style shortcuts."""
-    sh("systemd-run --user --collect --unit=about /run/current-system/sw/bin/kcmshell6 kcm_about-distro", 60)
-    status, _ = sh("for i in $(seq 1 30); do pgrep -f '[k]cm_about-distro' >/dev/null && break; sleep 2; done; pgrep -f '[k]cm_about-distro'", 100)
+    gnome = profile["desktop"] == "gnome"
+    program, about = ("gnome-control-center system about", "[g]nome-control-center") if gnome else ("kcmshell6 kcm_about-distro", "[k]cm_about-distro")
+    sh(f"systemd-run --user --collect --unit=about /run/current-system/sw/bin/{program}", 60)
+    status, _ = sh(f"for i in $(seq 1 30); do pgrep -f '{about}' >/dev/null && break; sleep 2; done; pgrep -f '{about}'", 100)
     check("the About page opens", status == 0)
     time.sleep(25 * slow)
     qmp.screenshot(os.path.join(out_dir, "about.png"))
@@ -381,10 +386,16 @@ def check_desktop(sh, check, qmp, out_dir, slow, profile):
     # Windows-style shortcuts, pressed on the virtual keyboard.
     for shot, keys, process in (
         ("shortcut-explorer", ("meta_l", "e"), profile["fileManager"]),
-        ("shortcut-taskmanager", ("ctrl", "shift", "esc"), "plasma-systemmonitor"),
-        ("shortcut-settings", ("meta_l", "i"), "systemsettings"),
-        ("shortcut-snip", ("meta_l", "shift", "s"), "spectacle"),
+        ("shortcut-taskmanager", ("ctrl", "shift", "esc"), "gnome-system-monitor" if gnome else "plasma-systemmonitor"),
+        ("shortcut-settings", ("meta_l", "i"), "gnome-control-center" if gnome else "systemsettings"),
+        ("shortcut-snip", ("meta_l", "shift", "s"), None if gnome else "spectacle"),  # a part of GNOME Shell itself
     ):
+        if not process:
+            qmp.keys(*keys)
+            time.sleep(10 * slow)
+            qmp.screenshot(os.path.join(out_dir, f"{shot}.png"))
+            qmp.keys("esc")
+            continue
         # A program that is already running would make this check pass without the shortcut.
         check(f"{process} is closed before its shortcut", sh(f"pgrep -f {process}")[0] != 0)
         qmp.keys(*keys)
@@ -405,23 +416,29 @@ def check_desktop(sh, check, qmp, out_dir, slow, profile):
 
 def check_programs(sh, check, profile):
     """Settings that decide which programs and settings are on the image."""
+    gnome = profile["desktop"] == "gnome"
     status, out = sh("ss -Hltn | grep -vE '127[.]0[.]0[.]|\\[::1\\]'; systemctl is-active sshd")
     check("no SSH server, nothing listens for the network", "active" not in out.split() and ":22 " not in out, " ".join(out.split())[:200])
     _, out = sh("ffmpeg -hide_banner -encoders 2>/dev/null | grep -oE 'libmp3lame|libx264 |libopus|flac ' | sort -u | tr '\\n' ' '", 120)
     check("FFmpeg has the usual codecs", all(c in out for c in ("libmp3lame", "libopus", "flac")), out.strip())
     locale = profile["locale"]
-    _, out = sh("readlink /etc/localtime; . /etc/locale.conf; echo $LANG; cat /etc/xdg/kxkbrc")
+    _, out = sh("readlink /etc/localtime; . /etc/locale.conf; echo $LANG; " + ("gsettings get org.gnome.desktop.input-sources sources" if gnome else "cat /etc/xdg/kxkbrc"))
     layout = locale["keyboard"].split(":")[0]
     check("time zone, language and keyboard", locale["timeZone"] in out and f"{locale['language']}.UTF-8" in out
-          and f"LayoutList={layout}" in out, " ".join(out.split()))
+          and (f"('xkb', '{layout}" if gnome else f"LayoutList={layout}") in out, " ".join(out.split()))
     _, out = sh("xdg-mime query default inode/directory")
     check(f"folders open in {profile['fileManager']}", FOLDERS[profile["fileManager"]] + ".desktop" in out.split(), out.strip())
-    status, _ = sh("test -e /run/current-system/sw/share/applications/org.kde.dolphin.desktop")
-    check("Dolphin is installed too", status == 0)
+    own = FOLDERS["nautilus" if gnome else "dolphin"]
+    status, _ = sh(f"test -e /run/current-system/sw/share/applications/{own}.desktop")
+    check("the desktop's own file manager is installed too", status == 0, own)
     status, _ = sh("test -e /etc/nixdaw/inputs/rustyfiles/nix/package.nix")
     check("the source of RustyFiles is on the image only when it is used", (status == 0) == (profile["fileManager"] == "rustyfiles"))
-    _, out = sh("cat ~/.config/plasma-org.kde.plasma.desktop-appletsrc")
-    wanted = ",".join(f"applications:{name}.desktop" for name in profile["taskbar"]["pinned"])
+    if gnome:
+        _, out = sh("gsettings get org.gnome.shell favorite-apps")
+        wanted = ", ".join(f"'{name}.desktop'" for name in profile["taskbar"]["pinned"])
+    else:
+        _, out = sh("cat ~/.config/plasma-org.kde.plasma.desktop-appletsrc")
+        wanted = ",".join(f"applications:{name}.desktop" for name in profile["taskbar"]["pinned"])
     check("the chosen programs are pinned to the taskbar", wanted in out, wanted)
     for app in profile["apps"]:
         entry = "/run/current-system/sw/share/applications/nixdaw-" + app["file"].replace(".", "-") + ".desktop"
@@ -436,6 +453,33 @@ def check_programs(sh, check, profile):
         status, _ = sh("(for f in /etc/nixdaw/plugins/*; do [ ! -L \"$f\" ] || test -s \"$f\" || exit 1; done)")
         check("the plug-in installers are on the image", there == [p["file"] for p in profile["plugins"]] and status == 0,
               f"{len(there or [])} of {len(profile['plugins'])}")
+
+
+def check_gnome(sh, check, theme):
+    """The themes and extensions that a new user gets (modules/gnome.nix and mac-style.nix)."""
+    extensions = ["dash-to-dock@micxgx.gmail.com", "appindicatorsupport@rgcjonas.gmail.com"]
+    style = theme["macStyle"]
+    if style != "off":
+        extensions += ["user-theme@gnome-shell-extensions.gcampax.github.com", "blur-my-shell@aunetx"]
+    _, out = sh("gnome-extensions list --active")
+    check("the GNOME extensions are active", all(e in out.split() for e in extensions), " ".join(out.split()))
+    # The sign-in screen is a GNOME desktop too, and can stand in front of the user's own.
+    _, out = sh("loginctl show-session $(loginctl show-seat seat0 -P ActiveSession) -p Name -p Class; id -un")
+    check("the user's own desktop is in front", "Class=user" in out.split() and f"Name={out.split()[-1]}" in out.split(), " ".join(out.split()))
+    if style == "off":
+        return
+    mode = theme["mode"].capitalize()
+    name = {"whitesur": "WhiteSur", "tahoe": "MacTahoe"}[style] + f"-{mode}"
+    _, out = sh("for k in gtk-theme icon-theme cursor-theme; do gsettings get org.gnome.desktop.interface $k; done; "
+                "dconf read /org/gnome/shell/extensions/user-theme/name")
+    wanted = [name, f"MacTahoe-{mode.lower()}", "MacTahoe-cursors", name]
+    check("the MacOSStyle theme is on", re.findall(r"'([^']*)'", out) == wanted, " ".join(out.split()))
+    share = "/run/current-system/sw/share"
+    status, _ = sh(f"test -s {share}/themes/{name}/gnome-shell/gnome-shell.css -a -s {share}/themes/{name}/gtk-3.0/gtk.css "
+                   f"-a -s {share}/icons/{wanted[1]}/index.theme -a -d {share}/icons/{wanted[2]}/cursors")
+    check("its files are on the system", status == 0)
+    status, _ = sh("css=$(sed -n 's|.*file://\\([^\"]*\\).*|\\1|p' ~/.config/gtk-4.0/gtk.css); test -s \"$css\"")
+    check("GTK 4 programs have it too", status == 0)
 
 
 def check_first_start(sh, check, qmp, out_dir, slow, profile):
@@ -492,18 +536,27 @@ DEFAULTS = {
     "audio": {"server": "pipewire"},
     "locale": {"timeZone": "Europe/Amsterdam", "language": "en_US", "keyboard": "us"},
     "taskbar": {"pinned": ["com.rustyfiles.linux", "firefox", "org.kde.konsole", "systemsettings"]},
+    "theme": {"mode": "dark", "macStyle": "off"},
 }
 
 
 def load_profile(path=None):
-    path = path or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "profile.json")
+    here = os.path.dirname(os.path.abspath(__file__))
+    path = path or os.path.join(here, "..", "profile.json")
     with open(path) as f:
         given = json.load(f)
     merged = {key: {**value, **given.get(key, {})} for key, value in DEFAULTS.items()}
     merged["fileManager"] = given.get("fileManager", "rustyfiles")
-    if merged["fileManager"] == "dolphin":  # as modules/file-manager.nix does
-        pins = [FOLDERS["dolphin"] if pin == FOLDERS["rustyfiles"] else pin for pin in merged["taskbar"]["pinned"]]
-        merged["taskbar"] = {"pinned": list(dict.fromkeys(pins))}
+    merged["desktop"] = given.get("desktop", "plasma")
+    gnome = merged["desktop"] == "gnome"
+    # as modules/file-manager.nix does
+    if merged["fileManager"] != "rustyfiles":
+        merged["fileManager"] = "nautilus" if gnome else "dolphin"
+    with open(os.path.join(here, "..", "lib", "looks.json")) as f:
+        twins = dict(pair if gnome else pair[::-1] for pair in json.load(f)["twins"])
+    if merged["fileManager"] != "rustyfiles":
+        twins[FOLDERS["rustyfiles"]] = FOLDERS[merged["fileManager"]]
+    merged["taskbar"] = {"pinned": list(dict.fromkeys(twins.get(pin, pin) for pin in merged["taskbar"]["pinned"]))}
     return {**merged, "apps": given.get("apps", []), "packages": given.get("packages", []), "plugins": given.get("plugins", [])}
 
 
@@ -602,19 +655,25 @@ def main():
               ("enabled" in out) == windows, " ".join(out.split()))
 
         # Wait for the desktop.
-        status, out = sh("for i in $(seq 1 120); do pgrep -f 'bin/plasmashell' >/dev/null && break; sleep 5; done; pgrep -f 'bin/plasmashell'", 700)
+        gnome = profile["desktop"] == "gnome"
+        shell = "pgrep -o -u $USER -f 'bin/[.]?" + ("gnome-shell" if gnome else "plasmashell") + "'"
+        status, out = sh(f"for i in $(seq 1 120); do {shell} >/dev/null && break; sleep 5; done; {shell}", 700)
         # The program starts long before the desktop is there, above all on a slow computer.
-        sh("for i in $(seq 1 100); do grep -q launchers= ~/.config/plasma-org.kde.plasma.desktop-appletsrc 2>/dev/null && break; sleep 3; done", 330)
+        ready = "gnome-extensions list --active | grep -q dash-to-dock" if gnome else "grep -q launchers= ~/.config/plasma-org.kde.plasma.desktop-appletsrc"
+        sh(f"for i in $(seq 1 100); do {ready} 2>/dev/null && break; sleep 3; done", 330)
         end, drawn = time.time() + 120 * slow, 0
         while time.time() < end and drawn < 0.5:
             time.sleep(5)
             drawn = qmp.drawn(os.path.join(tmp, "screen.ppm"))
-        check("the Plasma desktop is on the screen", status == 0 and drawn >= 0.5, f"{drawn:.0%} drawn")
+        check(f"the {'GNOME' if gnome else 'Plasma'} desktop is on the screen", status == 0 and drawn >= 0.5, f"{drawn:.0%} drawn")
         time.sleep(5 * slow)
         qmp.screenshot(os.path.join(args.out, "desktop.png"))
         # What the taskbar starts gets its PATH from here.
-        status, out = sh("tr '\\0' '\\n' < /proc/$(pgrep -of 'bin/plasmashell')/environ | grep ^PATH=")
+        status, out = sh("tr '\\0' '\\n' < /proc/$(" + shell + ")/environ | grep ^PATH=")
         check("programs started from the taskbar find the others", "/run/current-system/sw/bin" in out, out[-160:])
+
+        if gnome:
+            check_gnome(sh, check, profile["theme"])
 
         pipewire = profile["audio"]["server"] == "pipewire"
         if pipewire:
@@ -664,11 +723,11 @@ def main():
             check("Wine uses NTSYNC", any(int(n) > 0 for n in re.findall(r"^\d+$", out, re.M)), " ".join(out.split()))
             sh("pkill -f 'gallery[.]exe'; true")
 
-        check_branding(sh, check, profile["branding"])
+        check_branding(sh, check, profile["branding"], gnome)
         if not args.quick:
             check_tuning(sh, check, profile)
             if pipewire:
-                check_latency_checker(sh, check, qmp, args.out, slow)
+                check_latency_checker(sh, check, qmp, args.out, slow, gnome)
                 check_latency_tray(sh, check, qmp, args.out, slow, profile["tray"]["latencyChecker"])
             check_desktop(sh, check, qmp, args.out, slow, profile)
 

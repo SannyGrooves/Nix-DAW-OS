@@ -5,7 +5,7 @@ Date: 22 December 2026. What is still open is listed in [todo/](todo/README.md).
 ## Summary
 
 - **There is a working first version** in [`nixdaw/`](nixdaw/): a NixOS 26.11 live ISO with a low-latency setup, a KDE desktop laid out like Windows 11, Wine for Windows programs, your own branding, and a local tool that exports a bootable ISO.
-- **It builds and boots in an emulator.** The last full boot tests, on 23 December, gave 80 passed, 0 failed with RustyFiles. With Dolphin it was 79 passed, 0 failed, before the last update of RustyFiles and the glass effect.
+- **It builds and boots in an emulator.** The last full boot test, on 24 December, gave 80 passed, 0 failed with RustyFiles. With Dolphin it was 79 passed, 0 failed on 23 December, before the last updates of RustyFiles and the glass effect.
 - **It has not run on a real PC.** No real audio hardware, commercial DAW, disk install or USB stick has been tried.
 - **The larger design is mostly not built.** The documents in [`docs/`](docs/) describe a Windows NT layer in the kernel and more. The working version does not include it.
 
@@ -118,6 +118,7 @@ What to know before relying on it is in [guide 06](nixdaw/docs/06-desktop.md#fil
 | Boot test of the test ISO with rustyfiles | 76 passed, 1 failed (KDE's crash pickup service, probably stopped by its 30-minute limit) | 23 December |
 | Boot test of the test ISO with the NixOS version of RustyFiles | 79 passed, 0 failed | 23 December |
 | Boot test after the update of RustyFiles, with the glass effect option in the image | 80 passed, 0 failed | 23 December |
+| Boot test after the second update of RustyFiles (video, FTP, index, tray icon) | 80 passed, 0 failed | 24 December |
 | Boot test of the test ISO with Dolphin | 79 passed, 0 failed | 23 December |
 | Installed to a virtual disk: starts, and `Meta+E` and `xdg-open` open RustyFiles | worked | 23 December |
 

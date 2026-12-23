@@ -16,7 +16,7 @@ Not released yet. The first version that is meant for other people.
 - Windows plug-ins in bulk: add many `.exe` and `.msi` installers to the ISO at once, and install them one after another on DAW-OS (builder 1.1.0).
 - Icons and theme editor: DAW-OS glass icons (standard) or dark icons, your own icons from a `.zip`, 28 colour schemes, all 16 colours, fonts, mouse pointer, terminal and taskbar, with a preview (builder 1.3.0).
 - Glass effect: the taskbar, menus and popups can look like glass, in three strengths, with sliders for optics and blur. Off unless you choose it (builder 1.4.0).
-- Folders open in RustyFiles, with the look of Windows Explorer. Choose KDE's Dolphin instead in the builder; it is always installed, so you can also switch later. RustyFiles cannot drag files on Linux yet.
+- Folders open in RustyFiles, with the look of Windows Explorer. Choose KDE's Dolphin instead in the builder; it is always installed, so you can also switch later. RustyFiles plays sound and video in its preview, converts sound and video, opens Windows, FTP and SFTP servers, searches all drives with an index, and wears the colours of your theme.
 - Wallpapers, logos and both icon packs are in the repository.
 - Windows programs that install by themselves: choose installers in the builder, and DAW-OS runs them without questions at the first sign-in. It recognises six kinds of installer, takes your own switches for others, and can fetch Windows parts such as Visual C++ (builder 1.2.0).
 - One command for the builder on Linux and in WSL: `iso-daw-builder --check` says what is wrong with the computer and how to repair it, `--update` gets the newest version from GitHub, `--remove` takes it away. In WSL, `--open` opens your Windows browser (builder 1.5.0).

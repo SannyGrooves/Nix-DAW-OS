@@ -113,10 +113,15 @@ Folders open in [RustyFiles](https://github.com/SannyGrooves/NixOS-rustyfiles), 
 - **Pictures of your files:** videos and PDF files show what is in them.
 - **Copy, paste and drag** files between RustyFiles and other programs, such as Dolphin.
 - **Network shares:** type `smb://server/share` in the address bar. It asks for the password when there is one.
-- **Convert** sound to MP3, FLAC or WAV, and pictures, documents, tables and archives, from the right-click menu.
-- **Tabs, two panes** and a quick search. [Everything it can do](https://github.com/SannyGrooves/NixOS-rustyfiles#readme)
+- **FTP and SFTP servers** open the same way, with `ftp://` or `sftp://`.
+- **Convert** sound to MP3, FLAC, WAV or M4A, video to MP4, GIF or only its sound, and pictures, documents, tables and archives, from the right-click menu.
+- **Find a file at once:** an index knows the names on all your drives. `Meta+Space` opens quick search from any program while a RustyFiles window is open.
+- **Your colours:** it takes all colours of the theme that you chose in the builder.
+- **Tabs, two panes,** and columns for the artist, album or size of a picture. [Everything it can do](https://github.com/SannyGrooves/NixOS-rustyfiles#readme)
 
 ![A sound file playing in the preview pane, next to pictures of a video and a PDF file](site/img/rustyfiles-preview.jpg)
+
+![The right-click menu of a video, with nine formats under Convert](site/img/rustyfiles-convert.jpg)
 
 **Prefer Dolphin?** It is always installed. Choose it in the builder under **File manager**, or [switch later on a running system](nixdaw/docs/06-desktop.md#file-manager).
 
@@ -355,8 +360,9 @@ Last updated on 23 December 2026.
 | --- | --- |
 | Full start test in a virtual machine [on GitHub](https://github.com/SannyGrooves/Nix-DAW-OS/actions/runs/51218413583): desktop, sound, Wine, ASIO, DAW mode, Latency Checker, shortcuts | 67 of 67 checks passed |
 | An ISO with its own colours, font, taskbar and glass icons, in an emulator | 24 of 24 passed |
-| The same start test with RustyFiles and the glass effect option (off) in the image, in an emulator | 80 of 80 checks passed |
+| The same start test with RustyFiles (update of 24 December) and the glass effect option (off) in the image, in an emulator | 80 of 80 checks passed |
 | RustyFiles by hand in an emulator: sound, video, large photos and PDF, dragging, copy and paste with Dolphin, converting WAV to MP3, a network share with and without a password | All worked. WebDAV, NFS and pictures of office files were not tried |
+| The same for the update of 24 December: converting video and sound to M4A, rotating, columns, FTP in both directions, quick search with `Meta+Space`, progress on the taskbar, commands of KDE programs, the colours of the desktop, a terminal as administrator | All worked, after repairs. SFTP was not tried with a server |
 | Programs that install by themselves at the first sign-in, in a virtual machine [on GitHub](https://github.com/SannyGrooves/Nix-DAW-OS/actions/runs/51218413583): two test installers, Visual C++ 2010, 2013 and 2015-2022, Microsoft fonts, the Direct3D compiler and DXVK | 35 of 35 passed, and nothing was installed twice |
 | Export through the builder, with its quick start test | 23 of 23 passed |
 | The ISO on a BIOS computer (emulated), quick test | 23 of 23 passed |

@@ -34,6 +34,8 @@ The page **Icons and theme** in the builder writes these settings to `profile.js
 | `theme.panelFloating`, `theme.panelCentred` | `false`, `true` | `true` or `false` |
 | `theme.panelOpacity` | `"adaptive"` | `adaptive`, `opaque`, `translucent` |
 | `theme.glassEffect` | `"off"` | `off`, `subtle`, `standard`, `strong` |
+| `theme.glassOptics` | `null` | `0` to `300`; `null` takes it from `glassEffect` (100, 160 or 240) |
+| `theme.glassBlur` | `null` | `1` to `15`; `null` takes it from `glassEffect` (4, 3 or 2) |
 
 Colours of your own go through [nixos-theme-sdk](https://github.com/SannyGrooves/nixos-theme-sdk), a copy of Stylix. It makes a KDE colour scheme called DawOsTheme and colours for the terminal and the text console. Without `theme.colors` the SDK is not used.
 
@@ -41,6 +43,7 @@ Colours of your own go through [nixos-theme-sdk](https://github.com/SannyGrooves
 
 - It takes the place of KWin's own blur, so the two do not run together. It is compiled while the ISO is built, against the KWin of that ISO.
 - `subtle` covers more and is the easiest to read; `strong` is the clearest.
+- `theme.glassOptics` is how far the edge bends what is behind it, and `theme.glassBlur` how much it is blurred. The ISO gets both as `Refraction` and `BlurStrength` in `/etc/xdg/kwinrc`.
 - `theme.panelOpacity` still applies: an `opaque` taskbar has no glass.
 - Without a graphics driver (most virtual machines) or on a very old graphics chip, the effect does not start, and neither does KWin's blur. Panels then look as with `off`; menus stay a little see-through.
 - On a running system: System Settings, Window Management, Desktop Effects, **Liquid Glass**, and the Plasma style **Liquid Glass** under Colors & Themes. Turn on **Blur** when you turn the glass off there.

@@ -57,6 +57,8 @@
   .card > p.hint { margin: 6px 0 0; }
   .card > p.result { margin: 14px 0 10px; max-width: none; }
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  input[type=range] { width: 100%; margin: 8px 0 4px; accent-color: var(--accent); }
+  #glassDemo { display: block; width: 100%; margin-top: 8px; border-radius: 6px; }
   input[type=color] { width: 100%; height: 36px; margin-top: 3px; padding: 2px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
   .picture { display: grid; grid-template-columns: 56px 1fr; gap: 10px; align-items: center; margin-top: 12px; }
   .picture .thumb { width: 56px; height: 40px; border-radius: 5px; border: 1px solid var(--line); background: #0b1020 center / contain no-repeat; }
@@ -372,6 +374,14 @@
         <div class="card">
           <h3>Glass effect</h3>
           <label>Glass<select data-key="theme.glassEffect" id="glassEffect"><option value="off">Off</option><option value="subtle">Subtle: easiest to read</option><option value="standard">Standard</option><option value="strong">Strong: clearest glass</option></select></label>
+          <div id="glassTune" hidden>
+            <div class="pair">
+              <label>Optics <output id="opticsNow"></output><input type="range" data-key="theme.glassOptics" data-type="int" data-glass="optics" min="0" max="300" step="10"></label>
+              <label>Blur <output id="blurNow"></output><input type="range" data-key="theme.glassBlur" data-type="int" data-glass="blur" min="1" max="15" step="1"></label>
+            </div>
+            <canvas id="glassDemo" width="380" height="130" role="img" aria-label="Example of the glass with these settings"></canvas>
+            <p class="hint">Optics is how far the edge bends what is behind it. Choosing a glass above sets both sliders.</p>
+          </div>
           <p class="hint">Makes the taskbar, Start menu, menus and notifications look like glass: they blur and bend what is behind them, with light along the edge. A taskbar with a solid background stays solid. It needs a working graphics driver; without one, such as in most virtual machines, the desktop looks as with Off. Based on <a href="https://github.com/ryohsuke1231/liquid-glass" target="_blank" rel="noreferrer">Liquid Glass</a> by Ryosuke Watanabe.</p>
         </div>
         <div class="card">
@@ -696,6 +706,7 @@ const page = () => document.querySelector("nav [aria-current]").dataset.page;
 /* ---- settings ---- */
 function read(el) {
   if (el.type === "checkbox") return el.checked;
+  if (el.dataset.glass && Number(el.value) === glassPreset()[el.dataset.glass]) return null; // the strength's own value
   if (el.dataset.type === "int") return /^-?\d+$/.test(el.value.trim()) ? Number(el.value) : el.value;
   return el.value;
 }
@@ -721,7 +732,7 @@ function fill() {
   fillLooks();
   document.querySelectorAll("[data-key]").forEach((el) => {
     const value = get(state.profile, el.dataset.key);
-    if (el.type === "checkbox") el.checked = value; else el.value = el.type === "color" ? value.toLowerCase() : value;
+    if (el.type === "checkbox") el.checked = value; else el.value = el.type === "color" ? value.toLowerCase() : value ?? glassPreset()[el.dataset.glass];
   });
   document.querySelectorAll("[data-list]").forEach((box) => { lists[box.dataset.list] = [...get(state.profile, box.dataset.list)]; drawList(box); });
   document.querySelectorAll("[data-set] input").forEach((el) => { el.checked = get(state.profile, el.closest("[data-set]").dataset.set).includes(el.value); });
@@ -895,6 +906,69 @@ function drawSwatches() {
     return node("label", { title: "base0" + i.toString(16).toUpperCase() }, ROLES[i], input);
   }));
 }
+// The strengths of liquid-glass/nix/module.nix. "clear" is how much a panel covers, in percent.
+const GLASS = {
+  subtle: { optics: 100, blur: 4, rim: 1, clear: 65 },
+  standard: { optics: 160, blur: 3, rim: 2, clear: 50 },
+  strong: { optics: 240, blur: 2, rim: 2.6, clear: 40 },
+};
+const glassPreset = () => GLASS[$("glassEffect").value] || GLASS.standard;
+$("glassEffect").addEventListener("change", () => {
+  document.querySelectorAll("[data-glass]").forEach((el) => { el.value = glassPreset()[el.dataset.glass]; });
+  touched();
+});
+// Standard deviation in pixels of KWin's blur at each strength: passes and sample distance.
+const BLUR = [[1, 1], [1, 2], [2, 2], [2, 3], [3, 2], [3, 3], [3, 3], [3, 4], [3, 5], [4, 3], [4, 4], [4, 5], [4, 6], [4, 7], [4, 8]]
+  .map(([passes, offset]) => offset * Math.sqrt(.486 * (4 ** passes - 1)));
+// How many pixels the glass moves the picture, by distance to the edge. As lensProfile() in liquid-glass/kwin.
+const lens = Array.from({ length: 23 }, (_, depth) => {
+  const dome = (d) => { const f = Math.min(Math.max((d + 1) / 2, 0), 1); return 88 * (1 - (1 - Math.min(Math.max(d / 22, 0), 1)) ** 3.6) ** (1 / 3.6) * f * f * (3 - 2 * f); };
+  const angle = Math.atan(Math.max(0, (dome(depth + .8) - dome(depth - .8)) / 1.6));
+  return Math.tan(angle - Math.asin(Math.sin(angle) / 2.4)) * 10.5 * (1 - depth / 22) ** 2.4;
+});
+function boxBlur(from, w, h, radius) { // one pass along the rows, turned a quarter
+  const to = new Float32Array(from.length), many = 2 * radius + 1, at = (x) => Math.min(Math.max(x, 0), w - 1);
+  for (let y = 0; y < h; y++) for (let k = 0; k < 3; k++) {
+    let sum = 0;
+    for (let x = -radius; x <= radius; x++) sum += from[(y * w + at(x)) * 3 + k];
+    for (let x = 0; x < w; x++) {
+      to[(x * h + y) * 3 + k] = sum / many;
+      sum += from[(y * w + at(x + radius + 1)) * 3 + k] - from[(y * w + at(x - radius)) * 3 + k];
+    }
+  }
+  return to;
+}
+function drawGlass(cover, optics, blur, preset) {
+  const canvas = $("glassDemo"), w = canvas.width, h = canvas.height, draw = canvas.getContext("2d", { willReadFrequently: true });
+  const sky = draw.createLinearGradient(0, 0, w, h);
+  ["#0b3d91", "#7b2ff7", "#f107a3", "#ff9a3c"].forEach((hex, i) => sky.addColorStop(i / 3, hex));
+  draw.fillStyle = sky; draw.fillRect(0, 0, w, h);
+  draw.strokeStyle = "#ffffffd0"; draw.lineWidth = 3;
+  for (let x = -h; x < w; x += 26) { draw.beginPath(); draw.moveTo(x, 0); draw.lineTo(x + h / 2, h); draw.stroke(); }
+  const image = draw.getImageData(0, 0, w, h), out = image.data;
+  let soft = new Float32Array(w * h * 3);
+  for (let i = 0; i < w * h; i++) for (let k = 0; k < 3; k++) soft[i * 3 + k] = out[i * 4 + k];
+  const radius = Math.max(1, Math.round(BLUR[blur - 1]));
+  for (let i = 0; i < 3; i++) soft = boxBlur(boxBlur(soft, w, h, radius), h, w, radius);
+  const halfW = w / 2 - 30, halfH = h / 2 - 25, round = 14, tint = [0, 2, 4].map((i) => parseInt(cover.slice(i, i + 2), 16));
+  for (let y = 25; y < h - 25; y++) for (let x = 30; x < w - 30; x++) {
+    const px = x + .5 - w / 2, py = y + .5 - h / 2, qx = Math.abs(px) - halfW + round, qy = Math.abs(py) - halfH + round;
+    const corner = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)), depth = round - corner - Math.min(Math.max(qx, qy), 0);
+    if (depth < 0) continue;
+    let nx = 0, ny = 0;
+    if (Math.min(qx, qy) > 0) { nx = qx / corner; ny = qy / corner; } else if (qx > qy) nx = 1; else ny = 1;
+    nx *= Math.sign(px); ny *= Math.sign(py);
+    const low = Math.floor(depth), part = depth - low;
+    const move = depth >= 22 ? 0 : (lens[low] * (1 - part) + lens[low + 1] * part) * optics / 100;
+    const sx = Math.min(Math.max(Math.round(x - nx * move), 0), w - 1), sy = Math.min(Math.max(Math.round(y - ny * move), 0), h - 1);
+    const light = depth < 2.3 ? (1 - depth / 2.3) * Math.abs(nx * .643 + ny * .766) ** 1.9 * Math.min(preset.rim * .35, 1) : 0;
+    for (let k = 0; k < 3; k++) {
+      const shown = soft[(sy * w + sx) * 3 + k] * (1 - preset.clear / 100) + tint[k] * preset.clear / 100;
+      out[(y * w + x) * 4 + k] = shown + (255 - shown) * light;
+    }
+  }
+  draw.putImageData(image, 0, 0);
+}
 async function drawLook() {
   if (!state) return;
   const c = palette(), look = $("look").style, value = (name) => key("theme." + name).value;
@@ -904,9 +978,12 @@ async function drawLook() {
   look.setProperty("--scale", Math.min(Math.max(value("fontSize") / 10, .7), 1.6)); look.setProperty("--mscale", Math.min(Math.max(value("monoSize") / 10, .7), 1.6));
   look.setProperty("--bar", { small: .8, normal: 1, large: 1.27 }[value("panelSize")]);
   const back = `color-mix(in srgb, #${c[0]} ${{ adaptive: 80, translucent: 60, opaque: 100 }[value("panelOpacity")]}%, transparent)`;
-  const glass = value("glassEffect"), clear = { subtle: 65, standard: 50, strong: 40 }[glass];
+  const glass = value("glassEffect"), clear = GLASS[glass]?.clear;
+  $("glassTune").hidden = !clear;
+  $("opticsNow").value = `${value("glassOptics")}%`; $("blurNow").value = value("glassBlur");
+  if (clear) drawGlass(c[0], Number(value("glassOptics")), Number(value("glassBlur")), GLASS[glass]);
   $("look").classList.toggle("glass", !!clear && value("panelOpacity") !== "opaque");
-  look.setProperty("--rim", { subtle: .3, standard: .5, strong: .75 }[glass] || 0); look.setProperty("--frost", { subtle: "1.1cqw", standard: ".7cqw", strong: ".4cqw" }[glass] || "0");
+  look.setProperty("--rim", { subtle: .3, standard: .5, strong: .75 }[glass] || 0); look.setProperty("--frost", `${BLUR[value("glassBlur") - 1] / 12.8}cqw`);
   look.setProperty("--barback", clear && value("panelOpacity") !== "opaque" ? `color-mix(in srgb, #${c[0]} ${clear}%, transparent)` : back); look.setProperty("--term", `color-mix(in srgb, #${c[0]} ${Number(value("terminalOpacity")) || 100}%, transparent)`);
   $("look").classList.toggle("top", value("panelPosition") === "top");
   $("look").classList.toggle("left", !key("theme.panelCentred").checked);

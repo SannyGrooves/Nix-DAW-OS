@@ -88,8 +88,10 @@ class Theme(unittest.TestCase):
         self.assertEqual(self.problems(colors=["1e1e2e"] * 16, font="Lato", cursor="Adwaita", panelSize="large", terminalOpacity=80), {})
         for strength in ("off", "subtle", "standard", "strong"):
             self.assertEqual(self.problems(glassEffect=strength), {})
+        self.assertEqual(self.problems(glassEffect="strong", glassOptics=0, glassBlur=15), {})
+        self.assertEqual(self.problems(glassEffect="strong", glassOptics=None, glassBlur=None), {})
         for name, value in [("colors", ["1e1e2e"] * 15), ("colors", ["#1e1e2e"] * 16), ("colors", ["1E1E2E"] * 16), ("font", "Comic"), ("mono", "Inter"),
-                            ("cursor", "x"), ("fontSize", 99), ("terminalOpacity", 10), ("panelOpacity", 1), ("glassEffect", "on"), ("glassEffect", True), ("panelFloating", "yes")]:
+                            ("cursor", "x"), ("fontSize", 99), ("terminalOpacity", 10), ("panelOpacity", 1), ("glassEffect", "on"), ("glassEffect", True), ("glassOptics", 301), ("glassOptics", "100"), ("glassBlur", 0), ("glassBlur", 16), ("panelFloating", "yes")]:
             self.assertEqual(list(self.problems(**{name: value})), ["theme." + name], (name, value))
 
     def test_every_scheme_is_whole_and_readable(self):

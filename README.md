@@ -8,7 +8,7 @@
 
 *The wallpaper and logo in this picture were added in the builder. Both are in this repository.*
 
-DAW-OS is built on NixOS 26.11. The audio settings are tuned for low latency from the first start, Windows programs run through Wine, and the desktop will feel familiar if you come from Windows 11.
+DAW-OS is built on NixOS 26.11. The audio settings are tuned for low latency from the first start, Windows programs run through Wine, and you choose the desktop: GNOME, if you like with a macOS look, or KDE Plasma with a Windows 11 look.
 
 > [!IMPORTANT]
 > **DAW-OS is an early version.** It is tested in virtual machines only, so not yet on a real PC, with an audio interface or with a commercial DAW. Do not put it on a computer you depend on. [What was tested](#what-was-tested)
@@ -76,6 +76,27 @@ DAW-OS now runs from the stick and leaves your disks alone. What you change is g
 
 ## Icons and theme
 
+**Choose the desktop first:** GNOME (standard) or KDE Plasma. For a macOS look, set **MacOSStyle theme** to one of its two variants:
+
+| MacOSStyle theme | Windows and top bar | Icons and mouse pointer |
+| --- | --- | --- |
+| **MacOS WhiteSur** | [WhiteSur](https://github.com/vinceliuice/WhiteSur-gtk-theme), like macOS Big Sur | [MacTahoe](https://github.com/SannyGrooves/NixOS-MacTahoe-icon-theme) |
+| **MacOS Tahoe** | [MacTahoe](https://github.com/vinceliuice/MacTahoe-gtk-theme), like macOS Tahoe | [MacTahoe](https://github.com/SannyGrooves/NixOS-MacTahoe-icon-theme) |
+
+![MacOS Tahoe on DAW-OS: a file window with round buttons on the left, blue folders and a floating dock](site/img/macos-tahoe.jpg)
+
+*MacOS Tahoe*
+
+![MacOS WhiteSur on DAW-OS, with the same icons and dock](site/img/macos-whitesur.jpg)
+
+*MacOS WhiteSur*
+
+![The builder with MacOS Tahoe chosen: the desktop is set to GNOME, and a note says why](site/img/builder-macos.jpg)
+
+*Choosing it in the builder*
+
+Both need GNOME, because their dock and blur are GNOME extensions. The builder sets GNOME for you and does not let you combine them with KDE Plasma. [Details and limits](nixdaw/docs/06-desktop.md#macosstyle-theme)
+
 Open **Icons and theme** in the builder to change how the desktop looks. The preview follows every change.
 
 ![The page Icons and theme, with the glass icons](site/img/builder-theme.jpg)
@@ -84,7 +105,7 @@ Open **Icons and theme** in the builder to change how the desktop looks. The pre
 - **Your own icons:** import a `.zip`. A complete icon pack for Linux works, and so do loose `.svg` and `.png` pictures: `folder.svg` replaces the folder icon, and the rest stays DAW-OS.
 - **Colours:** pick one of 28 schemes, set all 16 colours yourself, take them from a picture, or open a base16 file. The page warns when text is hard to read.
 - **The rest:** fonts, mouse pointer, terminal, and the place, height and transparency of the taskbar.
-- **Glass effect:** the taskbar, Start menu, menus and notifications bend and blur what is behind them. Off, subtle, standard or strong, with sliders for optics and blur; it needs a graphics driver.
+- **Glass effect** (KDE Plasma only): the taskbar, Start menu, menus and notifications bend and blur what is behind them. Off, subtle, standard or strong, with sliders for optics and blur; it needs a graphics driver.
 
 ![The glass icons on the left and the dark icons on the right](site/img/icons.jpg)
 
@@ -128,7 +149,7 @@ It does not encrypt the disk and cannot install beside Windows on the same disk.
 flowchart TB
   programs["<b>Programs</b><br/>Ardour, Surge XT, LSP, Calf<br/>Windows programs you add"]
   windows["<b>Windows support</b><br/>Wine 11, WineASIO, yabridge"]
-  desktop["<b>Desktop</b><br/>KDE Plasma 6, centred taskbar, your branding"]
+  desktop["<b>Desktop</b><br/>GNOME 51 or KDE Plasma 6, your branding"]
   services["<b>System services</b><br/>PipeWire for ALSA, PulseAudio and JACK<br/>DAW mode"]
   kernel["<b>Linux 6.18, the standard NixOS build</b><br/>preempt=full, threadirqs, rcu_nocbs=all<br/>ntsync and a small example module"]
   hardware["<b>PC and audio interface</b>"]
@@ -182,7 +203,7 @@ flowchart TB
     direction TB
     linux["<b>Linux programs</b><br/>Ardour, LSP, Calf, Surge XT"]
     windows["<b>Windows programs</b><br/>DAWs and plug-ins you add"]
-    desktop["<b>Desktop</b><br/>KDE Plasma 6, Windows 11 look"]
+    desktop["<b>Desktop</b><br/>GNOME 51 or KDE Plasma 6"]
     wine["<b>Windows support</b><br/>Wine 11, WineASIO, yabridge"]
     sound["<b>Sound server</b><br/>PipeWire or JACK 2"]
     tools["<b>DAW-OS tools</b><br/>DAW mode, Latency Checker"]
@@ -331,6 +352,7 @@ Last updated on 23 December 2026.
 | An update that cannot start (UEFI) | The old version was back after three attempts |
 | Plug-in installers: Surge XT, ChowMatrix and two test installers | All installed. Not played in a music program |
 | The builder's Windows installer | Its script passed on a Windows machine at GitHub, with a stand-in for WSL. A complete installation was not tried |
+| MacOS Tahoe on GNOME, in an emulator without Wine and RustyFiles: signs in by itself; theme, icons, mouse pointer, dock, blur, sound and DAW mode are active | Passed |
 | Real PCs, audio interfaces, measured round-trip latency, commercial DAWs, the realtime kernel | **Not tested** |
 
 ### Known problems
@@ -359,4 +381,4 @@ What changed is in the [change list](CHANGELOG.md), and what comes next is in [d
 
 This repository has no licence yet, so no permission to reuse the code has been given. The software inside an ISO keeps its own licences.
 
-DAW-OS is not affiliated with or endorsed by Microsoft, Image-Line, Ableton, Steinberg, Cockos or the NixOS Foundation. Product names belong to their owners. The theme SDK is a copy of [Stylix](https://github.com/nix-community/stylix), and most colour schemes come from [tinted-theming](https://github.com/tinted-theming/schemes). Both have the MIT licence. The glass effect comes from [Liquid Glass](https://github.com/ryohsuke1231/liquid-glass) by Ryosuke Watanabe (MIT) and KWin's blur effect (GPL-2.0-or-later). No commercial DAW and no Microsoft artwork or fonts are included.
+DAW-OS is not affiliated with or endorsed by Microsoft, Apple, Image-Line, Ableton, Steinberg, Cockos or the NixOS Foundation. Product names belong to their owners. The theme SDK is a copy of [Stylix](https://github.com/nix-community/stylix), and most colour schemes come from [tinted-theming](https://github.com/tinted-theming/schemes). Both have the MIT licence. The glass effect comes from [Liquid Glass](https://github.com/ryohsuke1231/liquid-glass) by Ryosuke Watanabe (MIT) and KWin's blur effect (GPL-2.0-or-later). No commercial DAW and no Microsoft artwork or fonts are included.

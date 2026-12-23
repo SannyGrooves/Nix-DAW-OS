@@ -388,14 +388,19 @@ def check_first_start(sh, check, qmp, out_dir, slow, profile):
     if not marked and not profile["windows"]["parts"]:
         return
     folder = "~/.local/share/nixdaw"
-    end = time.time() + 600 * slow + 300 * len(profile["windows"]["parts"])
-    busy = False
+    end = time.time() + 600 * slow + 600 * len(profile["windows"]["parts"])  # each part goes to two places
+    busy, shown = False, 0
     while time.time() < end:
         _, out = sh(f"cat {folder}/first-start.log; ls {folder}")
         if not busy and "installing" in out:
             busy = True
             time.sleep(2)
             qmp.screenshot(os.path.join(out_dir, "first-start.png"))
+        # Show each step when it happens, so that a stop is easy to place.
+        steps = [line for line in out.splitlines() if re.search(r"(installing|installed|stopped|Windows folder)\b.*\.", line)]
+        for line in steps[shown:]:
+            print(f"  {time.strftime('%H:%M:%S')} {line}", flush=True)
+        shown = max(shown, len(steps))
         if re.search(r"\d+ of \d+ installed\.", out):
             break
         time.sleep(5)
@@ -629,8 +634,9 @@ def main():
     except (TimeoutError, RuntimeError) as e:
         check("test ran to the end", False, str(e))
         try:
-            Qmp(qmp_path).screenshot(os.path.join(args.out, "failure.png"))
-        except OSError:
+            qmp.sock.settimeout(20)  # the monitor has room for one connection, so not a second one
+            qmp.screenshot(os.path.join(args.out, "failure.png"))
+        except (OSError, ValueError, NameError):
             pass
     finally:
         proc.terminate()

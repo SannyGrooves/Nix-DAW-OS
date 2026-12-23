@@ -17,6 +17,10 @@ let
     shift
     export WINEPREFIX WINE="$wine/bin/wine" WINESERVER="$wine/bin/wineserver" WINEDEBUG=-all
     export WINEDLLOVERRIDES="mscoree,mshtml="
+    # A fixed DXVK with a known checksum. "dxvk" asks GitHub for the newest one and sometimes gets a very old one.
+    if [ "$1" = dxvk ]; then set -- dxvk2071; fi
+    # Let the Wine of the part before finish, or this one can start in the middle of its shutdown.
+    ${pkgs.coreutils}/bin/timeout 60 "$WINESERVER" -w || true
     # A country, or it asks a website where this computer is.
     exec ${pkgs.winetricks}/bin/winetricks --unattended --country=unknown "$@"
   '';
@@ -52,7 +56,8 @@ let
         fi
         if [ -d "$system32" ]; then
           install -m644 ${wineasio}/lib/wine/x86_64-windows/wineasio64.dll "$system32/"
-          if ${wine}/bin/wine regsvr32 wineasio64.dll; then
+          # /s, or it shows a box and waits until someone clicks OK.
+          if ${wine}/bin/wine regsvr32 /s wineasio64.dll; then
             touch "$asio"
           fi
         fi

@@ -159,7 +159,7 @@ def prepare(target):
     if not (prefix(target) / "drive_c/windows/system32").is_dir():
         say("Making the Windows folder. This takes a minute.")
         quiet = {**os.environ, "WINEDLLOVERRIDES": "mscoree,mshtml=", "WINEDEBUG": "-all"}
-        run([loader(target), "wineboot", "--init"], quiet)
+        run([loader(target), "wineboot", "--init"], quiet, limit=LIMIT)
 
 
 def loader(target):
@@ -281,7 +281,7 @@ def first_start():
             if isinstance(what, str):
                 key = f"{target}:part:{what}"
                 prepare(target)
-                say(f"{name}: installing.")
+                say(f"{datetime.datetime.now():%H:%M} {name}: installing for {target.title()} programs.")
                 ok = run(["nixdaw-winetricks", target, what], None, log, LIMIT) == 0
                 say(f"{name}: {'installed' if ok else 'not installed'}.")
                 note(key, ok=ok, sha256=None, tries=tries(key, {}) + 1)

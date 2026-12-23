@@ -1,7 +1,11 @@
 # Windows 11 style on KDE Plasma 6.
 { config, lib, pkgs, profile, ... }:
 let
-  look = pkgs.callPackage ../pkgs/win11-look { inherit (profile.theme) mode; inherit (profile.taskbar) pinned; };
+  look = pkgs.callPackage ../pkgs/win11-look {
+    inherit (config.daw) iconTheme colorScheme;
+    inherit (profile.theme) panelPosition panelSize panelFloating panelCentred panelOpacity;
+    inherit (profile.taskbar) pinned;
+  };
   hex = lib.substring 1 6 profile.theme.accent;
   channel = start: toString (lib.fromHexString (lib.substring start 2 hex));
   accent = "${channel 0},${channel 2},${channel 4}";
@@ -29,20 +33,17 @@ in
 
   environment.systemPackages = [
     look
-    pkgs.fluent-icon-theme
     pkgs.kdePackages.plasma-systemmonitor
     taskManagerKey
   ];
   environment.pathsToLink = [ "/share/wallpapers" ];
 
-  fonts.packages = [
-    pkgs.inter
-    pkgs.cascadia-code
-  ];
-  fonts.fontconfig.defaultFonts = {
-    sansSerif = [ "Inter" ];
-    monospace = [ "Cascadia Code" ];
-  };
+  # Plasma gives its desktop and splash screen 40 seconds to start. From a USB stick or on an old
+  # computer that is too short: the whole session stops, and the screen stays black.
+  systemd.user.services = lib.genAttrs [ "plasma-plasmashell" "plasma-ksplash" ] (_: {
+    overrideStrategy = "asDropin";
+    serviceConfig.TimeoutStartSec = 300;
+  });
 
   # System-wide defaults. A user's own settings still win.
   environment.etc = {
@@ -53,14 +54,30 @@ in
       LayoutList=${config.services.xserver.xkb.layout}
       VariantList=${config.services.xserver.xkb.variant}
     '';
-    "xdg/kdeglobals".text = ''
-      [General]
-      AccentColor=${accent}
-      font=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
-      fixed=Cascadia Code,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+    "xdg/kdeglobals".source =
+      pkgs.runCommandLocal "kdeglobals"
+        {
+          text = ''
+            [General]
+            AccentColor=${accent}
+            ColorScheme=${config.daw.colorScheme}
+            font=${profile.theme.font},${toString profile.theme.fontSize},-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+            fixed=${profile.theme.mono},${toString profile.theme.monoSize},-1,5,400,0,0,0,0,0,0,0,0,0,0,1
 
-      [KDE]
-      LookAndFeelPackage=org.nixdaw.win11
-    '';
+            [KDE]
+            LookAndFeelPackage=org.nixdaw.win11
+
+            [Icons]
+            Theme=${config.daw.iconTheme}
+          '';
+          colors = lib.optionalString (config.daw.colorFile != null) config.daw.colorFile;
+        }
+        ''
+          printf '%s\n' "$text" > $out
+          # The colours, without the file's own [General] group: that is above already.
+          if [ -n "$colors" ]; then
+            awk '/^\[/ { on = $0 != "[General]" } on' "$colors" >> $out
+          fi
+        '';
   };
 }

@@ -1,5 +1,31 @@
 {
   "nodes": {
+    "base16": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1755819240,
+        "narHash": "sha256-qcMhnL7aGAuFuutH4rq9fvAhCpJWVHLcHVZLtPctPlo=",
+        "type": "tarball",
+        "url": "https://github.com/SenchoPens/base16.nix/archive/75ed5e5e3fce37df22e49125181fa37899c3ccd6.tar.gz"
+      },
+      "original": {
+        "type": "tarball",
+        "url": "https://github.com/SenchoPens/base16.nix/archive/75ed5e5e3fce37df22e49125181fa37899c3ccd6.tar.gz"
+      }
+    },
+    "from-yaml": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1731966426,
+        "narHash": "sha256-lq95WydhbUTWig/JpqiB7oViTcHFP8Lv41IGtayokA8=",
+        "type": "tarball",
+        "url": "https://github.com/SenchoPens/fromYaml/archive/106af9e2f715e2d828df706c386a685698f3223b.tar.gz"
+      },
+      "original": {
+        "type": "tarball",
+        "url": "https://github.com/SenchoPens/fromYaml/archive/106af9e2f715e2d828df706c386a685698f3223b.tar.gz"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1797808816,
@@ -15,7 +41,23 @@
     },
     "root": {
       "inputs": {
-        "nixpkgs": "nixpkgs"
+        "base16": "base16",
+        "from-yaml": "from-yaml",
+        "nixpkgs": "nixpkgs",
+        "theme-sdk": "theme-sdk"
+      }
+    },
+    "theme-sdk": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796772142,
+        "narHash": "sha256-36R2EmHGmBeV716Au00MlA5Jwnf3nPrmLb2u4BNghdQ=",
+        "type": "tarball",
+        "url": "https://github.com/SannyGrooves/nixos-theme-sdk/archive/e58bc9045048a20e8e69198b698924c3eac045e5.tar.gz"
+      },
+      "original": {
+        "type": "tarball",
+        "url": "https://github.com/SannyGrooves/nixos-theme-sdk/archive/e58bc9045048a20e8e69198b698924c3eac045e5.tar.gz"
       }
     }
   },

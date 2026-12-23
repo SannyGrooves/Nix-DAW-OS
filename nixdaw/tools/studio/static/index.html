@@ -110,6 +110,40 @@
   th, td { padding: 7px 10px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
   td.code { font-family: "Cascadia Code", Consolas, monospace; font-size: 12px; overflow-wrap: anywhere; min-width: 140px; }
 
+  .beside { position: sticky; top: 76px; align-self: start; }
+  .icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 8px; margin-top: 12px; padding: 12px; border-radius: 8px; background: #232833; }
+  .icons.light { background: #f4f6f9; border: 1px solid var(--line); }
+  .icons:empty { display: none; }
+  .icons img { width: 36px; height: 36px; object-fit: contain; }
+  .card > #iconNote { margin: 8px 0 14px; }
+  #p-look .split .note { margin-top: 28px; }
+  #p-look .split { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); } @media (max-width: 980px) { #p-look .split { grid-template-columns: minmax(0, 1fr); } }
+  .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px 10px; margin-top: 12px; }
+  .swatches label { margin: 0; font-size: 12px; line-height: 1.3; }
+  .swatches input { height: 30px; }
+  #contrast { margin-top: 10px; }
+  .look svg.back { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .stage.look { color: var(--c5); font-family: var(--sans), "Inter", system-ui, sans-serif; }
+  .look > * { font-size: calc(1.55cqw * var(--scale)); }
+  .look .lwin { position: absolute; background: var(--c0); border: 1px solid var(--c2); border-radius: 1cqw; overflow: hidden; box-shadow: 0 1.2cqw 3cqw rgba(0,0,0,.35); }
+  .look .files { left: 5cqw; top: 8cqw; width: 58cqw; }
+  .look .term { right: 5cqw; top: 26cqw; width: 45cqw; background: none; }
+  .look .bar { display: flex; justify-content: space-between; padding: .7cqw 1.2cqw; background: var(--c1); }
+  .look .dots { display: flex; gap: .7cqw; align-items: center; } .look .dots i { width: 1.2cqw; height: 1.2cqw; border-radius: 50%; background: var(--c3); } .look .dots .x { background: var(--c8); }
+  .look .body { display: grid; grid-template-columns: 15cqw 1fr; }
+  .look .side { list-style: none; margin: 0; padding: 1cqw .6cqw; background: var(--c1); }
+  .look .side li { display: flex; align-items: center; gap: .8cqw; padding: .6cqw .8cqw; border-radius: .6cqw; } .look .side .on { background: var(--accent); color: var(--on-accent); }
+  .look .side img { width: 2.2cqw; height: 2.2cqw; }
+  .look .view { padding: 1.4cqw; display: flex; flex-wrap: wrap; gap: .8cqw; align-content: start; min-height: 25cqw; }
+  .look .view div { width: 11cqw; padding: .8cqw; text-align: center; border-radius: .6cqw; } .look .view div img { display: block; width: 5cqw; height: 5cqw; margin: 0 auto .4cqw; }
+  .look .view .sel { background: color-mix(in srgb, var(--accent) 35%, var(--c0)); }
+  .look .view p { flex-basis: 100%; margin: .2cqw 0; } .look a { color: var(--cd); text-decoration: underline; }
+  .look .view b { font-weight: 500; padding: .7cqw 1.8cqw; border-radius: .6cqw; background: var(--accent); color: var(--on-accent); } .look .view .soft { background: var(--c2); color: var(--c5); }
+  .look pre { margin: 0; padding: 1.2cqw; border-radius: 0; max-height: none; background: var(--term); color: var(--c5); font: calc(1.45cqw * var(--mscale))/1.5 var(--mono), "Cascadia Code", Consolas, monospace; } .look s { text-decoration: none; }
+  .look .lbar { position: absolute; left: 0; right: 0; bottom: 0; height: calc(5.4cqw * var(--bar)); display: flex; align-items: center; justify-content: center; gap: 1.3cqw; padding: 0 1.2cqw; background: var(--barback); }
+  .look .lbar img { width: calc(3.4cqw * var(--bar)); height: calc(3.4cqw * var(--bar)); } .look .lbar time { position: absolute; right: 1.6cqw; }
+  .look.top .lbar { top: 0; bottom: auto; } .look.left .lbar { justify-content: flex-start; } .look.float .lbar { left: 1.2cqw; right: 1.2cqw; margin: 1cqw 0; border-radius: 1cqw; }
+
   /* The stage: what you will see when the image boots, in the order you see it. */
   .stage { container-type: inline-size; position: relative; aspect-ratio: 16 / 10; border-radius: 12px; overflow: hidden; background: #070b14; color: #fff; box-shadow: 0 0 0 6px #202938, 0 18px 40px -18px #1c2740; margin: 6px 6px 0; }
   .screen { position: absolute; inset: 0; background-size: cover; background-position: center; }
@@ -201,6 +235,7 @@
 <nav aria-label="Settings" id="nav">
   <button type="button" data-page="overview" aria-current="page">Overview</button>
   <button type="button" data-page="system">Name and look</button>
+  <button type="button" data-page="look">Icons and theme</button>
   <button type="button" data-page="kernel">Kernel and power</button>
   <button type="button" data-page="audio">Audio</button>
   <button type="button" data-page="desktop">Desktop</button>
@@ -241,10 +276,8 @@
         </div>
         <div class="card">
           <h3>Colour</h3>
-          <div class="pair">
-            <label>Accent<input type="color" data-key="theme.accent"></label>
-            <label>Desktop<select data-key="theme.mode"><option value="dark">Dark</option><option value="light">Light</option></select></label>
-          </div>
+          <p class="hint">Colours, fonts and icons are on their own page.</p>
+          <button type="button" id="toLook">Open Icons and theme</button>
         </div>
         <div class="card" id="pictures"><h3>Pictures</h3></div>
       </div>
@@ -279,6 +312,89 @@
     </div>
     <p class="note">A preview. The exported image draws the same pictures, but spacing and fonts differ a little.</p>
 
+      </div>
+    </div>
+  </section>
+
+  <section id="p-look" hidden>
+    <h2>Icons and theme</h2>
+    <p class="lead">Colours, fonts, icons, cursor and taskbar of the desktop.</p>
+    <div class="split">
+      <div>
+        <div class="card">
+          <h3>Icons</h3>
+          <label>Icon set<select data-key="icons.set" id="iconSet"><option value="daw-os-glass">DAW-OS glass icons</option><option value="daw-os">DAW-OS dark icons</option><option value="import">Imported icons</option><option value="fluent">Fluent</option></select></label>
+          <label data-when="icons.set=import" id="iconThemeRow">Theme in the .zip<select data-key="icons.theme" id="iconTheme"></select></label>
+          <div class="icons" id="iconGrid" aria-label="Some icons of this set"></div>
+          <p class="hint" id="iconNote"></p>
+          <div class="drop" id="iconDrop">
+            <button type="button" id="iconChoose">Import a .zip</button>
+            <span>or drop it here</span>
+            <input type="file" id="iconFile" accept=".zip" hidden>
+          </div>
+          <div class="progress" id="iconProgress" hidden><progress id="iconBar" max="100" aria-label="Sending the icons"></progress></div>
+          <p class="result" id="iconResult" role="status"></p>
+          <p class="hint">A complete icon pack for Linux works, and so does a .zip with only .svg and .png pictures. A picture replaces the icon with the same name, such as <em>folder.svg</em> or <em>firefox.png</em>. All other icons stay those of DAW-OS.</p>
+        </div>
+        <div class="card">
+          <h3>Colours</h3>
+          <div class="pair">
+            <label>Colour scheme<select id="scheme"></select></label>
+            <label>Desktop<select data-key="theme.mode"><option value="dark">Dark</option><option value="light">Light</option></select></label>
+          </div>
+          <label>Accent: buttons, selection and boot screens<input type="color" data-key="theme.accent"></label>
+          <div id="swatchBox">
+            <div class="swatches" id="swatches"></div>
+            <ul class="warnings" id="contrast"></ul>
+          </div>
+          <div class="row" style="margin-top:12px">
+            <button type="button" id="schemeEdit">Edit every colour</button>
+            <button type="button" id="schemePicture">Colours from a picture</button>
+            <button type="button" id="schemeImport">Open a scheme</button>
+            <button type="button" id="schemeExport">Save the scheme</button>
+          </div>
+          <input type="file" id="schemeFile" accept=".yaml,.yml,.json,.txt" hidden><input type="file" id="pictureFile" accept="image/*" hidden>
+          <p class="result" id="schemeResult" role="status"></p>
+          <p class="hint">Schemes are in base16 format, so every base16 or Stylix scheme opens here. DAW-OS uses <a href="https://github.com/SannyGrooves/nixos-theme-sdk" target="_blank" rel="noreferrer">nixos-theme-sdk</a> to put your colours in KDE, its programs and the text console.</p>
+        </div>
+        <div class="card">
+          <h3>Fonts</h3>
+          <div class="pair">
+            <label>Desktop and programs<select data-key="theme.font" id="fontSans"></select></label>
+            <label>Size<input type="number" data-key="theme.fontSize" data-type="int" min="7" max="20"></label>
+            <label>Terminal and code<select data-key="theme.mono" id="fontMono"></select></label>
+            <label>Size<input type="number" data-key="theme.monoSize" data-type="int" min="7" max="24"></label>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Taskbar, terminal and cursor</h3>
+          <div class="pair">
+            <label>Taskbar position<select data-key="theme.panelPosition"><option value="bottom">Bottom</option><option value="top">Top</option></select></label>
+            <label>Taskbar height<select data-key="theme.panelSize"><option value="small">Small</option><option value="normal">Normal</option><option value="large">Large</option></select></label>
+            <label>Taskbar background<select data-key="theme.panelOpacity"><option value="adaptive">Clear until a window touches it</option><option value="translucent">Always clear</option><option value="opaque">Solid</option></select></label>
+            <label>Terminal opacity, in percent<input type="number" data-key="theme.terminalOpacity" data-type="int" min="40" max="100" step="5"></label>
+            <label>Cursor<select data-key="theme.cursor" id="cursor"></select></label>
+            <label>Cursor size<input type="number" data-key="theme.cursorSize" data-type="int" min="16" max="64" step="8"></label>
+          </div>
+          <label class="tick"><input type="checkbox" data-key="theme.panelCentred"><span><strong>Start button and programs in the middle</strong> Off: on the left.</span></label>
+          <label class="tick"><input type="checkbox" data-key="theme.panelFloating"><span><strong>Floating taskbar</strong> With a gap around it and round corners.</span></label>
+        </div>
+      </div>
+      <div class="beside">
+        <div class="stage look" id="look" aria-label="Preview of the desktop">
+          <svg class="back" data-art="desk" preserveAspectRatio="xMidYMid slice" viewBox="0 0 2560 1440"></svg>
+          <div class="lwin files"><div class="bar"><span>Files</span><span class="dots"><i></i><i></i><i class="x"></i></span></div>
+            <div class="body"><ul class="side"><li class="on"><img data-icon="user-home" alt="">Home</li><li><img data-icon="drive-harddisk" alt="">Samples</li><li><img data-icon="audio-card" alt="">Audio</li><li><img data-icon="user-trash" alt="">Trash</li></ul>
+              <div class="view"><div><img data-icon="folder" alt=""><span>Projects</span></div><div class="sel"><img data-icon="folder" alt=""><span>Drums</span></div><div><img data-icon="audio-x-generic" alt=""><span>take-3.wav</span></div>
+                <p>Text and a <a>link</a></p><p class="row"><b>OK</b><b class="soft">Cancel</b></p></div></div></div>
+          <div class="lwin term"><div class="bar"><span>Terminal</span><span class="dots"><i></i><i></i><i class="x"></i></span></div>
+            <pre><s data-c="11">studio@daw-os</s> <s data-c="13">~</s> $ ls
+<s data-c="13">Projects</s>  <s data-c="12">Samples</s>  mix.wav
+<s data-c="10"># 128 frames, 48 kHz</s>
+<s data-c="8">error</s> <s data-c="9">warning</s> <s data-c="14">note</s></pre></div>
+          <div class="lbar"><img class="mark" alt=""><img data-icon="system-file-manager" alt=""><img data-icon="firefox" alt=""><img data-icon="utilities-terminal" alt=""><img data-icon="preferences-system" alt=""><time>14:30</time></div>
+        </div>
+        <p class="note">A preview. Fonts show only when this computer has them.</p>
       </div>
     </div>
   </section>
@@ -588,6 +704,7 @@ function changes() {
 }
 const dirty = () => state && Object.keys(changes()).length > 0;
 function fill() {
+  fillLooks();
   document.querySelectorAll("[data-key]").forEach((el) => {
     const value = get(state.profile, el.dataset.key);
     if (el.type === "checkbox") el.checked = value; else el.value = el.type === "color" ? value.toLowerCase() : value;
@@ -595,6 +712,8 @@ function fill() {
   document.querySelectorAll("[data-list]").forEach((box) => { lists[box.dataset.list] = [...get(state.profile, box.dataset.list)]; drawList(box); });
   document.querySelectorAll("[data-set] input").forEach((el) => { el.checked = get(state.profile, el.closest("[data-set]").dataset.set).includes(el.value); });
   branding = { ...state.profile.branding };
+  lists["theme.colors"] = [...state.profile.theme.colors];
+  drawSwatches();
 }
 function touched() {
   document.querySelectorAll("[data-when]").forEach((el) => {
@@ -606,6 +725,7 @@ function touched() {
   $("saved").textContent = dirty() ? "Changes not saved" : "Saved";
   overview();
   preview();
+  drawLook();
 }
 function clearErrors() {
   document.querySelectorAll(".error").forEach((el) => el.remove());
@@ -721,6 +841,162 @@ function drawApps() {
     } }, "Remove"))));
   $("apps").replaceChildren(...(rows.length ? [node("tr", {}, ...["Menu name", "File", "Size", "SHA-256", ""].map((t) => node("th", {}, t))), ...rows] : [node("tr", {}, node("td", {}, "No programs added."))]));
 }
+/* ---- icons and theme ---- */
+const ROLES = ["Background", "Raised background", "Selected line", "Quiet lines", "Quiet text", "Text", "Bright text", "Brightest", "Red: errors", "Orange", "Yellow: warnings", "Green: success", "Cyan", "Blue: links", "Purple", "Brown"];
+/* KDE's own Breeze, for the preview and as a start for editing. */
+const BREEZE = {
+  dark: "232627 31363b 3f4449 7f8c8d a1a9b1 fcfcfc fcfcfc ffffff ed1515 f67400 fdbc4b 11d116 1abc9c 1d99f3 9b59b6 c0392b".split(" "),
+  light: "ffffff eff0f1 d5d8db 7f8c8d 4d5459 232627 232627 000000 bf0303 b35400 8a6400 0e7a34 0f7d6a 0f6cb6 7d3c98 8e2b20".split(" "),
+};
+let samples = {}, sampled = "";
+const palette = () => lists["theme.colors"]?.length ? lists["theme.colors"] : BREEZE[key("theme.mode").value];
+const parts = (hex) => [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const luminance = (hex) => { const [r, g, b] = parts(hex).map((v) => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
+const contrast = (a, b) => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+const options = (select, list) => { const old = select.value; select.replaceChildren(...list.map(([value, text]) => node("option", { value }, text))); select.value = old; };
+
+function fillLooks() {
+  options($("scheme"), [["", "Standard (KDE Breeze)"], ...state.looks.schemes.map((s, i) => [String(i), `${s.name} (${s.mode})`]), ["own", "Your own colours"]]);
+  options($("fontSans"), Object.keys(state.looks.fonts).map((f) => [f, f]));
+  options($("fontMono"), Object.keys(state.looks.mono).map((f) => [f, f]));
+  options($("cursor"), Object.entries(state.looks.cursors).map(([id, c]) => [id, c.label]));
+  const themes = state.icons.imported, now = state.profile.icons.theme;
+  options($("iconTheme"), (now && !themes.includes(now) ? [now, ...themes] : themes).map((t) => [t, t]));
+  $("iconSet").querySelector("[value=import]").disabled = !themes.length;
+}
+function setColors(colors, mode, accent) {
+  lists["theme.colors"] = colors;
+  if (mode) key("theme.mode").value = mode;
+  if (accent) key("theme.accent").value = "#" + accent;
+  drawSwatches();
+  touched();
+}
+function drawSwatches() {
+  const colors = lists["theme.colors"];
+  $("swatchBox").hidden = !colors.length;
+  $("schemeEdit").hidden = !!colors.length;
+  $("swatches").replaceChildren(...colors.map((c, i) => {
+    const input = node("input", { type: "color", value: "#" + c });
+    input.oninput = () => { colors[i] = input.value.slice(1); touched(); };
+    return node("label", { title: "base0" + i.toString(16).toUpperCase() }, ROLES[i], input);
+  }));
+}
+async function drawLook() {
+  if (!state) return;
+  const c = palette(), look = $("look").style, value = (name) => key("theme." + name).value;
+  c.forEach((hex, i) => look.setProperty("--c" + i.toString(16), "#" + hex));
+  document.querySelectorAll(".look s").forEach((el) => { el.style.color = "#" + c[el.dataset.c]; });
+  look.setProperty("--sans", `"${value("font")}"`); look.setProperty("--mono", `"${value("mono")}"`);
+  look.setProperty("--scale", Math.min(Math.max(value("fontSize") / 10, .7), 1.6)); look.setProperty("--mscale", Math.min(Math.max(value("monoSize") / 10, .7), 1.6));
+  look.setProperty("--bar", { small: .8, normal: 1, large: 1.27 }[value("panelSize")]);
+  const back = `color-mix(in srgb, #${c[0]} ${{ adaptive: 80, translucent: 60, opaque: 100 }[value("panelOpacity")]}%, transparent)`;
+  look.setProperty("--barback", back); look.setProperty("--term", `color-mix(in srgb, #${c[0]} ${Number(value("terminalOpacity")) || 100}%, transparent)`);
+  $("look").classList.toggle("top", value("panelPosition") === "top");
+  $("look").classList.toggle("left", !key("theme.panelCentred").checked);
+  $("look").classList.toggle("float", key("theme.panelFloating").checked);
+  $("iconGrid").classList.toggle("light", value("mode") === "light");
+  const colors = lists["theme.colors"], known = state.looks.schemes.findIndex((s) => s.colors.join() === colors.join());
+  $("scheme").value = !colors.length ? "" : known >= 0 ? String(known) : "own";
+  const weak = !colors.length ? [] : [
+    contrast(c[5], c[0]) < 4.5 && "Text is hard to read on the background.",
+    contrast(c[5], c[1]) < 4.5 && "Text is hard to read on the raised background.",
+    contrast(c[13], c[0]) < 3 && "Links are hard to see on the background.",
+    contrast(c[8], c[0]) < 3 && "Errors in red are hard to see on the background.",
+    (luminance(c[0]) < luminance(c[5])) !== (value("mode") === "dark") && `These colours are for a ${value("mode") === "dark" ? "light" : "dark"} desktop. Change Desktop to match.`,
+  ].filter(Boolean);
+  $("contrast").replaceChildren(...weak.map((text) => node("li", {}, text)));
+  const set = value2("icons.set"), theme = set === "import" ? value2("icons.theme") : set + (value("mode") === "dark" ? "-dark" : ""), wanted = `${set}/${theme}/${state.profile.icons.sha256}`;
+  if (wanted !== sampled) {
+    sampled = wanted;
+    const { ok, data } = await call("GET", `/api/icons/samples?set=${set}&theme=${encodeURIComponent(theme)}`);
+    if (sampled !== wanted) return;
+    samples = ok ? data : {};
+    $("iconGrid").replaceChildren(...Object.entries(samples).map(([name, src]) => node("img", { src, alt: name, title: name })));
+    $("iconNote").textContent = set === "fluent" ? "Fluent is downloaded during the build, so there is no preview." : set === "import" ? "" : "Both DAW-OS sets are always on the system. Change them later under System Settings, Icons.";
+    document.querySelectorAll("[data-icon]").forEach((el) => { const src = samples[el.dataset.icon]; el.style.visibility = src ? "" : "hidden"; if (src) el.src = src; });
+  }
+}
+const value2 = (path) => key(path).value;
+$("scheme").onchange = () => {
+  const chosen = state.looks.schemes[$("scheme").value];
+  if (chosen) setColors([...chosen.colors], chosen.mode, chosen.colors[13]);
+  else if ($("scheme").value === "own") setColors([...palette()]);
+  else setColors([]);
+};
+$("toLook").onclick = () => show("look");
+$("schemeEdit").onclick = () => setColors([...palette()]);
+const schemeSays = (text, tone) => { $("schemeResult").textContent = text; $("schemeResult").className = "result" + (tone ? ` ${tone}` : ""); };
+$("schemeImport").onclick = () => $("schemeFile").click();
+$("schemeFile").onchange = async (event) => {
+  const text = await event.target.files[0]?.slice(0, 200000).text() || "", colors = [];
+  event.target.value = "";
+  for (const [, digit, hex] of text.matchAll(/base0([0-9a-f])["']?\s*[:=]\s*["']?#?([0-9a-f]{6})\b/gi)) colors[parseInt(digit, 16)] = hex.toLowerCase();
+  if (colors.length !== 16 || colors.includes(undefined)) return schemeSays("There is no base16 scheme in that file. It needs base00 to base0F.", "bad");
+  setColors(colors, luminance(colors[0]) < luminance(colors[5]) ? "dark" : "light", colors[13]);
+  schemeSays("Scheme opened.", "good");
+};
+$("schemeExport").onclick = () => {
+  const text = ['system: "base16"', 'name: "DAW-OS theme"', `variant: "${value2("theme.mode")}"`, "palette:", ...palette().map((c, i) => `  base0${i.toString(16).toUpperCase()}: "#${c}"`), ""].join("\n");
+  const link = node("a", { href: URL.createObjectURL(new Blob([text], { type: "text/yaml" })), download: "daw-os-theme.yaml" });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+};
+$("schemePicture").onclick = () => $("pictureFile").click();
+$("pictureFile").onchange = async (event) => {
+  const file = event.target.files[0];
+  event.target.value = "";
+  let map;
+  try { map = await createImageBitmap(file); } catch { return schemeSays("That picture could not be opened.", "bad"); }
+  const canvas = node("canvas", { width: 96, height: 96 }), pen = canvas.getContext("2d");
+  pen.drawImage(map, 0, 0, 96, 96);
+  const found = fromPixels(pen.getImageData(0, 0, 96, 96).data, value2("theme.mode") === "dark");
+  setColors(found, null, found[13]);
+  schemeSays("Colours made from the picture. The picture itself is not used; add it as wallpaper under Name and look.", "good");
+};
+function hsl(h, s, l) {
+  const f = (n) => { const k = (n + h / 30) % 12; return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, "0"); };
+  return f(0) + f(8) + f(4);
+}
+/* The strongest hue becomes the accent, the most common one tints the greys, and the other
+   colours keep their meaning: red stays red, a little closer to the picture. */
+function fromPixels(data, dark) {
+  const vivid = new Array(36).fill(0), common = new Array(36).fill(0);
+  for (let i = 0; i < data.length; i += 4) {
+    const [r, g, b] = [data[i] / 255, data[i + 1] / 255, data[i + 2] / 255], top = Math.max(r, g, b), low = Math.min(r, g, b), d = top - low;
+    if (data[i + 3] < 128 || d < .04) continue;
+    const h = (top === r ? ((g - b) / d + 6) % 6 : top === g ? (b - r) / d + 2 : (r - g) / d + 4) * 6, at = Math.floor(h) % 36;
+    common[at] += d; vivid[at] += d ** 3;
+  }
+  const best = (list) => { const sum = list.map((v, i) => v + (list[(i + 1) % 36] + list[(i + 35) % 36]) / 2); return Math.max(...sum) ? sum.indexOf(Math.max(...sum)) * 10 + 5 : null; };
+  const grey = best(common), main = best(vivid) ?? 210, tint = grey === null ? 0 : .3;
+  const steps = dark ? [.09, .13, .19, .42, .62, .9, .95, .99] : [.975, .93, .86, .56, .4, .13, .08, .03];
+  const near = (h) => { const way = ((main - h + 540) % 360) - 180; return (h + Math.sign(way) * Math.min(Math.abs(way) * .15, 10) + 360) % 360; };
+  const colours = [355, 25, 45, 140, 185, null, 280, 20].map((h, i) => {
+    let l = dark ? (i === 7 ? .5 : .66) : (i === 7 ? .3 : .36);
+    const hue = h === null ? main : near(h), make = () => hsl(hue, i === 7 ? .4 : .68, l);
+    while (contrast(make(), hsl(grey ?? 0, tint, steps[0])) < 4.5 && l > .05 && l < .95) l += dark ? .02 : -.02;
+    return make();
+  });
+  return [...steps.map((l, i) => hsl(grey ?? 0, dark && i > 4 ? tint / 2 : tint, l)), ...colours];
+}
+async function importIcons(file) {
+  const says = (text, tone) => { $("iconResult").textContent = text; $("iconResult").className = "result" + (tone ? ` ${tone}` : ""); };
+  if (!file || sending) return;
+  if (!/\.zip$/i.test(file.name)) return says("Choose a .zip file.", "bad");
+  says("Checking the icons."); $("iconProgress").hidden = false;
+  sending = send(`/api/icons?name=${encodeURIComponent(file.name.replace(/\.zip$/i, ""))}`, file, (sent) => { $("iconBar").value = sent * 100 / file.size; });
+  const { ok, data } = await sending.answer;
+  sending = null; $("iconProgress").hidden = true;
+  await reload();
+  if (!ok) return says(problems(data), "bad");
+  says(`${data.pictures} icons imported${data.themes.length > 1 ? `, in ${data.themes.length} themes` : ""}.` + (data.skipped ? ` ${data.skipped} other files were left out.` : ""), "good");
+}
+$("iconChoose").onclick = () => $("iconFile").click();
+$("iconFile").onchange = (event) => { importIcons(event.target.files[0]); event.target.value = ""; };
+$("iconDrop").ondragover = (event) => { event.preventDefault(); $("iconDrop").classList.add("over"); };
+$("iconDrop").ondragleave = () => $("iconDrop").classList.remove("over");
+$("iconDrop").ondrop = (event) => { event.preventDefault(); $("iconDrop").classList.remove("over"); importIcons(event.dataTransfer.files[0]); };
+
 /* ---- plug-in installers, many at a time ---- */
 const INSTALLER = /\.(exe|msi)$/i;
 let found = [];             // chosen on this computer, not added yet: { file, name, ticked, note }
@@ -896,6 +1172,12 @@ async function reload() {
   const { ok, data } = await call("GET", "/api/state");
   if (!ok) return;
   const profile = structuredClone(state.profile);
+  if (profile.icons.sha256 !== data.profile.icons.sha256) {
+    state = { ...state, icons: data.icons, profile: { ...state.profile, icons: data.profile.icons } };
+    fillLooks();
+    key("icons.set").value = data.profile.icons.set; key("icons.theme").value = data.profile.icons.theme;
+  }
+  profile.icons = data.profile.icons;
   profile.apps = data.profile.apps; profile.plugins = data.profile.plugins; profile.branding = { ...profile.branding, ...Object.fromEntries(PICTURES.map(([k]) => [k, data.profile.branding[k]])) };
   state = { ...data, profile };
   for (const [k] of PICTURES) branding[k] = data.profile.branding[k];

@@ -8,6 +8,24 @@ let
     theme = {
       mode = "dark"; # dark | light
       accent = "#0078D4";
+      colors = [ ]; # sixteen colours in base16 order, such as "1e1e2e"; empty for KDE's Breeze
+      font = "Inter"; # the names in lib/looks.json
+      fontSize = 10;
+      mono = "Cascadia Code";
+      monoSize = 10;
+      cursor = "breeze_cursors";
+      cursorSize = 24;
+      terminalOpacity = 100; # percent
+      panelPosition = "bottom"; # bottom | top
+      panelSize = "normal"; # small | normal | large
+      panelFloating = false;
+      panelCentred = true;
+      panelOpacity = "adaptive"; # adaptive | opaque | translucent
+    };
+    icons = {
+      set = "daw-os-glass"; # daw-os-glass | daw-os (dark) | fluent | import (payload/icons/icons.zip, made by the builder)
+      theme = ""; # with import: the folder in the zip
+      sha256 = "";
     };
     locale = {
       timeZone = "Europe/Amsterdam";
@@ -72,6 +90,7 @@ let
     iso.compression = "release"; # release (small, slow) | fast (bigger, quick)
   };
 
+  looks = lib.importJSON ./looks.json;
   user = builtins.fromJSON (builtins.readFile file);
 
   # Fail on a misspelled key instead of silently ignoring it.
@@ -126,6 +145,20 @@ assert check (safe p.name && builtins.stringLength p.name <= 16) "name: letters,
 assert check (lib.elem p.kernel [ "default" "latest" "realtime" ]) "kernel must be default, latest or realtime";
 assert check (lib.elem p.theme.mode [ "dark" "light" ]) "theme.mode must be dark or light";
 assert check (builtins.match "#[0-9A-Fa-f]{6}" p.theme.accent != null) "theme.accent must look like #0078D4";
+assert check (builtins.isList p.theme.colors && lib.elem (builtins.length p.theme.colors) [ 0 16 ]
+  && lib.all (matches "[0-9a-f]{6}") p.theme.colors) "theme.colors must be empty or sixteen colours such as 1e1e2e";
+assert check (lib.hasAttr p.theme.font looks.fonts && lib.hasAttr p.theme.mono looks.mono) "theme.font and theme.mono must be names from lib/looks.json";
+assert check (lib.hasAttr p.theme.cursor looks.cursors) "theme.cursor must be a name from lib/looks.json";
+assert check (between 7 20 p.theme.fontSize && between 7 24 p.theme.monoSize) "theme.fontSize must be from 7 to 20, theme.monoSize from 7 to 24";
+assert check (between 16 64 p.theme.cursorSize) "theme.cursorSize must be from 16 to 64";
+assert check (between 40 100 p.theme.terminalOpacity) "theme.terminalOpacity must be from 40 to 100";
+assert check (lib.elem p.theme.panelPosition [ "bottom" "top" ]) "theme.panelPosition must be bottom or top";
+assert check (lib.elem p.theme.panelSize [ "small" "normal" "large" ]) "theme.panelSize must be small, normal or large";
+assert check (lib.elem p.theme.panelOpacity [ "adaptive" "opaque" "translucent" ]) "theme.panelOpacity must be adaptive, opaque or translucent";
+assert check (bool [ "theme" "panelFloating" ] && bool [ "theme" "panelCentred" ]) "theme.panelFloating and theme.panelCentred must be true or false";
+assert check (lib.elem p.icons.set [ "daw-os" "daw-os-glass" "fluent" "import" ]) "icons.set must be daw-os, daw-os-glass, fluent or import";
+assert check (p.icons.set != "import" || matches "[A-Za-z0-9][A-Za-z0-9._-]{0,63}" p.icons.theme && matches "[0-9a-f]{64}" p.icons.sha256)
+  "icons: import a zip in the ISO builder first";
 assert check (matches "[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+){0,2}" p.locale.timeZone) "locale.timeZone must look like Europe/Amsterdam";
 assert check (matches "[a-z]{2,3}_[A-Z]{2}" p.locale.language) "locale.language must look like en_US";
 assert check (matches "[a-z]{2,8}(:[a-z0-9_-]{1,24})?" p.locale.keyboard) "locale.keyboard must look like us or us:intl";

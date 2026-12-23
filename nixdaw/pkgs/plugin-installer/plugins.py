@@ -301,7 +301,7 @@ def first_start():
             notice.show("Some Windows programs are not installed", f"{', '.join(failed)}. Open Install Windows plug-ins to try again.{after}", stays=True)
         else:
             notice.show("Your Windows programs are installed", f"{done} of {total} are ready.{after}")
-    return 1 if failed else 0
+    return 0  # the notification says what went wrong; this is not a broken service
 
 
 def sync(target):

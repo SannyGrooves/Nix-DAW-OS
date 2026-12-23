@@ -122,7 +122,7 @@ class Pipeline(unittest.TestCase):
         self.assertIn("a.exe changed after you added it", self.text)
         (folder / "a.exe").unlink()
         self.assertEqual(self.run_job("export", "--out", str(self.out)), 1)
-        self.assertIn("its file is missing", self.text)
+        self.assertIn("it is missing", self.text)
         self.assertNotIn(" build ", (self.fake / "calls").read_text())
 
     def test_a_failed_boot_test_blocks_the_export(self):

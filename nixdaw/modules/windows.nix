@@ -17,7 +17,8 @@ let
     shift
     export WINEPREFIX WINE="$wine/bin/wine" WINESERVER="$wine/bin/wineserver" WINEDEBUG=-all
     export WINEDLLOVERRIDES="mscoree,mshtml="
-    exec ${pkgs.winetricks}/bin/winetricks --unattended "$@"
+    # A country, or it asks a website where this computer is.
+    exec ${pkgs.winetricks}/bin/winetricks --unattended --country=unknown "$@"
   '';
   selawik = pkgs.callPackage ../pkgs/selawik.nix { };
 
@@ -93,21 +94,12 @@ let
   ) profile.apps;
 
   pluginInstaller = pkgs.callPackage ../pkgs/plugin-installer { };
-  # Nix knows these files by their checksum. The builder puts them in the store before a build,
-  # so they are never in git: they are large, and most may not be passed on.
   pluginFile =
     item:
-    pkgs.runCommandLocal item.file
-      {
-        outputHashMode = "flat";
-        outputHashAlgo = "sha256";
-        outputHash = item.sha256;
-        allowSubstitutes = true; # daw-os-install takes it from the running image
-      }
-      ''
-        echo "plug-in installer ${item.file} is missing: build with the ISO builder or scripts/build-iso.sh"
-        exit 1
-      '';
+    pkgs.callPackage ../lib/outside-file.nix {
+      name = item.file;
+      inherit (item) sha256;
+    };
   pluginFiles = pkgs.linkFarm "nixdaw-plugins" (
     map (item: {
       name = item.file;

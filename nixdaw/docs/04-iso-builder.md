@@ -65,6 +65,7 @@ A flake inside a git repository **only sees files that git tracks**. After addin
 | `kernel` | `"default"` | `default` (6.18 LTS), `latest` (7.3), `realtime` (6.18 + PREEMPT_RT, compiled locally) |
 | `theme.mode` | `"dark"` | `dark`, `light` |
 | `theme.accent` | `"#0078D4"` | `#RRGGBB` |
+| `theme.*`, `icons.*` | | colours, fonts, taskbar and icons: [guide 06](06-desktop.md#icons-and-theme) |
 | `locale.timeZone` | `"Europe/Amsterdam"` | a name such as `America/New_York` |
 | `locale.language` | `"en_US"` | `nl_NL`, `de_DE` and so on; always UTF-8 |
 | `locale.keyboard` | `"us"` | an XKB layout, with an optional variant: `"us:intl"` |
@@ -83,10 +84,12 @@ A flake inside a git repository **only sees files that git tracks**. After addin
 | `tray.latencyChecker` | `true` | the Latency Checker's icon next to the clock; also a tick box in the builder |
 | `windows.enable` | `true` | Wine, `.exe` handling, app launchers |
 | `windows.vstBridge` | `true` | yabridge for Windows VST plugins |
+| `windows.parts` | `[]` | Windows parts to fetch at the first start: `vcrun2022`, `vcrun2013`, `vcrun2010`, `corefonts`, `d3dcompiler_47`, `dxvk` |
+| `windows.installLive` | `true` | do the first-start installations on the live system too, at every start |
 | `packages` | `[]` | extra nixpkgs names, for example `"obs-studio"` or `"kdePackages.kdenlive"` |
 | `unfree` | `false` | must be `true` for proprietary packages |
 | `apps` | `[]` | `{ "name": "...", "file": "x.exe" }`, the file taken from `payload/` |
-| `plugins` | `[]` | `{ "name": "...", "file": "x.msi", "sha256": "..." }`, a plug-in installer in `payload/plugins/`. Let the builder fill this in |
+| `plugins` | `[]` | `{ "name": "...", "file": "x.msi", "sha256": "..." }`, an installer in `payload/plugins/`. Let the builder fill this in. Optional: `"firstStart": true`, `"target"`: `linux`, `windows` or `both`, and `"switches": "/S"` |
 | `iso.compression` | `"release"` | `release` (smaller, slower to build), `fast` |
 
 A misspelled key stops the build with a message naming it.
@@ -102,6 +105,8 @@ A misspelled key stops the build with a message naming it.
 It appears in the Start menu and lives in `/etc/nixdaw/apps/` (read-only). The launcher runs `.exe` files. Installers are not run at build time; run them after boot.
 
 **Add Windows plug-ins in bulk.** In the builder, open **Windows programs** and use **Choose files** (Ctrl+A takes all), **Choose a folder** or drag and drop. Untick what you do not want, then **Add selected**. On DAW-OS, **Install Windows plug-ins** in the Start menu runs the `.exe` and `.msi` installers one after another: [guide 05](05-windows-and-sdk.md#windows-plug-ins-in-bulk).
+
+**Install by itself** makes DAW-OS run an installer without questions at the first sign-in. Tick it for one, or select many and press the button above the list. [How that works](05-windows-and-sdk.md#installing-by-itself-at-the-first-start)
 
 The files are in `payload/plugins/`, which git ignores, so they are never pushed. Nix finds them by checksum; `scripts/build-iso.sh` and `scripts/test-iso.sh` hand them over. If you run `nix build` yourself, run `python3 tools/studio/pipeline.py plugins` first. The ISO grows by about the size of the installers, and they stay in the Nix store until you clean up.
 

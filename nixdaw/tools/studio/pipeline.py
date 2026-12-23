@@ -98,11 +98,13 @@ def track(project):
 
 
 def plugin_files(project):
-    """The plug-in installers in profile.json that go on the image."""
+    """The files outside git that go on the image: plug-in installers and imported icons."""
     profile = json.loads((project / "profile.json").read_text())
+    icons = profile.get("icons", {})
+    found = [(project / "payload" / "icons" / "icons.zip", icons["sha256"])] if icons.get("set") == "import" else []
     if profile.get("windows", {}).get("enable") is False:
-        return []
-    return [(project / "payload" / "plugins" / p["file"], p["sha256"]) for p in profile.get("plugins", [])]
+        return found
+    return found + [(project / "payload" / "plugins" / p["file"], p["sha256"]) for p in profile.get("plugins", [])]
 
 
 def store_plugins(project):
@@ -117,10 +119,10 @@ def store_plugins(project):
         if run(["nix-store", "--check-validity", path], stderr=subprocess.DEVNULL) == 0:
             continue
         if not file.is_file():
-            raise Failed(f"The plug-in installer {file.name} is in the list, but its file is missing. Add it again.")
+            raise Failed(f"The file {file.name} is in the settings, but it is missing. Add it again.")
         if output(["nix-store", "--add-fixed", "sha256", str(file)]) != path:
-            raise Failed(f"The plug-in installer {file.name} changed after you added it. Remove it and add it again.")
-    step("plugins", "done", f"{len(files)} installers")
+            raise Failed(f"The file {file.name} changed after you added it. Add it again.")
+    step("plugins", "done", f"{len(files)} files")
 
 
 def commit(project):

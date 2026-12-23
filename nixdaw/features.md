@@ -72,6 +72,8 @@ Each control maps to one `profile.json` key. **Ready** means the image already h
 | Windows support on/off | `windows.enable` | Ready |
 | VST bridge on/off | `windows.vstBridge` | Ready |
 | Drop a `.exe`, give it a menu name | `apps`, `payload/` | Ready |
+| Choose installers that run by themselves at the first start, with their own silent switches | `plugins[].firstStart`, `target`, `switches` | Ready |
+| Windows parts (Visual C++, fonts, DXVK) at the first start | `windows.parts` | Ready |
 | Add many plug-in installers (`.exe`, `.msi`) at once, select all, remove selected | `plugins`, `payload/plugins/` | Ready |
 | Show size and SHA-256 of each file | – | Tool only |
 | Check an SDK program's imports against Wine | – | New (tool only) |
@@ -155,6 +157,7 @@ The record file:
 | `DELETE /api/payload?name=` | remove it |
 | `POST /api/plugins?name=&file=` | upload a plug-in installer |
 | `POST /api/plugins/remove` | remove some |
+| `POST /api/plugins/change` | set `firstStart`, `target` or `switches` for some |
 | `GET /api/packages?q=` | package search |
 | `POST /api/check` | evaluate without building |
 | `POST /api/export` | start the export |

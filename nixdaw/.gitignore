@@ -7,3 +7,4 @@ hosts/hardware-configuration.nix.bak
 dist/
 .studio/
 payload/plugins/
+payload/icons/

@@ -1,5 +1,9 @@
 """What profile.json may hold. The same rules as lib/profile.nix, which has the final word."""
+import json
 import re
+from pathlib import Path
+
+LOOKS = json.loads((Path(__file__).resolve().parents[2] / "lib" / "looks.json").read_text())
 
 BRANDING = {
     "name": "DAW-OS",
@@ -17,7 +21,12 @@ DEFAULTS = {
     "schema": 1,
     "name": "daw-os",
     "kernel": "default",
-    "theme": {"mode": "dark", "accent": "#0078D4"},
+    "theme": {
+        "mode": "dark", "accent": "#0078D4", "colors": [], "font": "Inter", "fontSize": 10, "mono": "Cascadia Code", "monoSize": 10,
+        "cursor": "breeze_cursors", "cursorSize": 24, "terminalOpacity": 100,
+        "panelPosition": "bottom", "panelSize": "normal", "panelFloating": False, "panelCentred": True, "panelOpacity": "adaptive",
+    },
+    "icons": {"set": "daw-os-glass", "theme": "", "sha256": ""},
     "locale": {"timeZone": "Europe/Amsterdam", "language": "en_US", "keyboard": "us"},
     "taskbar": {"pinned": ["org.kde.dolphin", "firefox", "org.kde.konsole", "systemsettings"]},
     "audio": {
@@ -130,7 +139,29 @@ def parts(value):
     return None
 
 
+def colors(value):
+    if not isinstance(value, list) or len(value) not in (0, 16) or not all(isinstance(v, str) and re.fullmatch(r"[0-9a-f]{6}", v) for v in value):
+        return "none, or sixteen colours such as 1e1e2e"
+    return None
+
+
 RULES = {
+    "theme.colors": colors,
+    "theme.font": one_of(*LOOKS["fonts"]),
+    "theme.fontSize": number(7, 20),
+    "theme.mono": one_of(*LOOKS["mono"]),
+    "theme.monoSize": number(7, 24),
+    "theme.cursor": one_of(*LOOKS["cursors"]),
+    "theme.cursorSize": number(16, 64),
+    "theme.terminalOpacity": number(40, 100),
+    "theme.panelPosition": one_of("bottom", "top"),
+    "theme.panelSize": one_of("small", "normal", "large"),
+    "theme.panelFloating": switch,
+    "theme.panelCentred": switch,
+    "theme.panelOpacity": one_of("adaptive", "opaque", "translucent"),
+    "icons.set": one_of("daw-os", "daw-os-glass", "fluent", "import"),
+    "icons.theme": text(r"([A-Za-z0-9][A-Za-z0-9._-]{0,63})?", "import the icons instead"),
+    "icons.sha256": text(r"([0-9a-f]{64})?", "import the icons instead"),
     "schema": one_of(1),
     "name": text(r"[A-Za-z0-9]([A-Za-z0-9-]{0,14}[A-Za-z0-9])?", "letters, digits and - only, at most 16"),
     "kernel": one_of("default", "latest", "realtime"),
@@ -203,6 +234,9 @@ def validate(profile):
         problem = rule(value) if rule else "unknown setting"
         if problem:
             errors[path] = problem
+    icons = profile.get("icons", {})
+    if not errors and icons.get("set") == "import" and not (icons.get("theme") and icons.get("sha256")):
+        errors["icons.set"] = "import a zip with icons first"
     return errors
 
 

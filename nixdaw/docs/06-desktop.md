@@ -8,15 +8,41 @@ The desktop is KDE Plasma 6 arranged like Windows 11. It is a resemblance, not a
 |---|---|---|
 | Centred taskbar | Bottom panel, Start and pinned apps in the middle | `pkgs/win11-look` (layout script) |
 | Start button | Plasma application menu with the NixOS snowflake | same |
-| Fluent icons | Fluent icon theme (open-source) | same |
+| Fluent icons | DAW-OS glass icons; Fluent (open-source) for what they lack | `icons.set`, `pkgs/icons` |
 | Segoe UI | Inter for the desktop; Selawik for Windows programs | `modules/desktop.nix`, `modules/windows.nix` |
 | Cascadia Code | Cascadia Code | `modules/desktop.nix` |
-| Dark / light mode | Breeze Dark / Breeze Light | `theme.mode` |
+| Dark / light mode | Breeze Dark / Breeze Light, or your own colours | `theme.mode`, `theme.colors` |
 | Accent colour | Same idea | `theme.accent` |
 | Wallpaper | A gradient drawn at build time | `pkgs/win11-look` |
 | Rounded windows, Mica | Breeze's own corners and blur. **No Mica** | – |
 
 Only dark mode was looked at in the emulator. Light mode builds from the same file.
+
+## Icons and theme
+
+The page **Icons and theme** in the builder writes these settings to `profile.json`. The theme goes into `modules/theme.nix`.
+
+| Setting | Default | Values |
+|---|---|---|
+| `icons.set` | `"daw-os-glass"` | `daw-os-glass`, `daw-os` (dark), `fluent`, `import` (your `.zip`) |
+| `theme.colors` | `[]` | empty for KDE's own colours, or the 16 colours of a base16 scheme, such as `"1e1e2e"` |
+| `theme.font`, `theme.mono` | `"Inter"`, `"Cascadia Code"` | a name from `lib/looks.json` |
+| `theme.fontSize`, `theme.monoSize` | `10` | points |
+| `theme.cursor`, `theme.cursorSize` | `"breeze_cursors"`, `24` | a name from `lib/looks.json`, pixels |
+| `theme.terminalOpacity` | `100` | percent |
+| `theme.panelPosition`, `theme.panelSize` | `"bottom"`, `"normal"` | `bottom` or `top`; `small`, `normal` or `large` |
+| `theme.panelFloating`, `theme.panelCentred` | `false`, `true` | `true` or `false` |
+| `theme.panelOpacity` | `"adaptive"` | `adaptive`, `opaque`, `translucent` |
+
+Colours of your own go through [nixos-theme-sdk](https://github.com/SannyGrooves/nixos-theme-sdk), a copy of Stylix. It makes a KDE colour scheme called DawOsTheme and colours for the terminal and the text console. Without `theme.colors` the SDK is not used.
+
+**Importing icons.** The builder checks the `.zip`, keeps only `.svg` and `.png` pictures and `index.theme` files, and saves the result as `payload/icons/icons.zip`. It stays out of git, but goes into the ISO and into a saved settings file, so check its licence before you share those.
+
+- A pack with an `index.theme` in each theme folder keeps its folders. If it has a dark theme and a light one, choose which one to use.
+- A `.zip` with only pictures becomes one theme. The file name decides which icon is replaced: `folder.svg`, `user-trash.svg`, `firefox.png`. The names are those of the [freedesktop list](https://specifications.freedesktop.org/icon-naming-spec/latest/).
+- Icons that are not in the `.zip` come from the DAW-OS glass set, then from Fluent and Breeze.
+
+Both DAW-OS sets have a theme for light and for dark desktops, and both are always installed. On a running system change them in System Settings, under Colors & Themes, Icons.
 
 ## Features and keys
 

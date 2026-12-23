@@ -214,6 +214,23 @@ class Tool(unittest.TestCase):
         (self.root / "payload/plugins/setup.exe").unlink()
         self.assertIn("installer setup.exe is missing", " ".join(self.ask("GET", "/api/state")[1]["warnings"]))
 
+    def test_imported_icons_go_into_the_settings_zip(self):
+        packed = io.BytesIO()
+        with zipfile.ZipFile(packed, "w") as archive:
+            archive.writestr("folder.svg", '<svg xmlns="http://www.w3.org/2000/svg"/>')
+        self.assertEqual(self.ask("POST", "/api/icons", packed.getvalue(), name="Neon")[1], {"pictures": 1, "skipped": 0, "themes": ["Neon"], "theme": "Neon"})
+        file = self.root / "payload/icons/icons.zip"
+        self.assertEqual(self.saved()["icons"], {"set": "import", "theme": "Neon", "sha256": hashlib.sha256(file.read_bytes()).hexdigest()})
+        self.assertEqual(self.ask("GET", "/api/state")[1]["icons"], {"imported": ["Neon"]})
+        self.assertIn("folder", self.ask("GET", "/api/icons/samples", set="import", theme="Neon")[1])
+        self.assertEqual(self.ask("GET", "/api/icons/samples", set="../../x", theme="Neon")[1], {})
+        self.assertEqual(self.ask("POST", "/api/icons", b"x", name="Neon")[0], 400)
+        settings, icons_now = self.ask("GET", "/api/settings.zip")[1], self.saved()["icons"]
+        file.unlink()
+        self.assertIn("imported icons are missing", " ".join(self.ask("GET", "/api/state")[1]["warnings"]))
+        self.assertEqual(self.ask("POST", "/api/import", settings)[0], 200)
+        self.assertEqual((self.saved()["icons"], file.is_file()), (icons_now, True))
+
     def test_settings_zip_round_trip(self):
         self.ask("POST", "/api/payload", EXE, name="My Synth", file="synth.exe")
         self.ask("POST", "/api/asset/logo", test_studio.PNG)

@@ -64,6 +64,8 @@ def restore(project, name):
         raise rules.Refused(errors)
     missing = [app["file"] for app in profile.get("apps", []) if not (Path(project) / "payload" / app["file"]).is_file()]
     missing += [p["file"] for p in profile.get("plugins", []) if not (Path(project) / "payload" / "plugins" / p["file"]).is_file()]
+    if profile.get("icons", {}).get("set") == "import" and not (Path(project) / "payload/icons/icons.zip").is_file():
+        missing.append("the imported icons")
     missing += [profile["branding"][kind] for kind in ("logo", "wallpaper", "bootImage")
                 if profile.get("branding", {}).get(kind) and not (Path(project) / "branding" / profile["branding"][kind]).is_file()]
     if missing:

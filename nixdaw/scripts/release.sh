@@ -33,6 +33,8 @@ python3 - <<'PY'
 import json, sys
 if json.load(open("profile.json")).get("plugins"):
     sys.exit("profile.json lists plug-in installers. Most may not be passed on, so remove them before a public release.")
+if json.load(open("profile.json")).get("icons", {}).get("set") == "import":
+    print("Note: this release has imported icons. Check that you may pass them on.")
 PY
 "${nix[@]}" build .#iso -o result-iso
 iso=$(readlink -f result-iso/iso/*.iso)

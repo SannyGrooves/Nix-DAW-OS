@@ -157,7 +157,7 @@ class Plugins(unittest.TestCase):
         odd.update(firstStart=True)
         self.describe([synth, delay, odd, later], ["vcrun2022"])
         code, out = self.ask("first-start")
-        self.assertEqual(code, 1)
+        self.assertEqual(code, 0)
         self.assertEqual([c for c in self.calls() if "wineboot" not in c], [
             ["nixdaw-winetricks", "linux", "vcrun2022"],
             ["nixdaw-winetricks", "windows", "vcrun2022"],
@@ -179,7 +179,7 @@ class Plugins(unittest.TestCase):
     def test_the_first_start_gives_up_after_three_sign_ins(self):
         broken, = self.put(broken_exe=NSIS)
         self.describe([{**broken, "firstStart": True}])
-        self.assertEqual([self.ask("first-start")[0] for _ in range(4)], [1, 1, 1, 0])
+        self.assertEqual(["Not installed: Broken" in self.ask("first-start")[1] for _ in range(4)], [True, True, True, False])
         self.assertEqual(len([c for c in self.calls() if "/S" in c]), 3)
 
     def test_without_internet_the_parts_wait_and_the_rest_goes_on(self):

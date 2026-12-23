@@ -135,7 +135,7 @@ The eight problems found on 22 December 2026 are solved: unchecked values, the s
 2. On a PC with BIOS a failed update does not go back by itself.
 3. `daw-os-install` needs an internet connection, does not encrypt, and uses a whole disk.
 4. No part has run on a real PC, on Windows 11, with an audio interface or with a commercial DAW.
-5. **The desktop can stay black on a very slow computer.** Seen twice in the emulator without KVM on 22 December 2026. In the start-up case the first Plasma session ended 13 seconds after sign-in, the live user was signed in again while `plasma-workspace.target` of the first session was still starting, and the new session got no `WAYLAND_DISPLAY`. Every KDE program then stopped with an error, and the crash reporter (`drkonqi`) kept starting and failing too. In the other case the screen went black during the full test, just before the Win+I check; its cause was not recorded. Not known: why the first session ends. One good run does not rule it out on a real PC. On GitHub's machines, with KVM, the full test on 22 December 2026 kept its desktop from start to end. Start with a journal of the user session, on KVM and on a PC, and stop `drkonqi` from piling up.
+5. **The black desktop on a very slow computer: cause found and repaired on 23 December 2026.** The journal showed `plasma-plasmashell.service: Failed with result 'timeout'`: Plasma's own limit is 40 seconds. `modules/desktop.nix` now allows 300. Not yet seen on a slow real PC.
 
 ## Release requirements
 

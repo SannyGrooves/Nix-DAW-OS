@@ -19,6 +19,7 @@ from pathlib import Path
 
 SOURCE = Path("/etc/nixdaw/flake")
 NIXPKGS = Path("/etc/nixdaw/nixpkgs")  # the exact source flake.lock names, carried by the image
+INPUTS = Path("/etc/nixdaw/inputs")  # the other sources, when this system needs them
 MOUNT = Path("/mnt/daw-os")
 GIB = 1024 ** 3
 SMALLEST = 32 * GIB
@@ -240,7 +241,8 @@ def install(args):
 
         print("\n3 of 5  Copy the system. This takes a while.")
         if NIXPKGS.exists():
-            run(["nix", "--extra-experimental-features", "nix-command", "copy", "--no-check-sigs", "--to", MOUNT, NIXPKGS.resolve()])
+            run(["nix", "--extra-experimental-features", "nix-command", "copy", "--no-check-sigs", "--to", MOUNT, NIXPKGS.resolve(),
+                 *(path.resolve() for path in sorted(INPUTS.glob("*")))])
         run(["nixos-install", "--root", MOUNT, "--flake", f"{project}#installed", "--no-root-passwd", "--no-channel-copy",
              *args.nix_option])
 

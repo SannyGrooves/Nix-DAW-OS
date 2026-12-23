@@ -4,11 +4,24 @@
   lib,
   runCommand,
   writeText,
-  mode ? "dark",
+  iconTheme,
+  colorScheme,
+  panelPosition,
+  panelSize,
+  panelFloating,
+  panelCentred,
+  panelOpacity,
   pinned ? [ ],
 }:
 let
-  dark = mode == "dark";
+  height =
+    {
+      small = "2.1";
+      normal = "2.6";
+      large = "3.3";
+    }
+    .${panelSize};
+  spacer = lib.optionalString panelCentred ''panel.addWidget("org.kde.plasma.panelspacer");'';
   id = "org.nixdaw.win11";
 
   metadata = writeText "metadata.json" (
@@ -26,10 +39,10 @@ let
 
   defaults = writeText "defaults" ''
     [kdeglobals][General]
-    ColorScheme=${if dark then "BreezeDark" else "BreezeLight"}
+    ColorScheme=${colorScheme}
 
     [kdeglobals][Icons]
-    Theme=${if dark then "Fluent-dark" else "Fluent"}
+    Theme=${iconTheme}
 
     [kdeglobals][KDE]
     widgetStyle=Breeze
@@ -40,11 +53,12 @@ let
 
   layout = writeText "layout.js" ''
     var panel = new Panel;
-    panel.location = "bottom";
-    panel.height = Math.round(gridUnit * 2.6);
-    panel.floating = false;
+    panel.location = "${panelPosition}";
+    panel.height = Math.round(gridUnit * ${height});
+    panel.floating = ${lib.boolToString panelFloating};
+    panel.opacity = "${panelOpacity}";
 
-    panel.addWidget("org.kde.plasma.panelspacer");
+    ${spacer}
 
     var start = panel.addWidget("org.kde.plasma.kickoff");
     start.currentConfigGroup = ["General"];

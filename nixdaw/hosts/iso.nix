@@ -90,6 +90,15 @@ in
   environment.etc."nixdaw/flake".source = flakeSelf;
   # The NixOS source it was built from, so that the installer does not download it again.
   environment.etc."nixdaw/nixpkgs".source = flakeSelf.inputs.nixpkgs.outPath;
+  # The same for the theme SDK, when the theme needs it.
+  environment.etc."nixdaw/inputs" = lib.mkIf (profile.theme.colors != [ ]) {
+    source = pkgs.linkFarm "nixdaw-inputs" (
+      map (name: {
+        inherit name;
+        path = flakeSelf.inputs.${name}.outPath;
+      }) [ "theme-sdk" "base16" "from-yaml" ]
+    );
+  };
 
   environment.systemPackages = [
     installer

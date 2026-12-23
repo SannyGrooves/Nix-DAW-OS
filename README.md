@@ -11,7 +11,7 @@ DAW-OS is built on NixOS 26.11. The audio settings are tuned for low latency fro
 > [!IMPORTANT]
 > **DAW-OS is an early version.** It is tested in virtual machines only, so not yet on a real PC, with an audio interface or with a commercial DAW. Do not put it on a computer you depend on. [What was tested](#what-was-tested)
 
-**Contents:** [What you get](#what-you-get) · [Get started](#get-started) · [Windows plug-ins](#windows-plug-ins-many-at-once) · [Latency Checker](#latency-checker) · [Install on a disk](#install-on-a-disk) · [How it fits together](#how-it-fits-together) · [What was tested](#what-was-tested) · [Guides](#guides)
+**Contents:** [What you get](#what-you-get) · [Get started](#get-started) · [Icons and theme](#icons-and-theme) · [Windows plug-ins](#windows-plug-ins-many-at-once) · [Latency Checker](#latency-checker) · [Install on a disk](#install-on-a-disk) · [How it fits together](#how-it-fits-together) · [What was tested](#what-was-tested) · [Guides](#guides)
 
 ## What you get
 
@@ -22,6 +22,7 @@ DAW-OS is built on NixOS 26.11. The audio settings are tuned for low latency fro
 | **DAW mode** | Notices when REAPER, FL Studio, Ableton Live, Cubase, Nuendo or Ardour starts, and tunes the computer for it |
 | **Music software** | Ardour, Surge XT, LSP, Calf, x42 and Dragonfly Reverb, FFmpeg with the usual codecs, and any other package from NixOS |
 | **Windows programs** | Wine 11 with an ASIO driver, and yabridge for Windows VST2, VST3 and CLAP plug-ins in Linux programs |
+| **Your own look** | A theme editor with 28 colour schemes, the DAW-OS glass and dark icons, or your own icons from a .zip |
 | **Older hardware** | Extra firmware, processor updates, and a start through UEFI or the older BIOS |
 | **Safe updates** | On an installed UEFI computer, a new version that fails to start three times is replaced by the one before it |
 
@@ -71,16 +72,32 @@ You can also give the system your own name, logo and pictures:
 
 DAW-OS now runs from the stick and leaves your disks alone. What you change is gone after a restart, until you [install it](#install-on-a-disk).
 
+## Icons and theme
+
+Open **Icons and theme** in the builder to change how the desktop looks. The preview follows every change.
+
+![The page Icons and theme, with the glass icons](site/img/builder-theme.jpg)
+
+- **Icons:** choose the DAW-OS glass icons (standard) or the dark ones. Both are always on the system, so you can switch later in System Settings.
+- **Your own icons:** import a `.zip`. A complete icon pack for Linux works, and so do loose `.svg` and `.png` pictures: `folder.svg` replaces the folder icon, and the rest stays DAW-OS.
+- **Colours:** pick one of 28 schemes, set all 16 colours yourself, take them from a picture, or open a base16 file. The page warns when text is hard to read.
+- **The rest:** fonts, mouse pointer, terminal, and the place, height and transparency of the taskbar.
+
+Your colours are put into the desktop with [nixos-theme-sdk](https://github.com/SannyGrooves/nixos-theme-sdk). [Every setting is in guide 06](nixdaw/docs/06-desktop.md#icons-and-theme).
+
 ## Windows plug-ins, many at once
 
-In the builder, open **Windows programs** and add the installers of your plug-ins: choose many `.exe` and `.msi` files, choose a folder, or drag them in.
+In the builder, open **Windows programs** and add the installers of your plug-ins and music programs: choose many `.exe` and `.msi` files, choose a folder, or drag them in.
 
 ![Choosing plug-in installers in the builder](site/img/builder-plugins.jpg)
 
-On DAW-OS, open **Install Windows plug-ins** from the Start menu. Tick the ones you want, or all of them, and they install one after another. You can add files from a USB stick here too.
+**Installed by themselves:** tick **Install by itself**, for one or for all, and DAW-OS runs those installers without questions the first time you sign in. The builder recognises the usual kinds of installer, and you can type the silent switches for others. It can also add Windows parts that some programs need, such as Visual C++. [How it works](nixdaw/docs/05-windows-and-sdk.md#installing-by-itself-at-the-first-start)
+
+**Or start them yourself:** open **Install Windows plug-ins** from the Start menu. Tick the ones you want, or all of them, and they install one after another. You can add files from a USB stick here too.
 
 ![Install Windows plug-ins on DAW-OS](site/img/install-plugins.jpg)
 
+- Installing without questions accepts each installer's licence terms for you.
 - Installers stay on your computer and out of git. They are in the ISO, so check their licences before you share it.
 - 32-bit plug-ins, installers that need other files next to them, and some copy protection do not work. [More in guide 05](nixdaw/docs/05-windows-and-sdk.md#windows-plug-ins-in-bulk)
 
@@ -125,6 +142,8 @@ The kernel is the ready-made one from NixOS, with low-latency settings at start-
 | [`nixdaw/docs/`](nixdaw/docs/) | The guides below |
 | [`docs/`](docs/README.md) | The design of a larger system with a Windows NT layer in the kernel. **That part is not built** |
 | [`site/`](site/) | A web page about DAW-OS |
+| [`DAW OS icons/`](DAW%20OS%20icons/) | The two icon packs as `.zip`, for other Linux systems too |
+| [`backgrounds/`](backgrounds/), [`logo/`](logo/) | Wallpapers and logos to use in the builder, under **Name and look** |
 
 To build without the web page, with Nix installed:
 
@@ -150,7 +169,6 @@ Last updated on 22 December 2026.
 
 ### Known problems
 
-- In a very slow emulator the desktop stayed black twice. It did not happen on GitHub's faster machines, and the cause is not known. Restart to try again.
 - On BIOS computers a failed update does not go back by itself. Choose the older version in the start menu.
 - Secure Boot has to be off.
 
@@ -175,4 +193,4 @@ What changed is in the [change list](CHANGELOG.md), and what comes next is in [d
 
 This repository has no licence yet, so no permission to reuse the code has been given. The software inside an ISO keeps its own licences.
 
-DAW-OS is not affiliated with or endorsed by Microsoft, Image-Line, Ableton, Steinberg, Cockos or the NixOS Foundation. Product names belong to their owners. No commercial DAW and no Microsoft artwork or fonts are included.
+DAW-OS is not affiliated with or endorsed by Microsoft, Image-Line, Ableton, Steinberg, Cockos or the NixOS Foundation. Product names belong to their owners. The theme SDK is a copy of [Stylix](https://github.com/nix-community/stylix), and most colour schemes come from [tinted-theming](https://github.com/tinted-theming/schemes). Both have the MIT licence. No commercial DAW and no Microsoft artwork or fonts are included.

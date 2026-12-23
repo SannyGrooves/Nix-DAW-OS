@@ -1,16 +1,19 @@
 """Export and import the person's own settings as one zip: profile.json, branding/ and payload/.
 
 The installers of plug-ins (payload/plugins/) are not in it."""
+import hashlib
 import io
 import json
 import re
 import zipfile
 from pathlib import Path
 
+import icons
 import rules
 
+ICONS = "payload/icons/icons.zip"
 LIMIT = 2 * 1024 ** 3  # unpacked
-MEMBER = re.compile(r"profile\.json|branding/(logo\.(png|svg)|(wallpaper|bootImage)\.(png|jpg))|payload/" + rules.APP_FILE)
+MEMBER = re.compile(r"profile\.json|branding/(logo\.(png|svg)|(wallpaper|bootImage)\.(png|jpg))|payload/icons/icons\.zip|payload/" + rules.APP_FILE)
 
 
 def pack(project, out):
@@ -18,6 +21,8 @@ def pack(project, out):
     profile = json.loads((project / "profile.json").read_text())
     wanted = ["branding/" + profile["branding"][k] for k in ("logo", "wallpaper", "bootImage") if profile.get("branding", {}).get(k)]
     wanted += ["payload/" + app["file"] for app in profile.get("apps", [])]
+    if profile.get("icons", {}).get("set") == "import":
+        wanted.append(ICONS)
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
         # Plug-in installers stay out: gigabytes, and mostly not yours to pass on.
         profile.pop("plugins", None)
@@ -59,20 +64,30 @@ def unpack(project, source, sniff):
         profile.pop("plugins", None)
         needed = {"payload/" + app["file"] for app in profile.get("apps", [])}
         needed |= {"branding/" + profile["branding"][k] for k in ("logo", "wallpaper", "bootImage") if profile.get("branding", {}).get(k)}
+        if profile.get("icons", {}).get("set") == "import":
+            needed.add(ICONS)
         if needed - set(names):
             raise rules.Refused({"file": "a file the settings need is missing: " + sorted(needed - set(names))[0]})
         for name in needed:
             with archive.open(name) as member:
                 start = member.read(4096)
+            if name == ICONS:
+                # The zip can come from anyone, so its icons get the same check as a new import.
+                with archive.open(name) as member:
+                    packed, themes, _ = icons.tidy(io.BytesIO(member.read()), profile["icons"]["theme"])
+                if profile["icons"]["theme"] not in themes:
+                    raise rules.Refused({"file": "its icons do not fit its settings"})
+                profile["icons"]["sha256"] = hashlib.sha256(packed).hexdigest()
+                continue
             if name.startswith("payload/") and not start.startswith(b"MZ"):
                 raise rules.Refused({"file": f"{name} is not a Windows program"})
             if name.startswith("branding/") and sniff(start) != name.rsplit(".", 1)[1]:
                 raise rules.Refused({"file": f"{name} is not that kind of picture"})
         for name in sorted(needed):
             target = project / name
-            target.parent.mkdir(exist_ok=True)
+            target.parent.mkdir(parents=True, exist_ok=True)
             temporary = target.with_name(f".{target.name}.part")
-            with archive.open(name) as member, open(temporary, "wb") as out:
+            with archive.open(name) if name != ICONS else io.BytesIO(packed) as member, open(temporary, "wb") as out:
                 while chunk := member.read(1 << 20):
                     out.write(chunk)
             temporary.replace(target)

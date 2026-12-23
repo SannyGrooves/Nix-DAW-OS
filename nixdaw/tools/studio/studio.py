@@ -22,6 +22,7 @@ import tempfile
 import threading
 import time
 import urllib.parse
+import zipfile
 import zoneinfo
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -31,6 +32,7 @@ sys.path.append(str(HERE.parents[1] / "pkgs" / "plugin-installer"))
 import kinds  # noqa: E402  the same look at installers as on DAW-OS itself
 sys.path.insert(0, str(HERE))
 import history  # noqa: E402
+import icons  # noqa: E402
 import packages  # noqa: E402
 import pipeline  # noqa: E402
 import rules  # noqa: E402
@@ -92,6 +94,7 @@ class Project:
         self.lock = threading.RLock()
         self.checksums = {}
         self.kinds = {}
+        self.icon_samples = {}
 
     def read(self):
         data = json.loads(self.profile.read_text())
@@ -236,6 +239,44 @@ class Project:
             found.append(entry)
         return found
 
+    def add_icons(self, name, source):
+        """Check and tidy a zip with icons, and use it. Returns what was in it."""
+        with self.lock:
+            data = json.loads(self.profile.read_text())
+            dark = rules.complete(data)["theme"]["mode"] == "dark"
+            packed, names, facts = icons.tidy(source, name, dark)
+            folder = self.root / "payload" / "icons"
+            folder.mkdir(parents=True, exist_ok=True)
+            write_atomically(folder / "icons.zip", packed)
+            wanted = [n for n in names if ("dark" in n.lower()) == dark and "light" not in n.lower()] or names
+            data["icons"] = {"set": "import", "theme": min(wanted, key=len), "sha256": hashlib.sha256(packed).hexdigest()}
+            self._write(data)
+            return {**facts, "themes": names, "theme": data["icons"]["theme"]}
+
+    def icon_file(self, kind):
+        return self.root / "payload/icons/icons.zip" if kind == "import" else HERE.parents[1] / f"pkgs/icons/{kind}.zip"
+
+    def icons(self):
+        """The themes in the imported zip."""
+        try:
+            with zipfile.ZipFile(self.icon_file("import")) as archive:
+                return {"imported": sorted(n.split("/")[0] for n in archive.namelist() if n.count("/") == 1 and n.endswith("/index.theme"))}
+        except (OSError, zipfile.BadZipFile):
+            return {"imported": []}
+
+    def samples(self, kind, theme):
+        file = self.icon_file(kind)
+        if kind not in ("daw-os", "daw-os-glass", "import") or not file.is_file():
+            return {}
+        key = (kind, theme, file.stat().st_mtime_ns, file.stat().st_size)
+        if key not in self.icon_samples:
+            found = icons.samples(file, theme)
+            if kind == "import":  # what is not in it comes from the DAW-OS set
+                usual = "daw-os-glass-dark" if self.read()["theme"]["mode"] == "dark" else "daw-os-glass"
+                found = {**icons.samples(self.icon_file("daw-os-glass"), usual), **found}
+            self.icon_samples = {**dict(list(self.icon_samples.items())[-5:]), key: found}
+        return self.icon_samples[key]
+
     def load(self, source):
         """Replace the settings by those in a zip. The old ones go into the history."""
         with self.lock:
@@ -251,6 +292,8 @@ class Project:
         there = {p.name for p in folder.iterdir() if p.suffix.lower() == ".exe"} if folder.is_dir() else set()
         found = [f"{name} is in the list of programs, but its file is missing." for name in sorted(listed - there)]
         found += [f"{name} is in payload/ but not in the list, so it is not on the image." for name in sorted(there - listed)]
+        if profile.get("icons", {}).get("set") == "import" and not self.icon_file("import").is_file():
+            found.append("The imported icons are missing. Import the zip again, or choose another set.")
         plugins = self.plugins()
         found += [f"The plug-in installer {p['file']} is missing. Add it again or remove it from the list." for p in plugins if not p["present"]]
         if plugins and profile.get("windows", {}).get("enable") is False:
@@ -478,6 +521,8 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/plugins":
                 added = self.server.project.add_plugin(query.get("name", [""])[0], query.get("file", [""])[0], name, sha256)
                 return self.answer(200, {"file": added, "already": added is None})
+            elif path == "/api/icons":
+                return self.answer(200, self.server.project.add_icons(query.get("name", [""])[0], name))
             else:
                 self.server.project.load(name)
             return self.answer(200, {})
@@ -496,6 +541,8 @@ class Handler(BaseHTTPRequestHandler):
             "branding": profile["branding"], "theme": profile["theme"], "name": profile["name"], "tray": profile["tray"],
             "apps": project.apps(),
             "plugins": project.plugins(),
+            "icons": project.icons(),
+            "looks": rules.LOOKS,
             "release": {**packages.locked(project.root)},
             "warnings": project.warnings(),
             "history": project_history[:100],
@@ -515,7 +562,7 @@ class Handler(BaseHTTPRequestHandler):
         project, job = self.server.project, self.server.job
         data = b""
         busy = {"errors": {"job": "wait until the running job is finished, or stop it"}}
-        if method == "POST" and path in ("/api/payload", "/api/plugins", "/api/import"):
+        if method == "POST" and path in ("/api/payload", "/api/plugins", "/api/icons", "/api/import"):
             try:
                 if job.running():
                     self.close_connection = True
@@ -564,6 +611,8 @@ class Handler(BaseHTTPRequestHandler):
                 name = project.read()["branding"]["fileName"]
                 return self.answer(200, packed.getvalue(), "application/zip",
                                    [("Content-Disposition", f'attachment; filename="{name}-settings.zip"')])
+            if method == "GET" and path == "/api/icons/samples":
+                return self.answer(200, project.samples(query.get("set", [""])[0], query.get("theme", [""])[0]))
             if method == "GET" and path.startswith("/api/shots/"):
                 return self.shot(path.removeprefix("/api/shots/"))
             if method == "DELETE" and path == "/api/payload":

@@ -4,3 +4,13 @@ driver
 vars.fd
 out/
 build/
+
+# Made by the builder, or too large for GitHub
+iso-builds-beta/
+*.iso
+iso-daw-builder-*.zip
+transfer.tar
+# The .zip files next to these folders hold the same icons
+DAW OS icons/*/
+# Older copies; the current ones are in reference/
+/Impossible*.pdf

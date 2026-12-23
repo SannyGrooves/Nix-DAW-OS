@@ -4,8 +4,23 @@
   # Stable NixOS 26.11. flake.lock pins the exact release; `nix flake update` moves it.
   inputs.nixpkgs.url = "https://channels.nixos.org/nixos-26.11/nixexprs.tar.xz";
 
+  # The theme editor's SDK and the two small libraries it needs. Fetched only for a theme with
+  # colours of its own.
+  inputs.theme-sdk = {
+    url = "https://github.com/SannyGrooves/nixos-theme-sdk/archive/e58bc9045048a20e8e69198b698924c3eac045e5.tar.gz";
+    flake = false;
+  };
+  inputs.base16 = {
+    url = "https://github.com/SenchoPens/base16.nix/archive/75ed5e5e3fce37df22e49125181fa37899c3ccd6.tar.gz";
+    flake = false;
+  };
+  inputs.from-yaml = {
+    url = "https://github.com/SenchoPens/fromYaml/archive/106af9e2f715e2d828df706c386a685698f3223b.tar.gz";
+    flake = false;
+  };
+
   outputs =
-    { self, nixpkgs }:
+    { self, nixpkgs, ... }:
     let
       system = "x86_64-linux";
       lib = nixpkgs.lib;

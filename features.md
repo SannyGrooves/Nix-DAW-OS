@@ -75,7 +75,7 @@ WSL or Linux: studio server (Python)
 | E9 | **Registry:** import a `.reg` file or add values by hand | Should |
 | E10 | **Drivers and firmware:** Wi-Fi, NVIDIA, audio interfaces | Should |
 | E11 | **Branding:** boot menu text, boot image, volume label, file name | Should |
-| E12 | **Icons:** replace system icons with PNG files | Later |
+| E12 | **Icons and theme:** glass or dark icons, own icons from a `.zip`, colour schemes, fonts, taskbar | Built |
 | E13 | **Own Nix file:** include one extra module per profile, edited as text and checked before saving | Later |
 | E14 | **Kernel options and patches** in a guarded expert page | Later |
 

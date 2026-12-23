@@ -6,6 +6,7 @@
   writeText,
   iconTheme,
   colorScheme,
+  plasmaTheme,
   panelPosition,
   panelSize,
   panelFloating,
@@ -48,7 +49,7 @@ let
     widgetStyle=Breeze
 
     [plasmarc][Theme]
-    name=default
+    name=${plasmaTheme}
   '';
 
   layout = writeText "layout.js" ''

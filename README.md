@@ -84,6 +84,7 @@ Open **Icons and theme** in the builder to change how the desktop looks. The pre
 - **Your own icons:** import a `.zip`. A complete icon pack for Linux works, and so do loose `.svg` and `.png` pictures: `folder.svg` replaces the folder icon, and the rest stays DAW-OS.
 - **Colours:** pick one of 28 schemes, set all 16 colours yourself, take them from a picture, or open a base16 file. The page warns when text is hard to read.
 - **The rest:** fonts, mouse pointer, terminal, and the place, height and transparency of the taskbar.
+- **Glass effect:** the taskbar, Start menu, menus and notifications bend and blur what is behind them. Off, subtle, standard or strong, with sliders for optics and blur; it needs a graphics driver.
 
 ![The glass icons on the left and the dark icons on the right](site/img/icons.jpg)
 
@@ -358,4 +359,4 @@ What changed is in the [change list](CHANGELOG.md), and what comes next is in [d
 
 This repository has no licence yet, so no permission to reuse the code has been given. The software inside an ISO keeps its own licences.
 
-DAW-OS is not affiliated with or endorsed by Microsoft, Image-Line, Ableton, Steinberg, Cockos or the NixOS Foundation. Product names belong to their owners. The theme SDK is a copy of [Stylix](https://github.com/nix-community/stylix), and most colour schemes come from [tinted-theming](https://github.com/tinted-theming/schemes). Both have the MIT licence. No commercial DAW and no Microsoft artwork or fonts are included.
+DAW-OS is not affiliated with or endorsed by Microsoft, Image-Line, Ableton, Steinberg, Cockos or the NixOS Foundation. Product names belong to their owners. The theme SDK is a copy of [Stylix](https://github.com/nix-community/stylix), and most colour schemes come from [tinted-theming](https://github.com/tinted-theming/schemes). Both have the MIT licence. The glass effect comes from [Liquid Glass](https://github.com/ryohsuke1231/liquid-glass) by Ryosuke Watanabe (MIT) and KWin's blur effect (GPL-2.0-or-later). No commercial DAW and no Microsoft artwork or fonts are included.

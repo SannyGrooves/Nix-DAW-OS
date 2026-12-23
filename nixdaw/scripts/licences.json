@@ -2,6 +2,7 @@
   "nixdaw-.*|kmod-nixdaw.*|latency-tray|daw-os-install": "part of this project (see LICENSE; the kernel module is GPL-2.0-only)",
   "selawik": "OFL-1.1",
   "rustyfiles": "MIT",
+  "liquid-glass-plasma-theme": "LGPL-2.1-or-later",
   "c-(dvar|ini|rbtree|shquote|utf8)": "Apache-2.0 OR LGPL-2.1-or-later",
   "docbook-xml": "DocBook licence (free to use, copy and distribute)",
   "glibc-(iconv|locales)": "LGPL-2.0-or-later",

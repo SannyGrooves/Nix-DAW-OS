@@ -420,6 +420,9 @@ def check_programs(sh, check, profile):
     check("Dolphin is installed too", status == 0)
     status, _ = sh("test -e /etc/nixdaw/inputs/rustyfiles/nix/package.nix")
     check("the source of RustyFiles is on the image only when it is used", (status == 0) == (profile["fileManager"] == "rustyfiles"))
+    if profile["fileManager"] == "rustyfiles":
+        status, out = sh("cd /run/current-system/sw/share/thumbnailers && ls pdf.thumbnailer ffmpegthumbnailer.thumbnailer && systemctl --user cat gvfs-daemon.service")
+        check("network shares and pictures of videos and PDF files are set up", status == 0, " ".join(out.split())[-200:])
     _, out = sh("cat ~/.config/plasma-org.kde.plasma.desktop-appletsrc")
     wanted = ",".join(f"applications:{name}.desktop" for name in profile["taskbar"]["pinned"])
     check("the chosen programs are pinned to the taskbar", wanted in out, wanted)

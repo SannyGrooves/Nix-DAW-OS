@@ -13,7 +13,7 @@ DAW-OS is built on NixOS 26.11. The audio settings are tuned for low latency fro
 > [!IMPORTANT]
 > **DAW-OS is an early version.** It is tested in virtual machines only, so not yet on a real PC, with an audio interface or with a commercial DAW. Do not put it on a computer you depend on. [What was tested](#what-was-tested)
 
-**Contents:** [What you get](#what-you-get) · [Get started](#get-started) · [Icons and theme](#icons-and-theme) · [Windows plug-ins](#windows-plug-ins-many-at-once) · [Latency Checker](#latency-checker) · [Install on a disk](#install-on-a-disk) · [How it fits together](#how-it-fits-together) · [What was tested](#what-was-tested) · [Guides](#guides)
+**Contents:** [What you get](#what-you-get) · [Get started](#get-started) · [Icons and theme](#icons-and-theme) · [File manager](#file-manager) · [Windows plug-ins](#windows-plug-ins-many-at-once) · [Latency Checker](#latency-checker) · [Install on a disk](#install-on-a-disk) · [How it fits together](#how-it-fits-together) · [What was tested](#what-was-tested) · [Guides](#guides)
 
 ## What you get
 
@@ -24,7 +24,8 @@ DAW-OS is built on NixOS 26.11. The audio settings are tuned for low latency fro
 | **DAW mode** | Notices when REAPER, FL Studio, Ableton Live, Cubase, Nuendo or Ardour starts, and tunes the computer for it |
 | **Music software** | Ardour, Surge XT, LSP, Calf, x42 and Dragonfly Reverb, FFmpeg with the usual codecs, and any other package from NixOS |
 | **Windows programs** | Wine 11 with an ASIO driver, and yabridge for Windows VST2, VST3 and CLAP plug-ins in Linux programs |
-| **Your own look** | A theme editor with 28 colour schemes, the DAW-OS glass and dark icons, or your own icons from a .zip |
+| **Your own look** | A theme editor with 28 colour schemes, the DAW-OS glass and dark icons, or your own icons from a .zip. The taskbar and menus can look like glass |
+| **File manager** | RustyFiles, with the look of Windows Explorer, or KDE's Dolphin. It plays sound and video in its preview, and opens network shares |
 | **Older hardware** | Extra firmware, processor updates, and a start through UEFI or the older BIOS |
 | **Safe updates** | On an installed UEFI computer, a new version that fails to start three times is replaced by the one before it |
 
@@ -92,6 +93,25 @@ Open **Icons and theme** in the builder to change how the desktop looks. The pre
 
 Your colours are put into the desktop with [nixos-theme-sdk](https://github.com/SannyGrooves/nixos-theme-sdk). [Every setting is in guide 06](nixdaw/docs/06-desktop.md#icons-and-theme).
 
+## File manager
+
+Folders open in [RustyFiles](https://github.com/SannyGrooves/NixOS-rustyfiles), set to look like Windows Explorer. `Meta+E` starts it, and it is on the taskbar.
+
+![RustyFiles on DAW-OS, with a project folder and the preview pane](site/img/rustyfiles.jpg)
+
+- **Listen before you open:** the preview pane (`Alt+P`) plays sound and video. `Space` shows a whole picture, a PDF, text or the contents of an archive.
+- **Pictures of your files:** videos and PDF files show what is in them.
+- **Copy, paste and drag** files between RustyFiles and other programs, such as Dolphin.
+- **Network shares:** type `smb://server/share` in the address bar. It asks for the password when there is one.
+- **Convert** sound to MP3, FLAC or WAV, and pictures, documents, tables and archives, from the right-click menu.
+- **Tabs, two panes** and a quick search. [Everything it can do](https://github.com/SannyGrooves/NixOS-rustyfiles#readme)
+
+![A sound file playing in the preview pane, next to pictures of a video and a PDF file](site/img/rustyfiles-preview.jpg)
+
+**Prefer Dolphin?** It is always installed. Choose it in the builder under **File manager**, or [switch later on a running system](nixdaw/docs/06-desktop.md#file-manager).
+
+The makers of RustyFiles call its Linux version experimental. Dragging a sample into a DAW was not tried yet. Building an ISO with it compiles it on your computer the first time, which took about 15 minutes on four processor cores.
+
 ## Windows plug-ins, many at once
 
 In the builder, open **Windows programs** and add the installers of your plug-ins and music programs: choose many `.exe` and `.msi` files, choose a folder, or drag them in.
@@ -128,7 +148,7 @@ It does not encrypt the disk and cannot install beside Windows on the same disk.
 flowchart TB
   programs["<b>Programs</b><br/>Ardour, Surge XT, LSP, Calf<br/>Windows programs you add"]
   windows["<b>Windows support</b><br/>Wine 11, WineASIO, yabridge"]
-  desktop["<b>Desktop</b><br/>KDE Plasma 6, centred taskbar, your branding"]
+  desktop["<b>Desktop</b><br/>KDE Plasma 6, RustyFiles or Dolphin,<br/>centred taskbar, your branding"]
   services["<b>System services</b><br/>PipeWire for ALSA, PulseAudio and JACK<br/>DAW mode"]
   kernel["<b>Linux 6.18, the standard NixOS build</b><br/>preempt=full, threadirqs, rcu_nocbs=all<br/>ntsync and a small example module"]
   hardware["<b>PC and audio interface</b>"]
@@ -182,7 +202,7 @@ flowchart TB
     direction TB
     linux["<b>Linux programs</b><br/>Ardour, LSP, Calf, Surge XT"]
     windows["<b>Windows programs</b><br/>DAWs and plug-ins you add"]
-    desktop["<b>Desktop</b><br/>KDE Plasma 6, Windows 11 look"]
+    desktop["<b>Desktop</b><br/>KDE Plasma 6, Windows 11 look,<br/>RustyFiles or Dolphin"]
     wine["<b>Windows support</b><br/>Wine 11, WineASIO, yabridge"]
     sound["<b>Sound server</b><br/>PipeWire or JACK 2"]
     tools["<b>DAW-OS tools</b><br/>DAW mode, Latency Checker"]
@@ -324,6 +344,7 @@ Last updated on 23 December 2026.
 | --- | --- |
 | Full start test in a virtual machine [on GitHub](https://github.com/SannyGrooves/Nix-DAW-OS/actions/runs/51218413583): desktop, sound, Wine, ASIO, DAW mode, Latency Checker, shortcuts | 67 of 67 checks passed |
 | An ISO with its own colours, font, taskbar and glass icons, in an emulator | 24 of 24 passed |
+| RustyFiles by hand in an emulator: sound, video, large photos and PDF, dragging, copy and paste with Dolphin, converting WAV to MP3, a network share with and without a password | All worked. WebDAV, NFS and pictures of office files were not tried |
 | Programs that install by themselves at the first sign-in, in a virtual machine [on GitHub](https://github.com/SannyGrooves/Nix-DAW-OS/actions/runs/51218413583): two test installers, Visual C++ 2010, 2013 and 2015-2022, Microsoft fonts, the Direct3D compiler and DXVK | 35 of 35 passed, and nothing was installed twice |
 | Export through the builder, with its quick start test | 23 of 23 passed |
 | The ISO on a BIOS computer (emulated), quick test | 23 of 23 passed |
@@ -349,7 +370,7 @@ Last updated on 23 December 2026.
 | [03 Kernel](nixdaw/docs/03-kernel.md) | Kernel settings, modules, patches, debugging |
 | [04 ISO builder](nixdaw/docs/04-iso-builder.md) | How the ISO is made, and every setting in `profile.json` |
 | [05 Windows programs](nixdaw/docs/05-windows-and-sdk.md) | Wine, plug-ins in bulk, Impossible SDK programs |
-| [06 Desktop](nixdaw/docs/06-desktop.md) | Look, features and keys |
+| [06 Desktop](nixdaw/docs/06-desktop.md) | Look, file manager, features and keys |
 | [07 Audio](nixdaw/docs/07-audio.md) | Buffer sizes, Ardour, plug-ins, JACK |
 | [08 Performance](nixdaw/docs/08-performance.md) | Low-latency settings, DAW mode, ASIO, the Latency Checker |
 
@@ -359,4 +380,4 @@ What changed is in the [change list](CHANGELOG.md), and what comes next is in [d
 
 This repository has no licence yet, so no permission to reuse the code has been given. The software inside an ISO keeps its own licences.
 
-DAW-OS is not affiliated with or endorsed by Microsoft, Image-Line, Ableton, Steinberg, Cockos or the NixOS Foundation. Product names belong to their owners. The theme SDK is a copy of [Stylix](https://github.com/nix-community/stylix), and most colour schemes come from [tinted-theming](https://github.com/tinted-theming/schemes). Both have the MIT licence. The glass effect comes from [Liquid Glass](https://github.com/ryohsuke1231/liquid-glass) by Ryosuke Watanabe (MIT) and KWin's blur effect (GPL-2.0-or-later). No commercial DAW and no Microsoft artwork or fonts are included.
+DAW-OS is not affiliated with or endorsed by Microsoft, Image-Line, Ableton, Steinberg, Cockos or the NixOS Foundation. Product names belong to their owners. The theme SDK is a copy of [Stylix](https://github.com/nix-community/stylix), and most colour schemes come from [tinted-theming](https://github.com/tinted-theming/schemes). Both have the MIT licence. RustyFiles is a changed copy of [gelenmedya/rustyfiles](https://github.com/gelenmedya/rustyfiles) by Özer Güzel (MIT). The glass effect comes from [Liquid Glass](https://github.com/ryohsuke1231/liquid-glass) by Ryosuke Watanabe (MIT) and KWin's blur effect (GPL-2.0-or-later). No commercial DAW and no Microsoft artwork or fonts are included.

@@ -21,6 +21,7 @@ Not released yet. The first version that is meant for other people.
 - Windows programs that install by themselves: choose installers in the builder, and DAW-OS runs them without questions at the first sign-in. It recognises six kinds of installer, takes your own switches for others, and can fetch Windows parts such as Visual C++ (builder 1.2.0).
 - One command for the builder on Linux and in WSL: `iso-daw-builder --check` says what is wrong with the computer and how to repair it, `--update` gets the newest version from GitHub, `--remove` takes it away. In WSL, `--open` opens your Windows browser (builder 1.5.0).
 - One installation guide for Windows 11, Ubuntu in WSL, and Linux.
+- The builder is in the repository as one small zip, ready to install: `iso-daw-builder/iso-daw-builder.zip`.
 
 ### Changed
 

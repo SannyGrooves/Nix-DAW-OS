@@ -44,8 +44,8 @@ You need a 64-bit Intel or AMD PC, 8 GB of memory (16 GB is better on Windows) a
 
 **Windows installer**
 
-1. [Download this repository as a zip](https://github.com/SannyGrooves/Nix-DAW-OS/archive/refs/heads/main.zip) and extract all of it.
-2. Open `nixdaw\installer\windows` and double-click **Install.cmd**. It sets up Linux inside Windows (WSL) and Nix, and asks before each step. If WSL is new, restart, open **Ubuntu** once, and run it again.
+1. [Download iso-daw-builder.zip](https://github.com/SannyGrooves/Nix-DAW-OS/raw/main/iso-daw-builder/iso-daw-builder.zip) (3 MB) and extract all of it.
+2. Double-click **Install ISO DAW Builder.cmd**. It sets up Linux inside Windows (WSL) and Nix, and asks before each step. If WSL is new, restart, open **Ubuntu** once, and run it again.
 3. Start **ISO DAW Builder** from the Start menu.
 
 Windows may warn about an unknown publisher, because the installer is not signed.
@@ -176,6 +176,7 @@ The kernel is the ready-made one from NixOS, with low-latency settings at start-
 | Folder | What is in it |
 | --- | --- |
 | [`nixdaw/`](nixdaw/) | The system, the builder and the installers. Start here to change the code |
+| [`iso-daw-builder/`](iso-daw-builder/) | The builder as a zip, ready to install |
 | [`nixdaw/docs/`](nixdaw/docs/) | The guides below |
 | [`docs/`](docs/README.md) | The design of a larger system with a Windows NT layer in the kernel. **That part is not built** |
 | [`site/`](site/) | The web page about DAW-OS. `daw-os-marketing.html` is the same page in one file |

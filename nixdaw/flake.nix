@@ -26,7 +26,7 @@
 
   # The RustyFiles file manager. Fetched only when profile.json chooses it.
   inputs.rustyfiles = {
-    url = "https://github.com/SannyGrooves/NixOS-rustyfiles/archive/df25452068a19d81294b2480a917ba537474613b.tar.gz";
+    url = "https://github.com/SannyGrooves/NixOS-rustyfiles/archive/d361f4a012fb0f9c0b558f45c396d995357336dc.tar.gz";
     flake = false;
   };
 

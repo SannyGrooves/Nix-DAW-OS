@@ -10,6 +10,7 @@
     ./windows.nix
     ./desktop.nix
     ./file-manager.nix
+    ./file-manager-extras.nix
     ./theme.nix
     ./impossible.nix
   ];

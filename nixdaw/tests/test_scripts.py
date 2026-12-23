@@ -33,5 +33,8 @@ class SoftwareList(unittest.TestCase):
         self.assertEqual(find("selawik-1.01")[2], "OFL-1.1")
 
 
+    def test_the_file_manager_that_is_not_in_nixpkgs_has_its_licence(self):
+        self.assertEqual(s.look_up("rustyfiles-1.3.3", {}, {})[2], "MIT")
+
 if __name__ == "__main__":
     unittest.main()

@@ -66,6 +66,11 @@
         kmod-nixdaw = installed.boot.kernelPackages.callPackage ./pkgs/kmod-nixdaw { };
         impossible-vm = pkgs.callPackage ./pkgs/impossible-vm.nix { };
         latency-tray = pkgs.callPackage ./pkgs/latency-tray { };
+        rustyfiles = pkgs.callPackage ./pkgs/rustyfiles { };
+        rustyfiles-bridge = pkgs.callPackage ./pkgs/rustyfiles/bridge.nix {
+          rustyfiles = pkgs.callPackage ./pkgs/rustyfiles { };
+          inherit (pkgs.kdePackages) dolphin;
+        };
         ovmf = pkgs.OVMF.fd;
         qemu = pkgs.qemu_kvm;
       };

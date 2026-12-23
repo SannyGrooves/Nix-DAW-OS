@@ -5,7 +5,7 @@ let
   look = pkgs.callPackage ../pkgs/win11-look {
     inherit (config.daw) iconTheme colorScheme;
     inherit (profile.theme) panelPosition panelSize panelFloating panelCentred panelOpacity;
-    inherit (profile.taskbar) pinned;
+    pinned = config.daw.taskbarPins;
   };
   hex = lib.substring 1 6 profile.theme.accent;
   channel = start: toString (lib.fromHexString (lib.substring start 2 hex));

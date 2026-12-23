@@ -2,9 +2,10 @@
   "schema": 1,
   "name": "daw-os",
   "kernel": "default",
+  "fileManager": "rustyfiles",
   "theme": { "mode": "dark", "accent": "#0078D4" },
   "locale": { "timeZone": "Europe/Amsterdam", "language": "en_US", "keyboard": "us" },
-  "taskbar": { "pinned": ["org.kde.dolphin", "firefox", "org.kde.konsole", "systemsettings"] },
+  "taskbar": { "pinned": ["com.rustyfiles.linux", "firefox", "org.kde.konsole", "systemsettings"] },
   "audio": {
     "server": "pipewire",
     "jackDevice": "hw:0",

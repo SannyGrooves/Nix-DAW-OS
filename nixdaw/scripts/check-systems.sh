@@ -26,6 +26,23 @@ PY
   fi
 }
 
+# Which file manager a system really gets: the default program for folders, the parts that come
+# with rustyfiles, and the first pin of the taskbar.
+files() { # name, changes to profile.json as Python, what is wanted
+  try "$1" iso "$2"
+  local got
+  got=$("${nix[@]}" eval --raw "path:$work/$1#nixosConfigurations.iso.config" --apply 'c:
+    let
+      names = map (p: p.pname or p.name) c.environment.systemPackages;
+      has = n: if builtins.elem n names then "1" else "0";
+    in
+    "${toString (c.xdg.mime.defaultApplications."inode/directory" or "plasma")} program=${has "rustyfiles"} bridge=${has "nixdaw-rustyfiles-bridge"} keys=${has "nixdaw-file-manager-key"} pin=${builtins.head c.daw.taskbarPins}"')
+  [ "$got" = "$3" ] || { echo "FAILED  $1: $got"; return 1; }
+  echo "ok      $1: $got"
+}
+
+files rustyfiles "pass" "com.rustyfiles.linux.desktop program=1 bridge=1 keys=1 pin=com.rustyfiles.linux"
+files dolphin "p['fileManager'] = 'dolphin'" "plasma program=0 bridge=0 keys=0 pin=org.kde.dolphin"
 try live iso "pass"
 try test iso-test "pass"
 try installed installed "pass"

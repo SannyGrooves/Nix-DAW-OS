@@ -342,8 +342,8 @@ def changed(before, after):
 def check_file_manager(sh, check, qmp, out_dir, slow, name):
     """The chosen program opens folders for other programs, shows a window, and leaves when it closes."""
     scratch = os.path.join(out_dir, "screen.ppm")
-    # "Show in folder" is answered by a process of RustyFiles without a window. It is not the file manager itself.
-    running = f"pgrep -af {name} | grep -v file-manager-service"
+    # "Show in folder" is answered by a process without a window, in both programs. It is not an open file manager.
+    running = f"pgrep -af {name} | grep -v -e file-manager-service -e 'dolphin --daemon'"
     sh("mkdir -p ~/Music/Takes && echo take > ~/Music/Takes/take-1.wav")
     bus = "org.freedesktop.FileManager1 /org/freedesktop/FileManager1 org.freedesktop.FileManager1"
     for shot, what, command in (
@@ -675,6 +675,14 @@ def main():
         if profile["windows"]["enable"] and profile["windows"]["installLive"]:
             check_first_start(sh, check, qmp, args.out, slow, profile)
 
+        status, out = sh("systemctl --failed --no-legend; systemctl --user --failed --no-legend")
+        failed = [line for line in out.splitlines() if line.strip()]
+        if not kvm:
+            # Without KVM the splash screen can exceed its 40 s start limit. Not an image fault.
+            splash = [line for line in failed if "plasma-ksplash.service" in line]
+            if splash:
+                print("[note] ignoring plasma-ksplash start timeout (emulation is slow)")
+                failed = [line for line in failed if line not in splash]
         _, out = sh("sudo coredumpctl list --no-legend --no-pager 2>/dev/null | grep -o '/nix/store/[^ ]*'")
         crashed = [line.rsplit("/", 1)[-1] for line in out.split() if line.startswith("/nix/store/")]
         check("no program crashed, the desktop included", not crashed, " ".join(crashed))

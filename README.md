@@ -164,9 +164,9 @@ Last updated on 23 December 2026.
 
 | Test | Result |
 | --- | --- |
-| Full start test in a virtual machine [on GitHub](https://github.com/SannyGrooves/Nix-DAW-OS/actions/runs/51206645002): desktop, sound, Wine, ASIO, DAW mode, Latency Checker, shortcuts | 67 of 67 checks passed |
+| Full start test in a virtual machine [on GitHub](https://github.com/SannyGrooves/Nix-DAW-OS/actions/runs/51218413583): desktop, sound, Wine, ASIO, DAW mode, Latency Checker, shortcuts | 67 of 67 checks passed |
 | An ISO with its own colours, font, taskbar and glass icons, in an emulator | 24 of 24 passed |
-| Two test installers that install by themselves at the first sign-in, in an emulator | Both installed, and nothing was installed twice |
+| Programs that install by themselves at the first sign-in, in a virtual machine [on GitHub](https://github.com/SannyGrooves/Nix-DAW-OS/actions/runs/51218413583): two test installers, Visual C++ 2010, 2013 and 2015-2022, Microsoft fonts, the Direct3D compiler and DXVK | 35 of 35 passed, and nothing was installed twice |
 | Export through the builder, with its quick start test | 23 of 23 passed |
 | The ISO on a BIOS computer (emulated), quick test | 23 of 23 passed |
 | Installed on a virtual disk, UEFI and BIOS: starts, signs in | Passed. The installer's copying step was run outside the live ISO |

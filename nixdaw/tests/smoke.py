@@ -397,7 +397,7 @@ def check_first_start(sh, check, qmp, out_dir, slow, profile):
             time.sleep(2)
             qmp.screenshot(os.path.join(out_dir, "first-start.png"))
         # Show each step when it happens, so that a stop is easy to place.
-        steps = [line for line in out.splitlines() if re.search(r"(installing|installed|stopped|Windows folder)\b.*\.", line)]
+        steps = [line for line in out.splitlines() if not line.startswith("first-start.log") and re.search(r"(installing|installed|stopped|Windows folder)\b.*\.", line)]
         for line in steps[shown:]:
             print(f"  {time.strftime('%H:%M:%S')} {line}", flush=True)
         shown = max(shown, len(steps))

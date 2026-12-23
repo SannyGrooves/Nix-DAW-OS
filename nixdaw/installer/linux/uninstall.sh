@@ -35,6 +35,7 @@ if ! $everything; then
   done
   echo "Your settings are in $keep."
 fi
+find "$target" -type d ! -w -exec chmod u+w {} + 2>/dev/null || true # otherwise their files cannot go
 rm -rf "$target"
 rm -f "$HOME/.local/bin/iso-daw-builder" "$HOME/.local/share/applications/iso-daw-builder.desktop"
 echo "Removed. To free the disk space of old builds, run: nix store gc"

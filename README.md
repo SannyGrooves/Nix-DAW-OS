@@ -8,12 +8,12 @@
 
 *The wallpaper and logo in this picture were added in the builder. Both are in this repository.*
 
-DAW-OS is built on NixOS 26.11. The audio settings are tuned for low latency from the first start, Windows programs run through Wine, and the desktop will feel familiar if you come from Windows 11.
+DAW-OS is built on NixOS 26.11. The audio settings are tuned for low latency from the first start, Windows programs run through Wine, and you choose the desktop: GNOME, if you like with a macOS look, or KDE Plasma with a Windows 11 look.
 
 > [!IMPORTANT]
 > **DAW-OS is an early version.** It is tested in virtual machines only, so not yet on a real PC, with an audio interface or with a commercial DAW. Do not put it on a computer you depend on. [What was tested](#what-was-tested)
 
-**Contents:** [What you get](#what-you-get) · [Get started](#get-started) · [Icons and theme](#icons-and-theme) · [File manager](#file-manager) · [Windows plug-ins](#windows-plug-ins-many-at-once) · [Latency Checker](#latency-checker) · [Install on a disk](#install-on-a-disk) · [How it fits together](#how-it-fits-together) · [What was tested](#what-was-tested) · [Guides](#guides)
+**Contents:** [What you get](#what-you-get) · [Installation guide](#installation-guide) · [Make and start your ISO](#make-and-start-your-iso) · [Icons and theme](#icons-and-theme) · [File manager](#file-manager) · [Windows plug-ins](#windows-plug-ins-many-at-once) · [Latency Checker](#latency-checker) · [Install on a disk](#install-on-a-disk) · [How it fits together](#how-it-fits-together) · [What was tested](#what-was-tested) · [Guides](#guides)
 
 ## What you get
 
@@ -31,39 +31,64 @@ DAW-OS is built on NixOS 26.11. The audio settings are tuned for low latency fro
 
 Commercial DAWs are not included. You install your own copy, with your own licence.
 
-## Get started
+## Installation guide
 
-You need a 64-bit Intel or AMD PC, 8 GB of memory (16 GB is better on Windows) and 30 GB of free disk space (60 GB is better). The first build downloads about 5 GB.
+This installs the ISO DAW Builder, the program that makes your ISO.
 
-### 1. Install the ISO DAW Builder
+| You have | Use | Where you work |
+| --- | --- | --- |
+| Windows 11 | [A. Windows installer](#a-windows-installer) | Your Windows browser, started from the Start menu |
+| Windows 11 with Ubuntu in WSL | [B. Ubuntu terminal](#b-ubuntu-terminal-in-wsl) | Your Windows browser, started from Ubuntu |
+| Linux on the machine itself | [C. Linux](#c-linux) | Your Linux browser |
 
-| You have | Use |
-| --- | --- |
-| Windows 11 | The Windows installer, or the Ubuntu terminal if you already use WSL |
-| Linux | The Linux commands |
+**For every option:** a 64-bit Intel or AMD PC, 8 GB of memory (16 GB is better on Windows) and 30 GB of free disk space (60 GB is better). The first build downloads about 5 GB.
 
-**Windows installer**
+### A. Windows installer
 
-1. [Download iso-daw-builder.zip](https://github.com/SannyGrooves/Nix-DAW-OS/raw/main/iso-daw-builder/iso-daw-builder.zip) (3 MB) and extract all of it.
-2. Double-click **Install ISO DAW Builder.cmd**. It sets up Linux inside Windows (WSL) and Nix, and asks before each step. If WSL is new, restart, open **Ubuntu** once, and run it again.
-3. Start **ISO DAW Builder** from the Start menu.
+1. **[Download iso-daw-builder.zip](https://github.com/SannyGrooves/Nix-DAW-OS/raw/main/iso-daw-builder/iso-daw-builder.zip)** (3 MB) and extract all of it.
+2. Double-click **Install ISO DAW Builder.cmd**. It sets up Linux inside Windows (WSL) and Nix, and asks before each step. Windows may warn about an unknown publisher, because the installer is not signed.
+3. Only if WSL was new: restart the PC, open **Ubuntu** once to choose a user name and password, and double-click the installer again.
+4. Start **ISO DAW Builder** from the Start menu.
 
-Windows may warn about an unknown publisher, because the installer is not signed.
+### B. Ubuntu terminal in WSL
 
-**Linux, or Ubuntu in WSL**
+No Ubuntu yet? Run `wsl --install -d Ubuntu` in PowerShell as administrator, and restart if asked. Then, in Ubuntu:
 
 ```bash
-sudo apt update && sudo apt install -y git
-cd ~ && git clone --depth 1 https://github.com/SannyGrooves/Nix-DAW-OS
-Nix-DAW-OS/nixdaw/installer/linux/install.sh
+sudo apt update && sudo apt install -y curl git
+curl -fsSL https://raw.githubusercontent.com/SannyGrooves/Nix-DAW-OS/main/nixdaw/installer/linux/get.sh | bash
 ~/.local/bin/iso-daw-builder --open
 ```
 
-Later, `iso-daw-builder --check` looks for problems, `--update` gets the newest version and `--remove` takes it away.
+The second line downloads the newest builder and installs it in `~/iso-daw-builder`. It leaves a clone that you already have alone. You can also [read the script](nixdaw/installer/linux/get.sh) first.
 
-**[Installation guide](nixdaw/docs/01-setup-windows11.md):** every step, the memory settings for WSL, updating, removing, and what to do when something fails.
+### C. Linux
 
-### 2. Make your ISO
+The same three commands as in B, on Ubuntu 22.04 or newer or Debian 12 or newer. On another distribution, install Git, Python 3.10 or newer, curl and xz first and skip the `apt` line. Run them as your own user, not with `sudo`.
+
+### Keep Windows quick (A and B)
+
+WSL may take half of the PC's memory during a build. To limit it, put this in `%UserProfile%\.wslconfig` and run `wsl --shutdown` once in PowerShell. That also stops a running build.
+
+```ini
+[wsl2]
+memory=8GB
+processors=4
+```
+
+### Check, update or remove
+
+| | Windows installer (A) | Ubuntu or Linux (B and C) |
+| --- | --- | --- |
+| **Check the computer** | In Ubuntu, the command on the right | `~/.local/bin/iso-daw-builder --check` |
+| **Update** | Download the zip again and run its installer | `~/.local/bin/iso-daw-builder --update` |
+| **Remove** | **Settings > Apps > ISO DAW Builder** | `~/.local/bin/iso-daw-builder --remove` |
+
+An update keeps your settings, pictures, added programs and history. Something does not work? [Problems and solutions](nixdaw/docs/01-setup-windows11.md#problems)
+
+## Make and start your ISO
+
+### 1. Make your ISO
 
 ![The ISO DAW Builder in the browser](site/img/studio.jpg)
 
@@ -77,7 +102,7 @@ You can also give the system your own name, logo and pictures:
 | --- | --- |
 | ![The DAW-OS boot menu](site/img/boot-menu.jpg) | ![The Night Shift boot menu](site/img/custom-boot.jpg) |
 
-### 3. Start it from a USB stick
+### 2. Start it from a USB stick
 
 1. If the PC uses BitLocker, save its recovery key first.
 2. Write the ISO with balenaEtcher, or with Rufus in *DD Image* mode. **This erases the stick.**
@@ -87,6 +112,27 @@ DAW-OS now runs from the stick and leaves your disks alone. What you change is g
 
 ## Icons and theme
 
+**Choose the desktop first:** GNOME (standard) or KDE Plasma. For a macOS look, set **MacOSStyle theme** to one of its two variants:
+
+| MacOSStyle theme | Windows and top bar | Icons and mouse pointer |
+| --- | --- | --- |
+| **MacOS WhiteSur** | [WhiteSur](https://github.com/vinceliuice/WhiteSur-gtk-theme), like macOS Big Sur | [MacTahoe](https://github.com/SannyGrooves/NixOS-MacTahoe-icon-theme) |
+| **MacOS Tahoe** | [MacTahoe](https://github.com/vinceliuice/MacTahoe-gtk-theme), like macOS Tahoe | [MacTahoe](https://github.com/SannyGrooves/NixOS-MacTahoe-icon-theme) |
+
+![MacOS Tahoe on DAW-OS: a file window with round buttons on the left, blue folders and a floating dock](site/img/macos-tahoe.jpg)
+
+*MacOS Tahoe*
+
+![MacOS WhiteSur on DAW-OS, with the same icons and dock](site/img/macos-whitesur.jpg)
+
+*MacOS WhiteSur*
+
+![The builder with MacOS Tahoe chosen: the desktop is set to GNOME, and a note says why](site/img/builder-macos.jpg)
+
+*Choosing it in the builder*
+
+Both need GNOME, because their dock and blur are GNOME extensions. The builder sets GNOME for you and does not let you combine them with KDE Plasma. [Details and limits](nixdaw/docs/06-desktop.md#macosstyle-theme)
+
 Open **Icons and theme** in the builder to change how the desktop looks. The preview follows every change.
 
 ![The page Icons and theme, with the glass icons](site/img/builder-theme.jpg)
@@ -95,7 +141,7 @@ Open **Icons and theme** in the builder to change how the desktop looks. The pre
 - **Your own icons:** import a `.zip`. A complete icon pack for Linux works, and so do loose `.svg` and `.png` pictures: `folder.svg` replaces the folder icon, and the rest stays DAW-OS.
 - **Colours:** pick one of 28 schemes, set all 16 colours yourself, take them from a picture, or open a base16 file. The page warns when text is hard to read.
 - **The rest:** fonts, mouse pointer, terminal, and the place, height and transparency of the taskbar.
-- **Glass effect:** the taskbar, Start menu, menus and notifications bend and blur what is behind them. Off, subtle, standard or strong, with sliders for optics and blur; it needs a graphics driver.
+- **Glass effect** (KDE Plasma only): the taskbar, Start menu, menus and notifications bend and blur what is behind them. Off, subtle, standard or strong, with sliders for optics and blur; it needs a graphics driver.
 
 ![The glass icons on the left and the dark icons on the right](site/img/icons.jpg)
 
@@ -111,12 +157,12 @@ Folders open in [RustyFiles](https://github.com/SannyGrooves/NixOS-rustyfiles), 
 
 - **Listen before you open:** the preview pane (`Alt+P`) plays sound and video. `Space` shows a whole picture, a PDF, text or the contents of an archive.
 - **Pictures of your files:** videos and PDF files show what is in them.
-- **Copy, paste and drag** files between RustyFiles and other programs, such as Dolphin.
+- **Copy, paste and drag** files between RustyFiles and other programs, such as Dolphin, on KDE Plasma. On GNOME, copied files can only be pasted inside RustyFiles.
 - **Network shares:** type `smb://server/share` in the address bar. It asks for the password when there is one.
 - **FTP and SFTP servers** open the same way, with `ftp://` or `sftp://`.
 - **Convert** sound to MP3, FLAC, WAV or M4A, video to MP4, GIF or only its sound, and pictures, documents, tables and archives, from the right-click menu.
-- **Find a file at once:** an index knows the names on all your drives. `Meta+Space` opens quick search from any program while a RustyFiles window is open.
-- **Your colours:** it takes all colours of the theme that you chose in the builder.
+- **Find a file at once:** an index knows the names on all your drives. On KDE Plasma, `Meta+Space` opens quick search from any program while a RustyFiles window is open.
+- **Your colours:** on KDE Plasma it takes all colours of the theme that you chose in the builder.
 - **Tabs, two panes,** and columns for the artist, album or size of a picture. [Everything it can do](https://github.com/SannyGrooves/NixOS-rustyfiles#readme)
 
 ![A sound file playing in the preview pane, next to pictures of a video and a PDF file](site/img/rustyfiles-preview.jpg)
@@ -163,7 +209,7 @@ It does not encrypt the disk and cannot install beside Windows on the same disk.
 flowchart TB
   programs["<b>Programs</b><br/>Ardour, Surge XT, LSP, Calf<br/>Windows programs you add"]
   windows["<b>Windows support</b><br/>Wine 11, WineASIO, yabridge"]
-  desktop["<b>Desktop</b><br/>KDE Plasma 6, RustyFiles or Dolphin,<br/>centred taskbar, your branding"]
+  desktop["<b>Desktop</b><br/>GNOME 51 or KDE Plasma 6,<br/>RustyFiles, your branding"]
   services["<b>System services</b><br/>PipeWire for ALSA, PulseAudio and JACK<br/>DAW mode"]
   kernel["<b>Linux 6.18, the standard NixOS build</b><br/>preempt=full, threadirqs, rcu_nocbs=all<br/>ntsync and a small example module"]
   hardware["<b>PC and audio interface</b>"]
@@ -184,6 +230,7 @@ The kernel is the ready-made one from NixOS, with low-latency settings at start-
 | [`iso-daw-builder/`](iso-daw-builder/) | The builder as a zip, ready to install |
 | [`nixdaw/docs/`](nixdaw/docs/) | The guides below |
 | [`docs/`](docs/README.md) | The design of a larger system with a Windows NT layer in the kernel. **That part is not built** |
+| [`reference/`](reference/) | How Impossible OS and its SDK are built, with their architecture as PDF |
 | [`site/`](site/) | The web page about DAW-OS. `daw-os-marketing.html` is the same page in one file |
 | [`DAW OS icons/`](DAW%20OS%20icons/) | The two icon packs as `.zip`, for other Linux systems too |
 | [`backgrounds/`](backgrounds/), [`logo/`](logo/) | Wallpapers and logos to use in the builder, under **Name and look** |
@@ -218,7 +265,7 @@ flowchart TB
     direction TB
     linux["<b>Linux programs</b><br/>Ardour, LSP, Calf, Surge XT"]
     windows["<b>Windows programs</b><br/>DAWs and plug-ins you add"]
-    desktop["<b>Desktop</b><br/>KDE Plasma 6, Windows 11 look,<br/>RustyFiles or Dolphin"]
+    desktop["<b>Desktop</b><br/>GNOME 51 or KDE Plasma 6,<br/>RustyFiles"]
     wine["<b>Windows support</b><br/>Wine 11, WineASIO, yabridge"]
     sound["<b>Sound server</b><br/>PipeWire or JACK 2"]
     tools["<b>DAW-OS tools</b><br/>DAW mode, Latency Checker"]
@@ -360,16 +407,18 @@ Last updated on 23 December 2026.
 | --- | --- |
 | Full start test in a virtual machine [on GitHub](https://github.com/SannyGrooves/Nix-DAW-OS/actions/runs/51218413583): desktop, sound, Wine, ASIO, DAW mode, Latency Checker, shortcuts | 67 of 67 checks passed |
 | An ISO with its own colours, font, taskbar and glass icons, in an emulator | 24 of 24 passed |
-| The same start test with RustyFiles (update of 24 December) and the glass effect option (off) in the image, in an emulator | 80 of 80 checks passed |
+| The same start test with RustyFiles (update of 24 December) and the glass effect option (off) in the image, on KDE Plasma in an emulator | 80 of 80 checks passed |
 | RustyFiles by hand in an emulator: sound, video, large photos and PDF, dragging, copy and paste with Dolphin, converting WAV to MP3, a network share with and without a password | All worked. WebDAV, NFS and pictures of office files were not tried |
-| The same for the update of 24 December: converting video and sound to M4A, rotating, columns, FTP in both directions, quick search with `Meta+Space`, progress on the taskbar, commands of KDE programs, the colours of the desktop, a terminal as administrator | All worked, after repairs. SFTP was not tried with a server |
+| The same for the update of 24 December, on KDE Plasma: converting video and sound to M4A, rotating, columns, FTP in both directions, quick search with `Meta+Space`, progress on the taskbar, commands of KDE programs, the colours of the desktop, a terminal as administrator | All worked, after repairs. SFTP was not tried with a server |
 | Programs that install by themselves at the first sign-in, in a virtual machine [on GitHub](https://github.com/SannyGrooves/Nix-DAW-OS/actions/runs/51218413583): two test installers, Visual C++ 2010, 2013 and 2015-2022, Microsoft fonts, the Direct3D compiler and DXVK | 35 of 35 passed, and nothing was installed twice |
 | Export through the builder, with its quick start test | 23 of 23 passed |
 | The ISO on a BIOS computer (emulated), quick test | 23 of 23 passed |
 | Installed on a virtual disk, UEFI and BIOS: starts, signs in | Passed. The installer's copying step was run outside the live ISO |
 | An update that cannot start (UEFI) | The old version was back after three attempts |
 | Plug-in installers: Surge XT, ChowMatrix and two test installers | All installed. Not played in a music program |
-| The builder's Windows installer | Its script passed on a Windows machine at GitHub, with a stand-in for WSL. A complete installation was not tried |
+| The builder on Linux, in clean containers without systemd. Ubuntu 24.04 (1.5.0): install, `--check`, start, `--update`, `--remove`. Ubuntu 26.04 (1.5.1): recovering a half-finished installation, `--check`, start | All worked. No ISO was built in that test |
+| The builder's Windows installer | Its script passed on a Windows machine at GitHub, with a stand-in for WSL. A complete installation, and opening the Windows browser from Ubuntu, were not tried |
+| MacOS WhiteSur and MacOS Tahoe on GNOME, in an emulator, without Wine and RustyFiles: signs in by itself, with the theme, icons, mouse pointer, dock and blur active | WhiteSur: 31 of 31 passed in the quick test. Tahoe: the same checks and those for sound and DAW mode passed |
 | Real PCs, audio interfaces, measured round-trip latency, commercial DAWs, the realtime kernel | **Not tested** |
 
 ### Known problems
@@ -398,4 +447,4 @@ What changed is in the [change list](CHANGELOG.md), and what comes next is in [d
 
 This repository has no licence yet, so no permission to reuse the code has been given. The software inside an ISO keeps its own licences.
 
-DAW-OS is not affiliated with or endorsed by Microsoft, Image-Line, Ableton, Steinberg, Cockos or the NixOS Foundation. Product names belong to their owners. The theme SDK is a copy of [Stylix](https://github.com/nix-community/stylix), and most colour schemes come from [tinted-theming](https://github.com/tinted-theming/schemes). Both have the MIT licence. RustyFiles is a changed copy of [gelenmedya/rustyfiles](https://github.com/gelenmedya/rustyfiles) by Özer Güzel (MIT). The glass effect comes from [Liquid Glass](https://github.com/ryohsuke1231/liquid-glass) by Ryosuke Watanabe (MIT) and KWin's blur effect (GPL-2.0-or-later). No commercial DAW and no Microsoft artwork or fonts are included.
+DAW-OS is not affiliated with or endorsed by Microsoft, Apple, Image-Line, Ableton, Steinberg, Cockos or the NixOS Foundation. Product names belong to their owners. The theme SDK is a copy of [Stylix](https://github.com/nix-community/stylix), and most colour schemes come from [tinted-theming](https://github.com/tinted-theming/schemes). Both have the MIT licence. RustyFiles is a changed copy of [gelenmedya/rustyfiles](https://github.com/gelenmedya/rustyfiles) by Özer Güzel (MIT). The glass effect comes from [Liquid Glass](https://github.com/ryohsuke1231/liquid-glass) by Ryosuke Watanabe (MIT) and KWin's blur effect (GPL-2.0-or-later). No commercial DAW and no Microsoft artwork or fonts are included.

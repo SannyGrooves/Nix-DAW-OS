@@ -46,7 +46,7 @@ class Rules(unittest.TestCase):
     def test_the_page_offers_both_file_managers_and_says_what_a_first_build_costs(self):
         page = (REPO / "tools/studio/static/index.html").read_text()
         choice = re.search(r'<select data-key="fileManager">(.*?)</select>', page, re.S)[1]
-        self.assertEqual(re.findall(r'value="([a-z]+)"', choice), ["rustyfiles", "dolphin"])
+        self.assertEqual(re.findall(r'value="([a-z]+)"', choice), ["rustyfiles", "dolphin", "nautilus"])
         self.assertRegex(page, r'data-when="fileManager=rustyfiles">[^<]*compil')
 
     def test_wrong_values_are_named_by_their_path(self):
@@ -55,7 +55,8 @@ class Rules(unittest.TestCase):
             ("audio.server", "oss"), ("audio.jackDevice", "hw:0; reboot"), ("audio.daws", "ardour"), ("audio.plugins", ["a b"]),
             ("tuning.power", "turbo"), ("tuning.dawMode", 1), ("tuning.extraDaws", ["a/b"]), ("kernel", "zen"), ("windows.enable", "yes"),
             ("packages", ["x", "x"]), ("unfree", None), ("iso.compression", "none"), ("locale.language", "Dutch"),
-            ("locale.keyboard", "us'"), ("locale.timeZone", "../etc/passwd"), ("taskbar.pinned", ["a"] * 13), ("fileManager", "nautilus"),
+            ("locale.keyboard", "us'"), ("locale.timeZone", "../etc/passwd"), ("taskbar.pinned", ["a"] * 13), ("fileManager", "thunar"),
+            ("desktop", "xfce"), ("theme.macStyle", "sonoma"),
         ]:
             section, _, key = path.partition(".")
             profile = rules.merge(rules.DEFAULTS, {section: {key: wrong}} if key else {section: wrong})
@@ -64,7 +65,7 @@ class Rules(unittest.TestCase):
     def test_the_file_manager_is_the_same_everywhere(self):
         smoke = (REPO / "tests/smoke.py").read_text()
         page = (REPO / "tools/studio/static/index.html").read_text()
-        for choice, entry in {"rustyfiles": "com.rustyfiles.linux", "dolphin": "org.kde.dolphin"}.items():
+        for choice, entry in {"rustyfiles": "com.rustyfiles.linux", "dolphin": "org.kde.dolphin", "nautilus": "org.gnome.Nautilus"}.items():
             self.assertIsNone(rules.RULES["fileManager"](choice))
             self.assertIn(f'"{choice}": "{entry}"', smoke)
             self.assertIn(f'{choice}: "{entry}"', page)
@@ -80,6 +81,29 @@ class Rules(unittest.TestCase):
         self.assertEqual(rules.validate(old), {})
         whole = rules.complete(old)
         self.assertEqual((whole["fileManager"], whole["taskbar"]["pinned"]), ("rustyfiles", ["org.kde.dolphin", "firefox"]))
+
+    def test_gnome_is_the_default_and_an_older_profile_stays_on_plasma(self):
+        shipped = json.loads((REPO / "profile.json").read_text())
+        self.assertEqual((shipped["desktop"], rules.complete(shipped)["theme"]["macStyle"]), ("gnome", "off"))
+        self.assertEqual(rules.complete({"schema": 1})["desktop"], "plasma")
+        self.assertIn('desktop = "plasma";', (REPO / "lib/profile.nix").read_text())
+
+    def test_the_macos_style_theme_needs_gnome(self):
+        for style in ("whitesur", "tahoe"):
+            theme = {"theme": {"macStyle": style}}
+            self.assertEqual(rules.validate(rules.merge(rules.DEFAULTS, {"desktop": "gnome", **theme})), {})
+            for other in ({"desktop": "plasma"}, {}):
+                errors = rules.validate(rules.merge(rules.DEFAULTS, {**other, **theme}))
+                self.assertEqual(list(errors), ["desktop"])
+                self.assertIn("GNOME", errors["desktop"])
+        self.assertEqual(rules.validate(rules.merge(rules.DEFAULTS, {"desktop": "plasma", "theme": {"macStyle": "off"}})), {})
+
+    def test_the_page_offers_the_desktops_and_the_macos_style_theme(self):
+        page = (REPO / "tools/studio/static/index.html").read_text()
+        desktops = re.search(r'<select data-key="desktop"[^>]*>(.*?)</select>', page, re.S)[1]
+        self.assertEqual(re.findall(r'value="([a-z]+)"', desktops), ["gnome", "plasma"])
+        styles = re.search(r'<label>MacOSStyle theme<select data-key="theme.macStyle"[^>]*>(.*?)</select>', page, re.S)[1]
+        self.assertEqual(re.findall(r'value="([a-z]+)">([^<]+)<', styles), [("off", "Off"), ("whitesur", "MacOS WhiteSur"), ("tahoe", "MacOS Tahoe")])
 
     def test_plug_in_installers_need_a_safe_name_file_and_checksum(self):
         good = {"name": "Surge XT (64)", "file": "surge.exe", "sha256": "0a" * 32}

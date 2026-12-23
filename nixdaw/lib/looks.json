@@ -1,5 +1,5 @@
 {
-  "about": "Choices of the theme editor. Read by lib/profile.nix, modules/theme.nix and tools/studio. Colour schemes are in base16 order, base00 to base0F; those after DAW-OS come from github.com/tinted-theming/schemes (MIT).",
+  "about": "Choices of the theme editor. Read by lib/profile.nix, modules/theme.nix and tools/studio. Twins: the .desktop names of the same program on KDE Plasma and on GNOME. Colour schemes are in base16 order, base00 to base0F; those after DAW-OS come from github.com/tinted-theming/schemes (MIT).",
   "fonts": {
     "Inter": "inter",
     "Atkinson Hyperlegible Next": "atkinson-hyperlegible-next",
@@ -63,6 +63,12 @@
       "package": "adwaita-icon-theme"
     }
   },
+  "twins": [
+    ["org.kde.konsole", "org.gnome.Ptyxis"],
+    ["systemsettings", "org.gnome.Settings"],
+    ["org.kde.dolphin", "org.gnome.Nautilus"],
+    ["org.kde.plasma-systemmonitor", "org.gnome.SystemMonitor"]
+  ],
   "schemes": [
     {"name": "DAW-OS Night", "mode": "dark", "colors": ["0b1120", "131c31", "1d2a45", "5b6b8c", "8c9bb8", "dbe4f3", "eaf0fa", "ffffff", "f2667a", "f59e5b", "f2c94c", "5bd39b", "4fc6d8", "3d9bff", "b18cff", "c98a6b"]},
     {"name": "DAW-OS Day", "mode": "light", "colors": ["f6f8fc", "e8edf6", "d3dceb", "8593ab", "55637c", "1b2536", "101828", "05080f", "c62f45", "b75a12", "8a6400", "1d7f4e", "0b7285", "0067c0", "7a45c9", "8a4b2d"]},

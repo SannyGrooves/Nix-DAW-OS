@@ -8,7 +8,7 @@ target="$HOME/iso-daw-builder"
 yes=false
 while [ $# -gt 0 ]; do
   case "$1" in
-    --target) target=$2; shift 2 ;;
+    --target) target=${2%/}; shift 2 ;;
     --yes) yes=true; shift ;;
     --source) source_dir=$2; shift 2 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
@@ -86,10 +86,50 @@ commit() {
   git -C "$target" -c user.name="ISO DAW Builder" -c user.email=builder@localhost commit -q --allow-empty -m "$1"
 }
 
+# First a complete copy next to the target, so that a failure here leaves the old builder whole.
+mkdir -p "$(dirname "$target")"
 kept=$(mktemp -d)
-trap 'rm -rf "$kept"' EXIT
+fresh=$(mktemp -d "$target.new.XXXXXX")
+trap 'rm -rf "$kept" "$fresh"' EXIT
+(cd "$source_dir" && tar -cf - --exclude=./.git --exclude=./.studio --exclude='./result*' --exclude=./dist \
+  --exclude=./test-output --exclude=__pycache__ .) | tar -xf - -C "$fresh" --no-same-owner --no-same-permissions
+
+# A folder without a working builder: an installation or removal that stopped halfway, or something
+# else. It gets another name, so nothing in it is lost, and the settings are taken from it.
+if [ -d "$target" ] && [ ! -f "$target/tools/studio/studio.py" ]; then
+  if [ -z "$(ls -A "$target")" ]; then
+    rmdir "$target"
+  else
+    [ "$target" = "$HOME/iso-daw-builder" ] || stop "$target exists and is something else. Choose another folder with --target."
+    old="$target-old-$(date +%Y%m%d-%H%M%S)"
+    mv "$target" "$old"
+    say "There was a folder $target without a working builder in it. It is now $old."
+    before=$(git --git-dir="$old/.git" log -1 --format=%H --grep='^Before the update' --grep='^ISO DAW Builder' 2>/dev/null) || before=""
+    if [ -n "$before" ]; then
+      for item in "${mine[@]}"; do
+        git --git-dir="$old/.git" archive "$before" "$item" 2>/dev/null | tar -xf - -C "$kept" 2>/dev/null || true
+      done
+    fi
+    if [ -n "$before" ] || [ -f "$old/VERSION" ]; then
+      for item in "${mine[@]}"; do # what is still in the folder is newer than what git has
+        [ ! -e "$old/$item" ] || cp -a "$old/$item" "$kept/" || say "Note: $old/$item could not be read completely."
+      done
+      if [ -d "$old/.studio/history" ]; then
+        mkdir -p "$fresh/.studio"
+        cp -a "$old/.studio/history" "$fresh/.studio/" || say "Note: the history could not be read completely."
+      fi
+    fi
+    if [ -f "$kept/profile.json" ]; then
+      if python3 -m json.tool "$kept/profile.json" >/dev/null 2>&1; then
+        say "Your settings were found in it and are used again."
+      else
+        rm -f "$kept/profile.json"
+      fi
+    fi
+  fi
+fi
 if [ -e "$target" ]; then
-  [ -f "$target/tools/studio/studio.py" ] || stop "$target exists and is something else. Choose another folder with --target."
+  [ -d "$target" ] || stop "$target exists and is not a folder. Choose another folder with --target."
   [ "$(cd "$target" && pwd -P)" != "$(cd "$source_dir" && pwd -P)" ] || stop "that is the folder this installer runs from."
   say "Updating $target. Your settings, pictures, programs and history stay."
   [ -d "$target/.git" ] || git -C "$target" init -q
@@ -105,8 +145,8 @@ else
   mkdir -p "$target"
   git -C "$target" init -q
 fi
-(cd "$source_dir" && tar -cf - --exclude=./.git --exclude=./.studio --exclude='./result*' --exclude=./dist \
-  --exclude=./test-output --exclude=__pycache__ .) | tar -xf - -C "$target" --no-same-owner --no-same-permissions
+cp -a "$fresh/." "$target/"
+chmod 755 "$target"
 for item in "$kept"/*; do
   [ -e "$item" ] || continue
   rm -rf "${target:?}/$(basename "$item")"
@@ -123,7 +163,15 @@ commit "ISO DAW Builder $(cat "$target/VERSION")"
 
 # 4. A command to start it
 mkdir -p "$HOME/.local/bin"
-printf '#!/bin/sh\nexec "%s/installer/linux/start.sh" "$@"\n' "$target" >"$HOME/.local/bin/iso-daw-builder"
+cat >"$HOME/.local/bin/iso-daw-builder" <<EOF
+#!/bin/sh
+start="$target/installer/linux/start.sh"
+if [ ! -f "\$start" ]; then
+  echo "The builder in $target is not complete. Run the installer again; it keeps your settings." >&2
+  exit 1
+fi
+exec "\$start" "\$@"
+EOF
 chmod 755 "$HOME/.local/bin/iso-daw-builder"
 if [ -z "${WSL_DISTRO_NAME:-}" ]; then
   mkdir -p "$HOME/.local/share/applications"

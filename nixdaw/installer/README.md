@@ -51,6 +51,7 @@ In Linux or Ubuntu, `~/.local/bin/iso-daw-builder --check` looks at the computer
 
 | You see | Do this |
 | --- | --- |
+| "The builder is not complete" or "start.sh: not found" | Run the installer again. It keeps your settings, and gives an unfinished folder another name |
 | "uses WSL 1" | Run the command it shows in PowerShell, then install again |
 | Windows gets slow, `vmmemWSL` uses much memory | Guide 01 in `docs/`: *Limit the memory of WSL* |
 | The browser stays empty | Look at the builder's own window; its last lines give the reason |

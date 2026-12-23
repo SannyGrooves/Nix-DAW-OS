@@ -21,9 +21,10 @@ DEFAULTS = {
     "schema": 1,
     "name": "daw-os",
     "kernel": "default",
+    "desktop": "plasma",  # a settings file without a desktop is from before there was a choice
     "fileManager": "rustyfiles",
     "theme": {
-        "mode": "dark", "accent": "#0078D4", "colors": [], "font": "Inter", "fontSize": 10, "mono": "Cascadia Code", "monoSize": 10,
+        "macStyle": "off", "mode": "dark", "accent": "#0078D4", "colors": [], "font": "Inter", "fontSize": 10, "mono": "Cascadia Code", "monoSize": 10,
         "cursor": "breeze_cursors", "cursorSize": 24, "terminalOpacity": 100,
         "panelPosition": "bottom", "panelSize": "normal", "panelFloating": False, "panelCentred": True, "panelOpacity": "adaptive", "glassEffect": "off", "glassOptics": None, "glassBlur": None,
     },
@@ -173,12 +174,14 @@ RULES = {
     "schema": one_of(1),
     "name": text(r"[A-Za-z0-9]([A-Za-z0-9-]{0,14}[A-Za-z0-9])?", "letters, digits and - only, at most 16"),
     "kernel": one_of("default", "latest", "realtime"),
+    "theme.macStyle": one_of("off", "whitesur", "tahoe"),
     "theme.mode": one_of("dark", "light"),
     "theme.accent": text(r"#[0-9A-Fa-f]{6}", "a colour such as #0078D4"),
     "locale.timeZone": text(r"[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+){0,2}", "a name such as Europe/Amsterdam"),
     "locale.language": text(r"[a-z]{2,3}_[A-Z]{2}", "a code such as en_US or nl_NL"),
     "locale.keyboard": text(r"[a-z]{2,8}(:[a-z0-9_-]{1,24})?", "a layout such as us, de or us:intl"),
-    "fileManager": one_of("rustyfiles", "dolphin"),
+    "desktop": one_of("gnome", "plasma"),
+    "fileManager": one_of("rustyfiles", "dolphin", "nautilus"),
     "taskbar.pinned": names(PACKAGE, "not a program name", 12),
     "audio.server": one_of("pipewire", "jack2"),
     "audio.jackDevice": text(r"hw:[A-Za-z0-9_]{1,32}(,[0-9]{1,2})?", "a sound card such as hw:0"),
@@ -243,6 +246,8 @@ def validate(profile):
         problem = rule(value) if rule else "unknown setting"
         if problem:
             errors[path] = problem
+    if not errors and profile.get("theme", {}).get("macStyle", "off") != "off" and profile.get("desktop") != "gnome":
+        errors["desktop"] = "the MacOSStyle theme is made for GNOME. Choose GNOME, or turn that theme off first"
     icons = profile.get("icons", {})
     if not errors and icons.get("set") == "import" and not (icons.get("theme") and icons.get("sha256")):
         errors["icons.set"] = "import a zip with icons first"

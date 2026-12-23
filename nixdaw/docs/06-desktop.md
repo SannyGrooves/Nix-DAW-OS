@@ -1,8 +1,52 @@
-# Windows 11 look and features
+# The desktop
 
-The desktop is KDE Plasma 6 arranged like Windows 11. It is a resemblance, not a copy: no Microsoft artwork, icons, fonts, sounds or logos are used, so you can share the image.
+Choose it in the builder under **Icons and theme**, or with `desktop` in `profile.json`:
 
-## Look
+| `desktop` | What you get |
+|---|---|
+| `"gnome"` (new ISOs) | GNOME 51 with a dock, minimise and maximise buttons and tray icons. With or without the [MacOSStyle theme](#macosstyle-theme) |
+| `"plasma"` | KDE Plasma 6, arranged [like Windows 11](#look) |
+
+A `profile.json` without `desktop` gets Plasma, so an older project or an installed system does not change its desktop with an update.
+
+## MacOSStyle theme
+
+`theme.macStyle` in `profile.json`, or **MacOSStyle theme** in the builder. Both variants follow `theme.mode`, dark or light.
+
+| | MacOS WhiteSur (`"whitesur"`) | MacOS Tahoe (`"tahoe"`) |
+|---|---|---|
+| Windows, top bar, menus | [WhiteSur](https://github.com/vinceliuice/WhiteSur-gtk-theme) 2026-09-10 | [MacTahoe](https://github.com/vinceliuice/MacTahoe-gtk-theme) 2026-09-10 |
+| Icons | [NixOS-MacTahoe-icon-theme](https://github.com/SannyGrooves/NixOS-MacTahoe-icon-theme) | the same |
+| Mouse pointer | [MacTahoe cursors](https://github.com/vinceliuice/MacTahoe-icon-theme/tree/main/cursors) | the same |
+| GNOME extensions | User Themes, Dash to Dock, Blur my Shell | the same |
+
+**It needs GNOME.** The dock, the blur and the theme of the top bar are GNOME extensions. The builder sets the desktop to GNOME when you choose a variant and keeps KDE Plasma out of reach until you set the theme to Off. A `profile.json` that combines them by hand is refused, by the builder and by Nix.
+
+The theme decides the icons, mouse pointer, colours, and the place of the dock. `icons.set`, `theme.colors`, `theme.cursor`, `theme.panelPosition`, `theme.panelFloating` and `theme.panelCentred` are kept but not used. `theme.accent` still colours the boot screens, and fonts, dock size and terminal opacity work as usual.
+
+The packages are in `pkgs/mac-style/`, with fixed revisions. The makers' `install.sh` runs only inside the Nix build, never on your computer.
+
+Limits:
+
+- **GNOME 51:** the newest style sheets in both themes are for GNOME 48 and later. They work on 51, but a part that GNOME changed since can look slightly different.
+- **GTK 4 programs** (Files, Settings, the terminal) ignore the normal theme setting. They get the theme through `~/.config/gtk-4.0/gtk.css`, a link that is made at sign-in when there is no such file yet. It follows the mode chosen in the builder, not the Dark Style switch in the top bar.
+- **Flatpaks, Firefox, Qt and Windows programs, and most DAWs** draw their own windows and do not follow the theme.
+- **Blur** needs a graphics driver to be quick. Turn it off in the program Extensions if a slow computer lags.
+- The themes' wallpapers and Apple's logo are not included. The wallpaper stays the one from the builder.
+
+## GNOME and Plasma
+
+- On GNOME the taskbar is [Dash to Dock](https://micheleg.github.io/dash-to-dock/): height, place, transparency, middle or left, and floating work as on Plasma.
+- The glass effect and the Fluent look of Plasma are for Plasma only.
+- Your own colours reach GNOME programs through GTK's colour names, and the accent becomes the nearest of GNOME's nine accents.
+- These programs change places: Konsole and Ptyxis (terminal), System Settings and Settings, Dolphin and Files, System Monitor of each.
+- The live system does not lock itself. An installed system does not go to sleep on mains power.
+
+## Windows 11 look and features
+
+This part is about KDE Plasma. It is arranged like Windows 11. It is a resemblance, not a copy: no Microsoft artwork, icons, fonts, sounds or logos are used, so you can share the image.
+
+### Look
 
 | Windows 11 | Here | Set in |
 |---|---|---|
@@ -16,16 +60,16 @@ The desktop is KDE Plasma 6 arranged like Windows 11. It is a resemblance, not a
 | Wallpaper | A gradient drawn at build time | `pkgs/win11-look` |
 | Rounded windows, Mica | Breeze's own corners and blur, or the [glass effect](#icons-and-theme). **No Mica** | – |
 
-Only dark mode was looked at in the emulator. Light mode builds from the same file.
+Only dark mode was looked at on Plasma in the emulator. Light mode builds from the same file.
 
 ## Icons and theme
 
-The page **Icons and theme** in the builder writes these settings to `profile.json`. The theme goes into `modules/theme.nix`.
+The page **Icons and theme** in the builder writes these settings to `profile.json`. The theme goes into `modules/theme.nix` and, on GNOME, `modules/gnome.nix`.
 
 | Setting | Default | Values |
 |---|---|---|
 | `icons.set` | `"daw-os-glass"` | `daw-os-glass`, `daw-os` (dark), `fluent`, `import` (your `.zip`) |
-| `theme.colors` | `[]` | empty for KDE's own colours, or the 16 colours of a base16 scheme, such as `"1e1e2e"` |
+| `theme.colors` | `[]` | empty for the desktop's own colours, or the 16 colours of a base16 scheme, such as `"1e1e2e"` |
 | `theme.font`, `theme.mono` | `"Inter"`, `"Cascadia Code"` | a name from `lib/looks.json` |
 | `theme.fontSize`, `theme.monoSize` | `10` | points |
 | `theme.cursor`, `theme.cursorSize` | `"breeze_cursors"`, `24` | a name from `lib/looks.json`, pixels |
@@ -58,7 +102,7 @@ Both DAW-OS sets have a theme for light and for dark desktops, and both are alwa
 
 ## Features and keys
 
-`Meta` is the Windows key.
+`Meta` is the Windows key. The table is for Plasma. On GNOME, `Meta` opens the overview with search, and `Meta+E`, `Ctrl+Shift+Esc`, `Meta+I`, `Meta+Shift+S`, `Meta+L`, `Meta+D` and `Meta+arrows` do the same as here.
 
 | Windows 11 | Here | Keys | Checked |
 |---|---|---|---|
@@ -82,11 +126,11 @@ The menu also lists **Discover**, KDE's software store. It does not install Nix 
 
 ## File manager
 
-Folders open in [RustyFiles](https://github.com/SannyGrooves/NixOS-rustyfiles), set to look like Windows Explorer. KDE's Dolphin is always installed as well. Choose between them in the builder, under "File manager", or with `"fileManager": "rustyfiles"` or `"dolphin"` in `profile.json`. With `"dolphin"`, RustyFiles is not on the image.
+Folders open in [RustyFiles](https://github.com/SannyGrooves/NixOS-rustyfiles), set to look like Windows Explorer. The desktop's own file manager is always installed as well: Files (Nautilus) on GNOME, Dolphin on Plasma. Choose between them in the builder, under "File manager", or with `"fileManager": "rustyfiles"`, `"nautilus"` or `"dolphin"` in `profile.json`. Without `"rustyfiles"`, RustyFiles is not on the image.
 
 The choice decides what `xdg-open` and other programs open folders with, what `Meta+E` starts, and which of the two is on the taskbar. If you took the file manager off the taskbar in the builder, it stays off. A `profile.json` from before this setting gets RustyFiles and keeps its own taskbar.
 
-**Switch on a running system**, for your own account only:
+**Switch on a running system**, for your own account only. These steps are for Plasma; on GNOME step 1 is enough, with `org.gnome.Nautilus.desktop`, and `Meta+E` follows it:
 
 1. Folders: run `xdg-mime default org.kde.dolphin.desktop inode/directory`, or choose Dolphin in System Settings, Default Applications, File manager. For RustyFiles the name is `com.rustyfiles.linux.desktop`. "Show in folder" in other programs follows this choice.
 2. `Meta+E`: in System Settings, Keyboard, Shortcuts, remove it from one program and give it to the other.
@@ -94,15 +138,16 @@ The choice decides what `xdg-open` and other programs open folders with, what `M
 
 To go back to what the system came with, remove the `inode/directory` lines from `~/.config/mimeapps.list`.
 
-DAW-OS sets the Explorer look, the desktop's own icons, all colours of your [theme](#icons-and-theme), and that nothing keeps running after the last window closes, in `/etc/xdg/rustyfiles/settings.toml`. RustyFiles only reads that file. What you change yourself is kept in `~/.config/rustyfiles/settings.toml` and wins.
+DAW-OS sets the Explorer look, the desktop's own icons, all colours of your [theme](#icons-and-theme) (on Plasma), and that nothing keeps running after the last window closes, in `/etc/xdg/rustyfiles/settings.toml`. RustyFiles only reads that file. What you change yourself is kept in `~/.config/rustyfiles/settings.toml` and wins.
 
 What to know about RustyFiles:
 
 - Its makers call the Linux version experimental, and it is written for Windows first.
-- You can drag, copy and paste files between it and Dolphin. **Dragging a sample into a DAW was not tried.**
+- You can drag, copy and paste files between it and Dolphin (tried on Plasma). **Dragging a sample into a DAW was not tried.**
 - NixOS has no package of it, so it is **compiled on the computer that builds the ISO**. That took 16 minutes on four processor cores with 8 GB of memory. Later builds reuse it until NixOS or RustyFiles changes.
 - A new version comes with a new ISO, after changing the address of `rustyfiles` in `nixdaw/flake.nix` and running `nix flake update rustyfiles`.
-- `Meta+Space` opens its quick search from any program, **while a RustyFiles window is open**. To have it always, turn on "Keep running in the background when the window is closed" in its settings, under Advanced; a tray icon then shows that it runs.
+- On Plasma, `Meta+Space` opens its quick search from any program, **while a RustyFiles window is open**. To have it always, turn on "Keep running in the background when the window is closed" in its settings, under Advanced; a tray icon then shows that it runs.
+- On GNOME, copied files can only be pasted inside RustyFiles. It follows the accent colour and icons there, not all colours of the theme. Quick search from other programs, the tray icon and progress on the dock were not tried on GNOME.
 - Converting video and M4A uses the FFmpeg that DAW-OS already has.
 - FTP has no encryption: files and passwords can be read by others in the network. Use `sftp://` where you can.
 - Type `smb://server/share` in the address bar to open a network share. DAW-OS runs GVfs for this, and has the programs that make pictures of videos, PDF and office files (`modules/file-manager-extras.nix`).
@@ -113,7 +158,7 @@ What to know about RustyFiles:
 ## Change it
 
 - **File manager, pinned apps, language, keyboard, time zone:** pages in the builder, or `fileManager`, `taskbar` and `locale` in `profile.json`.
-- **Shortcuts:** Plasma ignores a system-wide shortcut file in `/etc/xdg`. Add keys to the application's `.desktop` entry, as `taskManagerKey` in `modules/desktop.nix` does, or set them per user in System Settings.
+- **Shortcuts:** on GNOME they are in `daw.dconf` in `modules/gnome.nix`. Plasma ignores a system-wide shortcut file in `/etc/xdg`. Add keys to the application's `.desktop` entry, as `taskManagerKey` in `modules/desktop.nix` does, or set them per user in System Settings.
 - **Wallpaper, logo and Start button:** use the ISO DAW Builder (`scripts/studio.sh`) or put the files in `branding/` ([guide 04](04-iso-builder.md#branding)). Use pictures you have the right to share.
 
 These are system defaults. A user who changes a setting keeps their own choice, and an installed user's existing panel layout does not change when you rebuild. To see a new layout, use a fresh account or reset it with `plasma-apply-lookandfeel -a org.nixdaw.win11 --resetLayout`.

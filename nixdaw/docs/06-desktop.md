@@ -51,7 +51,7 @@ Both DAW-OS sets have a theme for light and for dark desktops, and both are alwa
 | Windows 11 | Here | Keys | Checked |
 |---|---|---|---|
 | Start menu and search | Application menu with search | `Meta` | emulator |
-| File Explorer | RustyFiles, or Dolphin: [your choice](#file-manager) | `Meta+E` | not tried yet |
+| File Explorer | RustyFiles, or Dolphin: [your choice](#file-manager) | `Meta+E` | emulator |
 | Task Manager | System Monitor | `Ctrl+Shift+Esc` | emulator |
 | Settings | System Settings | `Meta+I` | emulator |
 | Snipping Tool | Spectacle | `Meta+Shift+S` | emulator |
@@ -83,6 +83,17 @@ The choice decides what `xdg-open` and other programs open folders with, what `M
 To go back to what the system came with, remove the `inode/directory` lines from `~/.config/mimeapps.list`.
 
 DAW-OS sets the Explorer look, the desktop's own icons, and that nothing keeps running after the last window closes, in `/etc/xdg/rustyfiles/settings.toml`. RustyFiles only reads that file. What you change yourself is kept in `~/.config/rustyfiles/settings.toml` and wins.
+
+What to know about RustyFiles:
+
+- Its makers call the Linux version experimental, and it is written for Windows first.
+- **It cannot drag files on Linux yet**, so you cannot drag a sample into a DAW. Files that you copy in it cannot be pasted in other programs. Use Dolphin for both.
+- NixOS has no package of it, so it is **compiled on the computer that builds the ISO**. That took 16 minutes on four processor cores with 8 GB of memory. Later builds reuse it until NixOS or RustyFiles changes.
+- A new version comes with a new ISO, after changing the address of `rustyfiles` in `nixdaw/flake.nix` and running `nix flake update rustyfiles`.
+- Network shares inside RustyFiles need GVfs, which DAW-OS does not run. Open them with Dolphin.
+- The taskbar pin is set at a user's first sign-in. On a system that is already installed, pin it yourself.
+- The Start menu's **Favorites** still lists Dolphin. Right-click RustyFiles under All Applications to add it there.
+- It was tested in an emulator, **not on real hardware**.
 
 ## Change it
 

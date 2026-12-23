@@ -22,6 +22,11 @@ These are system defaults, so a user's own settings win. Details and the key tab
 
 ## To do
 
+- [ ] Try rustyfiles on a real PC. So far it has only run in an emulator.
+- [ ] Dragging files does not work in rustyfiles on Linux. It is left as upstream ships it.
+- [ ] Network shares inside rustyfiles need GVfs, which DAW-OS does not run.
+- [ ] Some emulator boots gave a black screen, or a desktop where KDE programs kept crashing. The cause is not found, and it is not known whether the file manager change plays a part.
+- [ ] KWin, the window manager, crashed once while rustyfiles opened a folder. It did not happen again in later tries.
 - [ ] Look at light mode. Only dark mode was seen.
 - [ ] Try the keys that are Plasma defaults: lock, show desktop, clipboard history, snapping, task view.
 - [ ] Check the layout at 100%, 150% and 200% scale and with two screens.

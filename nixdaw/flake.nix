@@ -72,6 +72,7 @@
         kmod-nixdaw = installed.boot.kernelPackages.callPackage ./pkgs/kmod-nixdaw { };
         impossible-vm = pkgs.callPackage ./pkgs/impossible-vm.nix { };
         latency-tray = pkgs.callPackage ./pkgs/latency-tray { };
+        rustyfiles = pkgs.callPackage "${self.inputs.rustyfiles}/nix/package.nix" { };
         ovmf = pkgs.OVMF.fd;
         qemu = pkgs.qemu_kvm;
       };

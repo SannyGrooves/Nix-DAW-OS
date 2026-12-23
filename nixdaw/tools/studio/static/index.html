@@ -462,8 +462,9 @@
     </div>
     <div class="card">
       <h3>File manager</h3>
-      <label>Folders open in<select data-key="fileManager" id="fileManager"><option value="rustyfiles">RustyFiles: looks like Windows Explorer</option><option value="dolphin">Dolphin: KDE's own</option></select></label>
-      <p class="hint">Meta+E starts it too. Dolphin is always installed; RustyFiles only when you choose it here.</p>
+      <label>Folders open in<select data-key="fileManager"><option value="rustyfiles">RustyFiles: looks like Windows Explorer</option><option value="dolphin">Dolphin: KDE's own</option></select></label>
+      <p class="hint">Meta+E starts it too. Dolphin is always installed.</p>
+      <p class="hint" data-when="fileManager=rustyfiles">The first build compiles RustyFiles, which can take half an hour or more. Its makers call the Linux version experimental, and it cannot drag files yet.</p>
     </div>
     <div class="card">
       <h3>Pinned to the taskbar</h3>
@@ -1438,14 +1439,14 @@ tabs.forEach((tab, i) => {
 
 /* The file manager's place on the taskbar follows the choice. Taken off the taskbar, or both on it: nothing changes. */
 const FOLDERS = { rustyfiles: "com.rustyfiles.linux", dolphin: "org.kde.dolphin" };
-$("fileManager").onchange = (event) => {
+key("fileManager").addEventListener("change", (event) => {
   const list = lists["taskbar.pinned"], now = FOLDERS[event.target.value];
   const at = list.findIndex((name) => name !== now && Object.values(FOLDERS).includes(name));
   if (at < 0 || list.includes(now)) return;
   list[at] = now;
   drawList(document.querySelector('[data-list="taskbar.pinned"]'));
   touched();
-};
+});
 $("settings").addEventListener("input", (event) => { if (event.target.dataset.key || event.target.closest("[data-set]")) touched(); });
 window.addEventListener("beforeunload", (event) => { if (dirty() || sending) event.preventDefault(); });
 

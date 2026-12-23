@@ -38,6 +38,17 @@ class Rules(unittest.TestCase):
         for path in paths:
             self.assertRegex(nix, rf"\b{re.escape(path.rsplit('.', 1)[-1])}\b", path)
 
+    def test_rustyfiles_is_the_file_manager_and_is_on_the_taskbar(self):
+        for profile in (rules.DEFAULTS, rules.complete(json.loads((REPO / "profile.json").read_text()))):
+            self.assertEqual(profile["fileManager"], "rustyfiles")
+            self.assertEqual(profile["taskbar"]["pinned"][0], "com.rustyfiles.linux")
+
+    def test_the_page_offers_both_file_managers_and_says_what_a_first_build_costs(self):
+        page = (REPO / "tools/studio/static/index.html").read_text()
+        choice = re.search(r'<select data-key="fileManager">(.*?)</select>', page, re.S)[1]
+        self.assertEqual(re.findall(r'value="([a-z]+)"', choice), ["rustyfiles", "dolphin"])
+        self.assertRegex(page, r'data-when="fileManager=rustyfiles">[^<]*compil')
+
     def test_wrong_values_are_named_by_their_path(self):
         for path, wrong in [
             ("audio.quantum", "lots"), ("audio.quantum", 16), ("audio.quantum", True), ("audio.quantum", 128.0), ("audio.rate", 22050),

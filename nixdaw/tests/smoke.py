@@ -358,6 +358,7 @@ def check_file_manager(sh, check, qmp, out_dir, slow, name):
         check(f"{what} starts {name}", status == 0, out.strip()[:200])
         end = time.time() + 90 * slow
         while (part := changed(bare, qmp.pixels(scratch))) < 0.2 and time.time() < end:
+            qmp.keys("shift")  # a screen that locks itself while we wait would hide the window
             time.sleep(2)
         check(f"{what} shows a window", part >= 0.2, f"{part:.0%} of the screen changed")
         time.sleep(5 * slow)
@@ -399,6 +400,7 @@ def check_desktop(sh, check, qmp, out_dir, slow, profile):
     qmp.keys("meta_l")
     time.sleep(10 * slow)
     qmp.screenshot(os.path.join(out_dir, "start-menu.png"))
+    qmp.keys("esc")
 
 
 def check_programs(sh, check, profile):
@@ -498,7 +500,11 @@ def load_profile(path=None):
     with open(path) as f:
         given = json.load(f)
     merged = {key: {**value, **given.get(key, {})} for key, value in DEFAULTS.items()}
-    return {**merged, "fileManager": given.get("fileManager", "rustyfiles"), "apps": given.get("apps", []), "packages": given.get("packages", []), "plugins": given.get("plugins", [])}
+    merged["fileManager"] = given.get("fileManager", "rustyfiles")
+    if merged["fileManager"] == "dolphin":  # as modules/file-manager.nix does
+        pins = [FOLDERS["dolphin"] if pin == FOLDERS["rustyfiles"] else pin for pin in merged["taskbar"]["pinned"]]
+        merged["taskbar"] = {"pinned": list(dict.fromkeys(pins))}
+    return {**merged, "apps": given.get("apps", []), "packages": given.get("packages", []), "plugins": given.get("plugins", [])}
 
 
 def main():
@@ -669,18 +675,9 @@ def main():
         if profile["windows"]["enable"] and profile["windows"]["installLive"]:
             check_first_start(sh, check, qmp, args.out, slow, profile)
 
-        _, out = sh("sudo coredumpctl list --no-legend --no-pager 2>/dev/null | awk '{print $(NF-1)}'")
-        crashed = sorted({line.rsplit("/", 1)[-1] for line in out.split() if line.startswith("/")})
-        check("no program crashed", not crashed, " ".join(crashed))
-
-        status, out = sh("systemctl --failed --no-legend; systemctl --user --failed --no-legend")
-        failed = [line for line in out.splitlines() if line.strip()]
-        if not kvm:
-            # Without KVM the splash screen can exceed its 40 s start limit. Not an image fault.
-            splash = [line for line in failed if "plasma-ksplash.service" in line]
-            if splash:
-                print("[note] ignoring plasma-ksplash start timeout (emulation is slow)")
-                failed = [line for line in failed if line not in splash]
+        _, out = sh("sudo coredumpctl list --no-legend --no-pager 2>/dev/null | grep -o '/nix/store/[^ ]*'")
+        crashed = [line.rsplit("/", 1)[-1] for line in out.split() if line.startswith("/nix/store/")]
+        check("no program crashed, the desktop included", not crashed, " ".join(crashed))
         check("no failed services", not failed, " ".join(" ".join(failed).split()))
 
         if args.keep:

@@ -26,6 +26,23 @@ PY
   fi
 }
 
+# Which file manager a system really gets: the default program for folders, the parts that come
+# with rustyfiles, and the first pin of the taskbar.
+files() { # name, changes to profile.json as Python, what is wanted
+  try "$1" iso "$2"
+  local got
+  got=$("${nix[@]}" eval --raw "path:$work/$1#nixosConfigurations.iso.config" --apply 'c:
+    let
+      names = map (p: p.pname or p.name) c.environment.systemPackages;
+      has = n: if builtins.elem n names then "1" else "0";
+    in
+    "${toString (c.xdg.mime.defaultApplications."inode/directory" or "plasma")} program=${has "rustyfiles"} keys=${has "nixdaw-file-manager-keys"} pin=${builtins.head c.daw.taskbarPins}"')
+  [ "$got" = "$3" ] || { echo "FAILED  $1: $got"; return 1; }
+  echo "ok      $1: $got"
+}
+
+files rustyfiles "pass" "com.rustyfiles.linux.desktop program=1 keys=1 pin=com.rustyfiles.linux"
+files dolphin "p['fileManager'] = 'dolphin'" "org.kde.dolphin.desktop program=0 keys=0 pin=org.kde.dolphin"
 try live iso "pass"
 try test iso-test "pass"
 try installed installed "pass"
@@ -34,7 +51,6 @@ try automatic installed "p['tuning'].update(power='automatic')"
 try plain iso "p['windows']['enable'] = False; p['tuning'].update(power='automatic', dawMode=False); p['tray']['latencyChecker'] = False"
 colours="['1e1e2e','181825','313244','45475a','585b70','cdd6f4','f5e0dc','b4befe','f38ba8','fab387','f9e2af','a6e3a1','94e2d5','89b4fa','cba6f7','f2cdcd']"
 try theme iso "p['theme'] = {'mode': 'dark', 'accent': '#89B4FA', 'colors': $colours, 'font': 'Figtree', 'panelSize': 'large'}; p['icons'] = {'set': 'daw-os'}"
-try dolphin iso "p['fileManager'] = 'dolphin'; p['taskbar']['pinned'][0] = 'org.kde.dolphin'"
 try old-profile installed "del p['fileManager']; p['taskbar']['pinned'][0] = 'org.kde.dolphin'"
 try dutch installed "p['locale'].update(language='nl_NL', keyboard='us:intl')"
 try latest installed "p['kernel'] = 'latest'"

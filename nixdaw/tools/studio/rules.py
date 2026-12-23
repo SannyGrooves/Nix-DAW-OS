@@ -21,6 +21,7 @@ DEFAULTS = {
     "schema": 1,
     "name": "daw-os",
     "kernel": "default",
+    "fileManager": "rustyfiles",
     "theme": {
         "mode": "dark", "accent": "#0078D4", "colors": [], "font": "Inter", "fontSize": 10, "mono": "Cascadia Code", "monoSize": 10,
         "cursor": "breeze_cursors", "cursorSize": 24, "terminalOpacity": 100,
@@ -28,7 +29,6 @@ DEFAULTS = {
     },
     "icons": {"set": "daw-os-glass", "theme": "", "sha256": ""},
     "locale": {"timeZone": "Europe/Amsterdam", "language": "en_US", "keyboard": "us"},
-    "fileManager": "rustyfiles",
     "taskbar": {"pinned": ["com.rustyfiles.linux", "firefox", "org.kde.konsole", "systemsettings"]},
     "audio": {
         "server": "pipewire", "jackDevice": "hw:0", "rate": 48000, "quantum": 128, "daws": ["ardour"],

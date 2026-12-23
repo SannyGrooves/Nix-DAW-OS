@@ -62,6 +62,7 @@ DAW-OS (x86_64-linux, NixOS 26.11)
 ├─ 7 Desktop                                        modules/desktop.nix
 │    ├─ KDE Plasma 6, Plasma Login Manager
 │    ├─ global theme org.nixdaw.win11 (taskbar layout)
+│    ├─ file manager: RustyFiles or Dolphin         modules/file-manager.nix
 │    ├─ icons, colours, fonts, cursor, terminal     modules/theme.nix
 │    └─ name, logo, wallpaper, boot pictures        modules/branding.nix
 │
@@ -87,7 +88,7 @@ Nix-DAW-OS/
 │  │  ├─ profile.nix           defaults and checks for profile.json
 │  │  ├─ looks.json            fonts and cursors that can be chosen
 │  │  └─ outside-file.nix      files Nix knows by checksum only
-│  ├─ modules/                 12 NixOS modules (see the system tree)
+│  ├─ modules/                 13 NixOS modules (see the system tree)
 │  ├─ hosts/                   iso.nix, test.nix, installed.nix
 │  ├─ pkgs/
 │  │  ├─ nixdaw-tuning/        DAW mode, latency and DPC checker (Python)
@@ -315,6 +316,8 @@ Plasma Login Manager -> KDE Plasma 6 (no Qt 5 integration)
 │    taskbar position, size, floating, centred, pinned apps
 │    Start button, tray, clock, show desktop, wallpaper
 ├─ Task Manager on Ctrl+Shift+Esc
+├─ file manager (profile.fileManager)               modules/file-manager.nix, input rustyfiles
+│    rustyfiles: folders, Meta+E, org.freedesktop.FileManager1 | dolphin
 └─ Plasma start timeout raised from 40 s to 300 s
 
 LOOK                                                 modules/theme.nix

@@ -26,24 +26,40 @@ let
   );
 in
 {
-  environment.systemPackages = lib.optionals useRustyfiles [
-    rustyfiles
-    keys
-    pkgs.kdePackages.kdialog # RustyFiles asks for a file or folder with it
-  ];
+  options.daw.taskbarPins = lib.mkOption {
+    type = lib.types.listOf lib.types.str;
+    readOnly = true;
+    description = "profile.json taskbar.pinned, without a file manager that is not installed.";
+  };
 
-  # System-wide defaults. A user's own choice still wins.
-  xdg.mime.defaultApplications."inode/directory" =
-    if useRustyfiles then "com.rustyfiles.linux.desktop" else "org.kde.dolphin.desktop";
+  config = {
+    daw.taskbarPins =
+      if useRustyfiles then
+        profile.taskbar.pinned
+      else
+        lib.unique (
+          map (pin: if pin == "com.rustyfiles.linux" then "org.kde.dolphin" else pin) profile.taskbar.pinned
+        );
 
-  environment.etc."xdg/rustyfiles/settings.toml" = lib.mkIf useRustyfiles {
-    text = ''
-      # DAW-OS defaults. Your own choices are kept in ~/.config/rustyfiles/settings.toml.
-      windows_file_explorer_theme = true
-      icon_theme = "freedesktop"
-      icon_theme_pack = "desktop"
-      # Nothing keeps running after the last window closes: no processor time next to your music.
-      run_in_background = false
-    '';
+    environment.systemPackages = lib.optionals useRustyfiles [
+      rustyfiles
+      keys
+      pkgs.kdePackages.kdialog # RustyFiles asks for a file or folder with it
+    ];
+
+    # System-wide defaults. A user's own choice still wins.
+    xdg.mime.defaultApplications."inode/directory" =
+      if useRustyfiles then "com.rustyfiles.linux.desktop" else "org.kde.dolphin.desktop";
+
+    environment.etc."xdg/rustyfiles/settings.toml" = lib.mkIf useRustyfiles {
+      text = ''
+        # DAW-OS defaults. Your own choices are kept in ~/.config/rustyfiles/settings.toml.
+        windows_file_explorer_theme = true
+        icon_theme = "freedesktop"
+        icon_theme_pack = "desktop"
+        # Nothing keeps running after the last window closes: no processor time next to your music.
+        run_in_background = false
+      '';
+    };
   };
 }

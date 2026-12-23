@@ -1,5 +1,7 @@
 {
   "nixdaw-.*|kmod-nixdaw.*|latency-tray|daw-os-install": "part of this project (see LICENSE; the kernel module is GPL-2.0-only)",
+  "mactahoe-gtk-theme": "MIT",
+  "mactahoe-(icon-theme|cursors)": "GPL-3.0-or-later",
   "selawik": "OFL-1.1",
   "rustyfiles": "MIT",
   "liquid-glass-plasma-theme": "LGPL-2.1-or-later",

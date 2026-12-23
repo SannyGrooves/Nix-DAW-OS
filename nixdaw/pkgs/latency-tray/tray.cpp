@@ -175,7 +175,8 @@ int showTray(int argc, char **argv, const Options &options) {
 
     auto runCheck = [] {
         // A terminal, because the check asks for sudo and shows its progress.
-        QProcess::startDetached("konsole", {"-e", REPORT_COMMAND});
+        QStringList words{TERMINAL, REPORT_COMMAND};
+        QProcess::startDetached(words.takeFirst(), words);
     };
     QObject::connect(check, &QAction::triggered, &app, runCheck);
     QObject::connect(&tray, &QSystemTrayIcon::activated, &app, [&](QSystemTrayIcon::ActivationReason reason) {

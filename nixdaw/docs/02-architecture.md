@@ -18,7 +18,7 @@ So this project implements the two architectures as a NixOS system: kernel setti
 ```
 Impossible OS                          This NixOS image
 -------------------------------------  --------------------------------------------
-Desktop: compositor, taskbar, Start    KDE Plasma 6 (KWin, Wayland), user space
+Desktop: compositor, taskbar, Start    GNOME 51 or KDE Plasma 6 (Wayland), user space
 Programs: PE32+ / ELF / EIF loaders    Wine 11 for .exe; native ELF; rest in a VM
 Executive: objects, registry, IPC      Linux VFS/fds, cgroups, D-Bus, /etc + Nix
 NT system calls (SSDT)                 Linux system calls; Wine's ntdll in user space

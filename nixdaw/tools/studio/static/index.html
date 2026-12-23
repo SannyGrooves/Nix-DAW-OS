@@ -149,6 +149,20 @@
   .look.glass.float .lbar { box-shadow: inset 1px 1px 1px rgba(255,255,255,var(--rim)), inset -1px -1px 1px rgba(255,255,255,var(--rim)); }
   .look.top .lbar { top: 0; bottom: auto; } .look.left .lbar { justify-content: flex-start; } .look.float .lbar { left: 1.2cqw; right: 1.2cqw; margin: 1cqw 0; border-radius: 1cqw; }
 
+  .topbar { display: none; }
+  .gnome > .topbar { display: flex; align-items: center; justify-content: space-between; position: absolute; left: 0; right: 0; top: 0; height: 2.8cqw; padding: 0 1.4cqw; font-size: 1.4cqw; background: rgba(0,0,0,.82); color: #fff; }
+  .topbar > :first-child { width: 5cqw; height: .7cqw; border-radius: 1cqw; background: currentColor; box-sizing: border-box; border-right: 3.6cqw solid rgba(255,255,255,.45); }
+  .topbar time { position: absolute; left: 50%; transform: translateX(-50%); }
+  .gnome .lbar time, .gnome .lbar .mark, .gnome .taskbar time, .gnome .taskbar .mark { display: none; }
+  .look.gnome.top .lbar { top: 2.8cqw; }
+  .look.gnome.float .lbar, .mac .taskbar { left: 50%; right: auto; transform: translateX(-50%); padding: 0 1.6cqw; }
+  .mac > .topbar { background: rgba(0,0,0,.28); }
+  .mac .taskbar { margin-bottom: .8cqw; border-radius: 1.6cqw; background: rgba(120,130,150,.45); }
+  .look.mac .lbar { border-radius: 1.6cqw; background: color-mix(in srgb, var(--c0) 45%, transparent); backdrop-filter: blur(1.2cqw); }
+  .look.mac .lwin { border-radius: 1.3cqw; } .look.mac.tahoe .lwin { border-radius: 2.2cqw; } .look.mac.tahoe .lbar { border-radius: 2.4cqw; }
+  .look.mac .bar { flex-direction: row-reverse; justify-content: flex-end; gap: 1.6cqw; } .look.mac .dots { flex-direction: row-reverse; }
+  .look.mac .dots i { background: #28c840; } .look.mac .dots i + i { background: #febc2e; } .look.mac .dots .x { background: #ff5f57; }
+
   /* The stage: what you will see when the image boots, in the order you see it. */
   .stage { container-type: inline-size; position: relative; aspect-ratio: 16 / 10; border-radius: 12px; overflow: hidden; background: #070b14; color: #fff; box-shadow: 0 0 0 6px #202938, 0 18px 40px -18px #1c2740; margin: 6px 6px 0; }
   .screen { position: absolute; inset: 0; background-size: cover; background-position: center; }
@@ -298,6 +312,7 @@
       <div class="screen desktop" id="s-desktop" hidden>
         <svg class="back" data-art="desk" preserveAspectRatio="xMidYMid slice" viewBox="0 0 2560 1440"></svg>
         <div class="taskbar"><img class="mark" alt="Start"><i></i><i></i><i></i><i></i><svg class="tray" viewBox="0 0 64 64" aria-label="Latency Checker in the system tray"><rect x="7" y="9" width="50" height="46" rx="6"/><path d="M14 36h10l6-13 9 21 5-8h6"/></svg><time>14:30</time></div>
+        <div class="topbar"><i></i><time>14:30</time></div>
       </div>
       <div class="screen about" id="s-about" hidden>
         <svg class="back" data-art="desk" preserveAspectRatio="xMidYMid slice" viewBox="0 0 2560 1440"></svg>
@@ -323,9 +338,18 @@
 
   <section id="p-look" hidden>
     <h2>Icons and theme</h2>
-    <p class="lead">Colours, fonts, icons, cursor and taskbar of the desktop.</p>
+    <p class="lead">The desktop, with its colours, fonts, icons, cursor and taskbar.</p>
     <div class="split">
       <div>
+        <div class="card">
+          <h3>Desktop and theme</h3>
+          <div class="pair">
+            <label>Desktop<select data-key="desktop" id="desktop" aria-describedby="desktopNote"><option value="gnome">GNOME</option><option value="plasma">KDE Plasma</option></select></label>
+            <label>MacOSStyle theme<select data-key="theme.macStyle" id="macStyle" aria-describedby="desktopNote"><option value="off">Off</option><option value="whitesur">MacOS WhiteSur</option><option value="tahoe">MacOS Tahoe</option></select></label>
+          </div>
+          <p class="result" id="desktopNote" role="status"></p>
+          <p class="hint">The MacOSStyle theme brings its own windows, icons, cursor, colours, dock and blur. Both variants have the <a href="https://github.com/SannyGrooves/NixOS-MacTahoe-icon-theme" target="_blank" rel="noreferrer">MacTahoe icons</a> and cursors. Based on <a href="https://github.com/vinceliuice/WhiteSur-gtk-theme" target="_blank" rel="noreferrer">WhiteSur</a> and <a href="https://github.com/vinceliuice/MacTahoe-gtk-theme" target="_blank" rel="noreferrer">MacTahoe</a> by Vince Liuice. Not made by Apple.</p>
+        </div>
         <div class="card">
           <h3>Icons</h3>
           <label>Icon set<select data-key="icons.set" id="iconSet"><option value="daw-os-glass">DAW-OS glass icons</option><option value="daw-os">DAW-OS dark icons</option><option value="import">Imported icons</option><option value="fluent">Fluent</option></select></label>
@@ -345,7 +369,7 @@
           <h3>Colours</h3>
           <div class="pair">
             <label>Colour scheme<select id="scheme"></select></label>
-            <label>Desktop<select data-key="theme.mode"><option value="dark">Dark</option><option value="light">Light</option></select></label>
+            <label>Dark or light<select data-key="theme.mode"><option value="dark">Dark</option><option value="light">Light</option></select></label>
           </div>
           <label>Accent: buttons, selection and boot screens<input type="color" data-key="theme.accent"></label>
           <div id="swatchBox">
@@ -360,7 +384,7 @@
           </div>
           <input type="file" id="schemeFile" accept=".yaml,.yml,.json,.txt" hidden><input type="file" id="pictureFile" accept="image/*" hidden>
           <p class="result" id="schemeResult" role="status"></p>
-          <p class="hint">Schemes are in base16 format, so every base16 or Stylix scheme opens here. DAW-OS uses <a href="https://github.com/SannyGrooves/nixos-theme-sdk" target="_blank" rel="noreferrer">nixos-theme-sdk</a> to put your colours in KDE, its programs and the text console.</p>
+          <p class="hint">Schemes are in base16 format, so every base16 or Stylix scheme opens here. DAW-OS uses <a href="https://github.com/SannyGrooves/nixos-theme-sdk" target="_blank" rel="noreferrer">nixos-theme-sdk</a> to put your colours in the desktop, its programs and the text console.</p>
         </div>
         <div class="card">
           <h3>Fonts</h3>
@@ -382,7 +406,7 @@
             <canvas id="glassDemo" width="380" height="130" role="img" aria-label="Example of the glass with these settings"></canvas>
             <p class="hint">Optics is how far the edge bends what is behind it. Choosing a glass above sets both sliders.</p>
           </div>
-          <p class="hint">Makes the taskbar, Start menu, menus and notifications look like glass: they blur and bend what is behind them, with light along the edge. A taskbar with a solid background stays solid. It needs a working graphics driver; without one, such as in most virtual machines, the desktop looks as with Off. Based on <a href="https://github.com/ryohsuke1231/liquid-glass" target="_blank" rel="noreferrer">Liquid Glass</a> by Ryosuke Watanabe.</p>
+          <p class="hint">KDE Plasma only. Makes the taskbar, Start menu, menus and notifications look like glass: they blur and bend what is behind them, with light along the edge. A taskbar with a solid background stays solid. It needs a working graphics driver; without one, such as in most virtual machines, the desktop looks as with Off. Based on <a href="https://github.com/ryohsuke1231/liquid-glass" target="_blank" rel="noreferrer">Liquid Glass</a> by Ryosuke Watanabe.</p>
         </div>
         <div class="card">
           <h3>Taskbar, terminal and cursor</h3>
@@ -394,8 +418,8 @@
             <label>Cursor<select data-key="theme.cursor" id="cursor"></select></label>
             <label>Cursor size<input type="number" data-key="theme.cursorSize" data-type="int" min="16" max="64" step="8"></label>
           </div>
-          <label class="tick"><input type="checkbox" data-key="theme.panelCentred"><span><strong>Start button and programs in the middle</strong> Off: on the left.</span></label>
-          <label class="tick"><input type="checkbox" data-key="theme.panelFloating"><span><strong>Floating taskbar</strong> With a gap around it and round corners.</span></label>
+          <label class="tick"><input type="checkbox" data-key="theme.panelCentred"><span><strong>Programs in the middle of the taskbar</strong> Off: on the left. On KDE Plasma this includes the Start button.</span></label>
+          <label class="tick"><input type="checkbox" data-key="theme.panelFloating"><span><strong>Floating taskbar</strong> With a gap around it and round corners. On GNOME: only as wide as its programs.</span></label>
         </div>
       </div>
       <div class="beside">
@@ -411,6 +435,7 @@
 <s data-c="10"># 128 frames, 48 kHz</s>
 <s data-c="8">error</s> <s data-c="9">warning</s> <s data-c="14">note</s></pre></div>
           <div class="lbar"><img class="mark" alt=""><img data-icon="system-file-manager" alt=""><img data-icon="firefox" alt=""><img data-icon="utilities-terminal" alt=""><img data-icon="preferences-system" alt=""><time>14:30</time></div>
+          <div class="topbar"><i></i><time>14:30</time></div>
         </div>
         <p class="note">A preview. Fonts show only when this computer has them.</p>
       </div>
@@ -480,14 +505,14 @@
     </div>
     <div class="card">
       <h3>File manager</h3>
-      <label>Folders open in<select data-key="fileManager"><option value="rustyfiles">RustyFiles: looks like Windows Explorer</option><option value="dolphin">Dolphin: KDE's own</option></select></label>
-      <p class="hint">Meta+E starts it too. Dolphin is always installed.</p>
+      <label>Folders open in<select data-key="fileManager"><option value="rustyfiles">RustyFiles: looks like Windows Explorer</option><option value="dolphin">Dolphin: KDE's own</option><option value="nautilus">Files: GNOME's own</option></select></label>
+      <p class="hint">Meta+E starts it too. The desktop's own is always installed.</p>
       <p class="hint" data-when="fileManager=rustyfiles">The first build compiles RustyFiles, which can take half an hour or more. Its makers call the Linux version experimental, and it cannot drag files yet.</p>
     </div>
     <div class="card">
       <h3>Pinned to the taskbar</h3>
       <div data-list="taskbar.pinned" data-order data-word="program name, such as firefox"></div>
-      <p class="hint">The name of the program's .desktop file, without ".desktop".</p>
+      <p class="hint">The name of the program's .desktop file, without ".desktop". On GNOME the taskbar is the dock.</p>
     </div>
     <div class="card">
       <h3>Tools in the system tray</h3>
@@ -748,6 +773,7 @@ function touched() {
   const frames = Number(key("audio.quantum").value), rate = Number(key("audio.rate").value);
   $("bufferTime").textContent = frames > 0 ? `One buffer lasts ${(frames / rate * 1000).toFixed(1)} ms. Smaller answers faster; larger is safer against dropouts.` : "";
   $("saved").textContent = dirty() ? "Changes not saved" : "Saved";
+  desktopRules();
   overview();
   preview();
   drawLook();
@@ -846,6 +872,7 @@ function overview() {
   const rows = [
     ["Name", `${p.branding.name} ${p.branding.version}`],
     ["Packages", r.name ? `${r.name}, of ${new Date(r.date * 1000).toLocaleDateString([], { dateStyle: "medium" })}` : "not a NixOS release"],
+    ["Desktop", $("desktop").querySelector(`[value=${p.desktop}]`).text + (p.theme.macStyle === "off" ? "" : `, ${$("macStyle").querySelector(`[value=${p.theme.macStyle}]`).text}`)],
     ["Kernel", KERNELS[p.kernel]],
     ["Performance", p.tuning.power === "maximum" ? "Maximum" : "Automatic"],
     ["Audio", `${p.audio.server === "jack2" ? "JACK 2" : "PipeWire"}, ${p.audio.quantum} frames at ${p.audio.rate} Hz`],
@@ -874,14 +901,29 @@ const BREEZE = {
   light: "ffffff eff0f1 d5d8db 7f8c8d 4d5459 232627 232627 000000 bf0303 b35400 8a6400 0e7a34 0f7d6a 0f6cb6 7d3c98 8e2b20".split(" "),
 };
 let samples = {}, sampled = "";
-const palette = () => lists["theme.colors"]?.length ? lists["theme.colors"] : BREEZE[key("theme.mode").value];
+/* GNOME's own Adwaita, and the two macOS themes, for the same two uses. */
+const ADWAITA = {
+  dark: "1d1d20 2e2e32 3d3d42 77767b c0bfbc ffffff ffffff ffffff f66151 ffa348 f8e45c 57e389 5bc8af 62a0ea dc8add cdab8f".split(" "),
+  light: "ffffff ebebed deddda 77767b 5e5c64 333338 241f31 000000 c01c28 c64600 8f6a00 1f7a44 1b7a6e 1a5fb4 813d9c 865e3c".split(" "),
+};
+const MACOS = {
+  whitesur: { accent: "#0860f2", dark: ["242424", "333333", "4a4a4a"], light: ["ffffff", "f5f5f5", "dedede"] },
+  tahoe: { accent: "#0088ff", dark: ["1c1c1e", "2c2c2e", "48484a"], light: ["ffffff", "f2f2f7", "d9d9de"] },
+};
+const macStyle = () => key("theme.macStyle").value;
+function palette() {
+  const mode = key("theme.mode").value, mac = MACOS[macStyle()];
+  if (mac) return [...mac[mode], ...ADWAITA[mode].slice(3)];
+  if (lists["theme.colors"]?.length) return lists["theme.colors"];
+  return (key("desktop").value === "gnome" ? ADWAITA : BREEZE)[mode];
+}
 const parts = (hex) => [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const luminance = (hex) => { const [r, g, b] = parts(hex).map((v) => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
 const contrast = (a, b) => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
 const options = (select, list) => { const old = select.value; select.replaceChildren(...list.map(([value, text]) => node("option", { value }, text))); select.value = old; };
 
 function fillLooks() {
-  options($("scheme"), [["", "Standard (KDE Breeze)"], ...state.looks.schemes.map((s, i) => [String(i), `${s.name} (${s.mode})`]), ["own", "Your own colours"]]);
+  options($("scheme"), [["", "Standard"], ...state.looks.schemes.map((s, i) => [String(i), `${s.name} (${s.mode})`]), ["own", "Your own colours"]]);
   options($("fontSans"), Object.keys(state.looks.fonts).map((f) => [f, f]));
   options($("fontMono"), Object.keys(state.looks.mono).map((f) => [f, f]));
   options($("cursor"), Object.entries(state.looks.cursors).map(([id, c]) => [id, c.label]));
@@ -971,42 +1013,47 @@ function drawGlass(cover, optics, blur, preset) {
 }
 async function drawLook() {
   if (!state) return;
+  const gnome = key("desktop").value === "gnome", mac = macStyle() !== "off";
   const c = palette(), look = $("look").style, value = (name) => key("theme." + name).value;
+  for (const box of [$("look"), $("s-desktop")]) {
+    box.classList.toggle("gnome", gnome); box.classList.toggle("mac", mac); box.classList.toggle("tahoe", macStyle() === "tahoe");
+  }
+  look.setProperty("--accent", mac ? MACOS[macStyle()].accent : value("accent"));
   c.forEach((hex, i) => look.setProperty("--c" + i.toString(16), "#" + hex));
   document.querySelectorAll(".look s").forEach((el) => { el.style.color = "#" + c[el.dataset.c]; });
   look.setProperty("--sans", `"${value("font")}"`); look.setProperty("--mono", `"${value("mono")}"`);
   look.setProperty("--scale", Math.min(Math.max(value("fontSize") / 10, .7), 1.6)); look.setProperty("--mscale", Math.min(Math.max(value("monoSize") / 10, .7), 1.6));
   look.setProperty("--bar", { small: .8, normal: 1, large: 1.27 }[value("panelSize")]);
   const back = `color-mix(in srgb, #${c[0]} ${{ adaptive: 80, translucent: 60, opaque: 100 }[value("panelOpacity")]}%, transparent)`;
-  const glass = value("glassEffect"), clear = GLASS[glass]?.clear;
+  const glass = gnome ? "off" : value("glassEffect"), clear = GLASS[glass]?.clear;
   $("glassTune").hidden = !clear;
   $("opticsNow").value = `${value("glassOptics")}%`; $("blurNow").value = value("glassBlur");
   if (clear) drawGlass(c[0], Number(value("glassOptics")), Number(value("glassBlur")), GLASS[glass]);
   $("look").classList.toggle("glass", !!clear && value("panelOpacity") !== "opaque");
   look.setProperty("--rim", { subtle: .3, standard: .5, strong: .75 }[glass] || 0); look.setProperty("--frost", `${BLUR[value("glassBlur") - 1] / 12.8}cqw`);
   look.setProperty("--barback", clear && value("panelOpacity") !== "opaque" ? `color-mix(in srgb, #${c[0]} ${clear}%, transparent)` : back); look.setProperty("--term", `color-mix(in srgb, #${c[0]} ${Number(value("terminalOpacity")) || 100}%, transparent)`);
-  $("look").classList.toggle("top", value("panelPosition") === "top");
-  $("look").classList.toggle("left", !key("theme.panelCentred").checked);
-  $("look").classList.toggle("float", key("theme.panelFloating").checked);
+  $("look").classList.toggle("top", value("panelPosition") === "top" && !mac);
+  $("look").classList.toggle("left", !key("theme.panelCentred").checked && !mac);
+  $("look").classList.toggle("float", key("theme.panelFloating").checked || mac);
   $("iconGrid").classList.toggle("light", value("mode") === "light");
-  const colors = lists["theme.colors"], known = state.looks.schemes.findIndex((s) => s.colors.join() === colors.join());
+  const colors = mac ? [] : lists["theme.colors"], known = state.looks.schemes.findIndex((s) => s.colors.join() === colors.join());
   $("scheme").value = !colors.length ? "" : known >= 0 ? String(known) : "own";
   const weak = !colors.length ? [] : [
     contrast(c[5], c[0]) < 4.5 && "Text is hard to read on the background.",
     contrast(c[5], c[1]) < 4.5 && "Text is hard to read on the raised background.",
     contrast(c[13], c[0]) < 3 && "Links are hard to see on the background.",
     contrast(c[8], c[0]) < 3 && "Errors in red are hard to see on the background.",
-    (luminance(c[0]) < luminance(c[5])) !== (value("mode") === "dark") && `These colours are for a ${value("mode") === "dark" ? "light" : "dark"} desktop. Change Desktop to match.`,
+    (luminance(c[0]) < luminance(c[5])) !== (value("mode") === "dark") && `These colours are for a ${value("mode") === "dark" ? "light" : "dark"} desktop. Change Dark or light to match.`,
   ].filter(Boolean);
   $("contrast").replaceChildren(...weak.map((text) => node("li", {}, text)));
-  const set = value2("icons.set"), theme = set === "import" ? value2("icons.theme") : set + (value("mode") === "dark" ? "-dark" : ""), wanted = `${set}/${theme}/${state.profile.icons.sha256}`;
+  const set = value2("icons.set"), theme = set === "import" ? value2("icons.theme") : set + (value("mode") === "dark" ? "-dark" : ""), wanted = `${set}/${theme}/${state.profile.icons.sha256}/${gnome}/${mac}`;
   if (wanted !== sampled) {
     sampled = wanted;
     const { ok, data } = await call("GET", `/api/icons/samples?set=${set}&theme=${encodeURIComponent(theme)}`);
     if (sampled !== wanted) return;
     samples = ok ? data : {};
     $("iconGrid").replaceChildren(...Object.entries(samples).map(([name, src]) => node("img", { src, alt: name, title: name })));
-    $("iconNote").textContent = set === "fluent" ? "Fluent is downloaded during the build, so there is no preview." : set === "import" ? "" : "Both DAW-OS sets are always on the system. Change them later under System Settings, Icons.";
+    $("iconNote").textContent = mac ? "The MacOSStyle theme has the MacTahoe icons. This set is for when that theme is off." : set === "fluent" ? "Fluent is downloaded during the build, so there is no preview." : set === "import" ? "" : gnome ? "Both DAW-OS sets are always on the system." : "Both DAW-OS sets are always on the system. Change them later under System Settings, Icons.";
     document.querySelectorAll("[data-icon]").forEach((el) => { const src = samples[el.dataset.icon]; el.style.visibility = src ? "" : "hidden"; if (src) el.src = src; });
   }
 }
@@ -1525,8 +1572,32 @@ tabs.forEach((tab, i) => {
   };
 });
 
+/* The MacOSStyle theme works on GNOME only. rules.py and lib/profile.nix refuse the same combination. */
+const MAC_OWN = ["#iconSet", "#iconTheme", "#iconChoose", "#scheme", "#schemeEdit", "#schemePicture", "#schemeImport", "#swatches input", "#cursor",
+  '[data-key="theme.panelPosition"]', '[data-key="theme.panelCentred"]', '[data-key="theme.panelFloating"]'];
+function desktopRules() {
+  const gnome = key("desktop").value === "gnome", mac = macStyle() !== "off", name = $("macStyle").selectedOptions[0]?.text;
+  $("desktop").querySelector("[value=plasma]").disabled = mac;
+  document.querySelectorAll(MAC_OWN.join()).forEach((el) => { el.disabled = mac; });
+  document.querySelectorAll('#glassEffect, [data-glass]').forEach((el) => { el.disabled = gnome; });
+  key("fileManager").querySelector("[value=dolphin]").hidden = gnome;
+  key("fileManager").querySelector("[value=nautilus]").hidden = !gnome;
+  $("desktopNote").textContent = !mac ? "" : `${name} is made for GNOME: its dock and blur are GNOME extensions. For KDE Plasma, first set MacOSStyle theme to Off.`;
+}
+/* The other desktop has its own terminal, settings and file manager, under other names. */
+function useDesktop(name) {
+  const gnome = name === "gnome", files = key("fileManager");
+  key("desktop").value = name;
+  if (files.value !== "rustyfiles") files.value = gnome ? "nautilus" : "dolphin";
+  const twin = Object.fromEntries(state.looks.twins.map(([kde, gtk]) => gnome ? [kde, gtk] : [gtk, kde]));
+  lists["taskbar.pinned"] = [...new Set(lists["taskbar.pinned"].map((pin) => twin[pin] ?? pin))];
+  drawList(document.querySelector('[data-list="taskbar.pinned"]'));
+}
+$("desktop").addEventListener("change", () => { useDesktop($("desktop").value); touched(); });
+$("macStyle").addEventListener("change", () => { if (macStyle() !== "off") useDesktop("gnome"); touched(); });
+
 /* The file manager's place on the taskbar follows the choice. Taken off the taskbar, or both on it: nothing changes. */
-const FOLDERS = { rustyfiles: "com.rustyfiles.linux", dolphin: "org.kde.dolphin" };
+const FOLDERS = { rustyfiles: "com.rustyfiles.linux", dolphin: "org.kde.dolphin", nautilus: "org.gnome.Nautilus" };
 key("fileManager").addEventListener("change", (event) => {
   const list = lists["taskbar.pinned"], now = FOLDERS[event.target.value];
   const at = list.findIndex((name) => name !== now && Object.values(FOLDERS).includes(name));

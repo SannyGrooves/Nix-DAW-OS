@@ -1,0 +1,11 @@
+--- a/docking.js
++++ b/docking.js
+@@ -2738,6 +2738,8 @@
+                 });
+         } else {
+             replaceMainDash();
++            if (this._settings.disableOverviewOnStartup && Main.overview.visible)
++                Main.overview.hide();
+         }
+     }
+ 

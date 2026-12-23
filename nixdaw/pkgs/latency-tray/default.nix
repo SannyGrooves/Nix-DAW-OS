@@ -7,6 +7,8 @@
   qt6,
   # What "Check latency now" runs.
   report ? "nixdaw-latency-report",
+  # The terminal it runs in, with what goes before the command.
+  terminal ? [ "konsole" "-e" ],
 }:
 stdenv.mkDerivation {
   pname = "nixdaw-latency-tray";
@@ -26,7 +28,8 @@ stdenv.mkDerivation {
   ];
   buildPhase = ''
     runHook preBuild
-    $CXX -std=c++17 -O2 -fPIC -DREPORT_COMMAND='"${report}"' tray.cpp -o nixdaw-latency-tray \
+    $CXX -std=c++17 -O2 -fPIC -DREPORT_COMMAND='"${report}"' \
+      -DTERMINAL='${lib.concatMapStringsSep "," (word: ''"${word}"'') terminal}' tray.cpp -o nixdaw-latency-tray \
       $(pkg-config --cflags --libs Qt6Widgets Qt6DBus)
     runHook postBuild
   '';

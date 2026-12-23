@@ -5,10 +5,14 @@ let
     schema = 1;
     name = "daw-os"; # computer name
     kernel = "default"; # default (6.18 LTS) | latest (7.3) | realtime (6.18 + PREEMPT_RT)
+    # gnome | plasma. The profile.json that comes with the builder says gnome. One that says nothing
+    # is from before there was a choice, and keeps the desktop it had.
+    desktop = "plasma";
     theme = {
+      macStyle = "off"; # off | whitesur | tahoe: "MacOSStyle theme". Only with desktop = "gnome"
       mode = "dark"; # dark | light
       accent = "#0078D4";
-      colors = [ ]; # sixteen colours in base16 order, such as "1e1e2e"; empty for KDE's Breeze
+      colors = [ ]; # sixteen colours in base16 order, such as "1e1e2e"; empty for the standard colours of the desktop
       font = "Inter"; # the names in lib/looks.json
       fontSize = 10;
       mono = "Cascadia Code";
@@ -35,7 +39,9 @@ let
       language = "en_US"; # en_US, nl_NL, de_DE and so on; always UTF-8
       keyboard = "us"; # an XKB layout, with an optional variant: "us:intl"
     };
-    fileManager = "rustyfiles"; # rustyfiles | dolphin: what opens folders. Dolphin is always installed
+    # rustyfiles | dolphin | nautilus: what opens folders. The last two both mean the desktop's own,
+    # Dolphin on Plasma and Files (Nautilus) on GNOME, and that one is always installed.
+    fileManager = "rustyfiles";
     taskbar.pinned = [ # .desktop names, left to right
       "com.rustyfiles.linux"
       "firefox"
@@ -147,6 +153,9 @@ assert check (unknown "" defaults user == [ ]) "unknown key(s): ${toString (unkn
 assert check (p.schema == 1) "schema must be 1";
 assert check (safe p.name && builtins.stringLength p.name <= 16) "name: letters, digits, . _ - only, at most 16";
 assert check (lib.elem p.kernel [ "default" "latest" "realtime" ]) "kernel must be default, latest or realtime";
+assert check (lib.elem p.desktop [ "gnome" "plasma" ]) "desktop must be gnome or plasma";
+assert check (lib.elem p.theme.macStyle [ "off" "whitesur" "tahoe" ]) "theme.macStyle must be off, whitesur or tahoe";
+assert check (p.theme.macStyle == "off" || p.desktop == "gnome") "the MacOSStyle theme is made for GNOME: set desktop to gnome, or theme.macStyle to off";
 assert check (lib.elem p.theme.mode [ "dark" "light" ]) "theme.mode must be dark or light";
 assert check (builtins.match "#[0-9A-Fa-f]{6}" p.theme.accent != null) "theme.accent must look like #0078D4";
 assert check (builtins.isList p.theme.colors && lib.elem (builtins.length p.theme.colors) [ 0 16 ]
@@ -169,7 +178,7 @@ assert check (p.icons.set != "import" || matches "[A-Za-z0-9][A-Za-z0-9._-]{0,63
 assert check (matches "[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+){0,2}" p.locale.timeZone) "locale.timeZone must look like Europe/Amsterdam";
 assert check (matches "[a-z]{2,3}_[A-Z]{2}" p.locale.language) "locale.language must look like en_US";
 assert check (matches "[a-z]{2,8}(:[a-z0-9_-]{1,24})?" p.locale.keyboard) "locale.keyboard must look like us or us:intl";
-assert check (lib.elem p.fileManager [ "rustyfiles" "dolphin" ]) "fileManager must be rustyfiles or dolphin";
+assert check (lib.elem p.fileManager [ "rustyfiles" "dolphin" "nautilus" ]) "fileManager must be rustyfiles, dolphin or nautilus";
 assert check (allNames p.taskbar.pinned && builtins.length p.taskbar.pinned <= 12) "taskbar.pinned: at most 12 program names, such as firefox";
 assert check (lib.elem p.audio.server [ "pipewire" "jack2" ]) "audio.server must be pipewire or jack2";
 assert check (matches "hw:[A-Za-z0-9_]{1,32}(,[0-9]{1,2})?" p.audio.jackDevice) "audio.jackDevice must look like hw:0";

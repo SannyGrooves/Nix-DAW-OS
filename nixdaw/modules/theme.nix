@@ -6,7 +6,9 @@ let
   t = profile.theme;
   looks = lib.importJSON ../lib/looks.json;
   custom = t.colors != [ ];
-  glass = t.glassEffect != "off";
+  plasma = profile.desktop == "plasma";
+  mac = t.macStyle != "off"; # brings its own icons and pointer: mac-style.nix
+  glass = plasma && t.glassEffect != "off"; # the effect is a part of KDE's window manager
   dark = t.mode == "dark";
 
   names = map (n: "base0${lib.toHexString n}") (lib.range 0 15);
@@ -38,12 +40,12 @@ let
     let
       from = looks.cursors.${t.cursor}.package;
     in
-    if from == "" then
+    if mac || (from == "" && plasma) then
       null
     else
       pkgs.runCommandLocal "daw-os-cursor" { } ''
         mkdir -p $out/share/icons
-        cp -r ${pkgs.${from}}/share/icons/${t.cursor} $out/share/icons/
+        cp -r ${if from == "" then pkgs.kdePackages.breeze else pkgs.${from}}/share/icons/${t.cursor} $out/share/icons/
       '';
 
   sdk = flakeSelf.inputs.theme-sdk;
@@ -189,8 +191,16 @@ in
 
   options.daw.iconTheme = lib.mkOption {
     type = lib.types.str;
-    readOnly = true;
     description = "Name of the icon theme that the desktop starts with.";
+  };
+  options.daw.cursorTheme = lib.mkOption {
+    type = lib.types.str;
+    description = "Name of the mouse pointers that the desktop starts with.";
+  };
+  options.daw.terminalColors = lib.mkOption {
+    type = lib.types.attrsOf lib.types.str;
+    readOnly = true;
+    description = "base00 to base0F, for the terminal and for programs with colours of their own.";
   };
   options.daw.plasmaTheme = lib.mkOption {
     type = lib.types.str;
@@ -209,14 +219,14 @@ in
   };
 
   config = {
-    daw.iconTheme =
-      {
-        daw-os = if dark then "daw-os-dark" else "daw-os";
-        daw-os-glass = if dark then "daw-os-glass-dark" else "daw-os-glass";
-        fluent = if dark then "Fluent-dark" else "Fluent";
-        import = profile.icons.theme;
-      }
-      .${profile.icons.set};
+    daw.terminalColors = terminal;
+    daw.cursorTheme = lib.mkDefault t.cursor;
+    daw.iconTheme = lib.mkDefault {
+      daw-os = if dark then "daw-os-dark" else "daw-os";
+      daw-os-glass = if dark then "daw-os-glass-dark" else "daw-os-glass";
+      fluent = if dark then "Fluent-dark" else "Fluent";
+      import = profile.icons.theme;
+    }.${profile.icons.set};
     daw.plasmaTheme = if glass then "liquid-glass" else "default";
     daw.colorScheme =
       if custom then
@@ -230,8 +240,8 @@ in
       icons
       pkgs.fluent-icon-theme # also what the DAW-OS icons fall back to
     ]
-    ++ lib.optional custom kdePackage
-    ++ lib.optional ownTerminal konsole
+    ++ lib.optional (plasma && custom) kdePackage
+    ++ lib.optional (plasma && ownTerminal) konsole
     ++ lib.optional (cursorPackage != null) cursorPackage;
 
     fonts.packages = [
@@ -244,25 +254,25 @@ in
     };
 
     environment.sessionVariables = {
-      XCURSOR_THEME = t.cursor;
+      XCURSOR_THEME = config.daw.cursorTheme;
       XCURSOR_SIZE = toString t.cursorSize;
     };
 
     # System-wide defaults. A user's own settings still win.
-    environment.etc = {
+    environment.etc = lib.optionalAttrs plasma {
       "xdg/kcminputrc".text = ''
         [Mouse]
         cursorTheme=${t.cursor}
         cursorSize=${toString t.cursorSize}
       '';
     }
-    // lib.optionalAttrs ownTerminal {
+    // lib.optionalAttrs (plasma && ownTerminal) {
       "xdg/konsolerc".text = ''
         [Desktop Entry]
         DefaultProfile=DAW-OS.profile
       '';
     };
-    daw.colorFile = if custom then colorFile else null;
+    daw.colorFile = if plasma && custom then colorFile else null;
   };
 
 }

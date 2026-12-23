@@ -9,6 +9,8 @@
     ./tray.nix
     ./windows.nix
     ./desktop.nix
+    ./gnome.nix
+    ./mac-style.nix
     ./file-manager.nix
     ./file-manager-extras.nix
     ./theme.nix

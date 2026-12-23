@@ -5,7 +5,7 @@ let
   inputs =
     lib.optional (profile.fileManager == "rustyfiles") "rustyfiles"
     ++ lib.optionals (profile.theme.colors != [ ]) [ "theme-sdk" "base16" "from-yaml" ]
-    ++ lib.optional (profile.theme.glassEffect != "off") "liquid-glass";
+    ++ lib.optional (profile.desktop == "plasma" && profile.theme.glassEffect != "off") "liquid-glass";
 in
 {
   imports = [
@@ -55,12 +55,9 @@ in
     else
       "zstd -Xcompression-level 19";
 
-  services.displayManager = {
-    plasma-login-manager.enable = true;
-    autoLogin = {
-      enable = true;
-      user = "nixos";
-    };
+  services.displayManager.autoLogin = {
+    enable = true;
+    user = "nixos";
   };
   programs.kde-pim.enable = false;
 
@@ -72,6 +69,7 @@ in
 
   # A live session must not lock or blank itself: its user has no password, and a
   # screen that turns off in the middle of a take or an install looks like a crash.
+  # These two files are Plasma's; GNOME's settings follow below.
   environment.etc."xdg/kscreenlockerrc".text = ''
     [Daemon]
     Autolock=false
@@ -85,6 +83,17 @@ in
     [AC][SuspendAndShutdown]
     AutoSuspendAction=0
   '';
+
+  daw.dconf = {
+    "org/gnome/desktop/screensaver".lock-enabled = false;
+    "org/gnome/desktop/lockdown".disable-lock-screen = true;
+    "org/gnome/desktop/session".idle-delay = lib.gvariant.mkUint32 0;
+    "org/gnome/settings-daemon/plugins/power" = {
+      idle-dim = false;
+      sleep-inactive-battery-type = "nothing";
+    };
+  };
+  services.displayManager.gdm.autoSuspend = false;
 
   # The base ISO profile enables guest agents for several hypervisors. The Xen one
   # fails on every other machine and leaves a red "failed unit" behind.

@@ -19,6 +19,8 @@ Not released yet. The first version that is meant for other people.
 - Folders open in RustyFiles, with the look of Windows Explorer. Choose KDE's Dolphin instead in the builder; it is always installed, so you can also switch later. RustyFiles cannot drag files on Linux yet.
 - Wallpapers, logos and both icon packs are in the repository.
 - Windows programs that install by themselves: choose installers in the builder, and DAW-OS runs them without questions at the first sign-in. It recognises six kinds of installer, takes your own switches for others, and can fetch Windows parts such as Visual C++ (builder 1.2.0).
+- One command for the builder on Linux and in WSL: `iso-daw-builder --check` says what is wrong with the computer and how to repair it, `--update` gets the newest version from GitHub, `--remove` takes it away. In WSL, `--open` opens your Windows browser (builder 1.5.0).
+- One installation guide for Windows 11, Ubuntu in WSL, and Linux.
 
 ### Changed
 
@@ -27,6 +29,8 @@ Not released yet. The first version that is meant for other people.
 
 ### Repaired
 
+- The Windows installer refused to update the builder when less than 30 GB was free. Only a first installation needs that much (builder 1.5.0).
+- The preview of a build said that it compiles the Linux kernel for hours, also when the ready-made kernel is used (builder 1.5.0).
 - On a slow computer or emulator the desktop could stay black, because Plasma stopped its taskbar when that took longer than 40 seconds to start. It now gets 5 minutes.
 - The terminal in the taskbar had no icon and did not start in builder 1.3.0. Window titles and toolbars now follow the chosen font (builder 1.3.1).
 - Programs that install by themselves could stop halfway, because Wine showed a "Successfully registered" box for the ASIO driver and waited for a click. DXVK now always comes in a fixed, checked version (builder 1.3.2).

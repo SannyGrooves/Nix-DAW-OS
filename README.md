@@ -33,25 +33,35 @@ Commercial DAWs are not included. You install your own copy, with your own licen
 
 ## Get started
 
-You need a 64-bit Intel or AMD PC, at least 30 GB of free disk space and 8 GB of memory. The first build downloads about 4 GB.
+You need a 64-bit Intel or AMD PC, 8 GB of memory (16 GB is better on Windows) and 30 GB of free disk space (60 GB is better). The first build downloads about 5 GB.
 
 ### 1. Install the ISO DAW Builder
 
-**Windows 11**
+| You have | Use |
+| --- | --- |
+| Windows 11 | The Windows installer, or the Ubuntu terminal if you already use WSL |
+| Linux | The Linux commands |
+
+**Windows installer**
 
 1. [Download this repository as a zip](https://github.com/SannyGrooves/Nix-DAW-OS/archive/refs/heads/main.zip) and extract all of it.
-2. Open `nixdaw\installer\windows` and double-click **Install.cmd**. It sets up Linux inside Windows (WSL) and Nix, and asks before each step.
+2. Open `nixdaw\installer\windows` and double-click **Install.cmd**. It sets up Linux inside Windows (WSL) and Nix, and asks before each step. If WSL is new, restart, open **Ubuntu** once, and run it again.
 3. Start **ISO DAW Builder** from the Start menu.
 
-Windows may warn about an unknown publisher, because the installer is not signed. [More about installing, updating and removing](nixdaw/installer/README.md)
+Windows may warn about an unknown publisher, because the installer is not signed.
 
-**Linux**
+**Linux, or Ubuntu in WSL**
 
 ```bash
-git clone https://github.com/SannyGrooves/Nix-DAW-OS
+sudo apt update && sudo apt install -y git
+cd ~ && git clone --depth 1 https://github.com/SannyGrooves/Nix-DAW-OS
 Nix-DAW-OS/nixdaw/installer/linux/install.sh
 ~/.local/bin/iso-daw-builder --open
 ```
+
+Later, `iso-daw-builder --check` looks for problems, `--update` gets the newest version and `--remove` takes it away.
+
+**[Installation guide](nixdaw/docs/01-setup-windows11.md):** every step, the memory settings for WSL, updating, removing, and what to do when something fails.
 
 ### 2. Make your ISO
 
@@ -366,7 +376,7 @@ Last updated on 23 December 2026.
 
 | Guide | What it is about |
 | --- | --- |
-| [01 Setup on Windows 11](nixdaw/docs/01-setup-windows11.md) | WSL and its memory use, Nix, USB stick, installing |
+| [01 Installation guide](nixdaw/docs/01-setup-windows11.md) | The builder on Windows 11 and Linux, WSL and its memory use, USB stick, installing on a disk |
 | [02 Architecture](nixdaw/docs/02-architecture.md) | How Impossible OS and its SDK map onto NixOS |
 | [03 Kernel](nixdaw/docs/03-kernel.md) | Kernel settings, modules, patches, debugging |
 | [04 ISO builder](nixdaw/docs/04-iso-builder.md) | How the ISO is made, and every setting in `profile.json` |

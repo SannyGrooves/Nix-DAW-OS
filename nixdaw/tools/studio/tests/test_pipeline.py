@@ -189,6 +189,9 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(self.run_job("preview"), 0, self.text)
         result = self.messages[-1]["result"]
         self.assertEqual((result["build"], result["download"], result["heavy"]), (3, "3.5 GiB", ["the Linux kernel"]))
+        # Every image makes its own start files; that is not compiling a kernel.
+        small = pipeline.read_dry_run("this derivation will be built:\n  /nix/store/a-initrd-linux-6.18.70.drv\n")
+        self.assertEqual(small["heavy"], [])
 
     def test_an_update_changes_nothing_until_it_is_kept(self):
         before = (self.root / "flake.lock").read_text()

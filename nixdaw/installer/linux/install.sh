@@ -145,6 +145,6 @@ if [ -e /dev/kvm ] && [ ! -w /dev/kvm ]; then
     say "This works after you log in again (on Windows: after 'wsl --shutdown')."
   fi
 fi
-free=$(df -Pk "$target" | awk 'NR==2 {print int($4 / 1048576)}')
-[ "$free" -ge 40 ] || say "Note: only $free GiB is free. A first build uses about 20, and each ISO about 5."
-say "Ready. Start it with: ~/.local/bin/iso-daw-builder"
+bash "$target/installer/linux/check.sh" --problems || true
+say "Installed. Start it with: ~/.local/bin/iso-daw-builder --open"
+say "Check this computer: --check. Update: --update. Remove: --remove."

@@ -7,16 +7,17 @@ A NixOS 26.11 audio workstation with a Windows 11-style desktop, Wine for Window
 1. **Your `Nix-DAW` repository is a copy of `nixpkgs` with no changes of its own.** This project is separate and uses the released NixOS 26.11 packages.
 2. **The two Impossible architectures cannot go into the Linux kernel as code.** Impossible OS is its own kernel under GPL-3.0-only, and Linux is GPL-2.0-only. The Impossible SDK is a library for Windows programs, outside any kernel. Here they become kernel settings and one example module, plus Wine, the desktop and build tools. The real Impossible OS runs in a virtual machine. [`docs/02-architecture.md`](docs/02-architecture.md) goes through them part by part, including what is missing.
 
-## Quick start (Windows 11)
+## Quick start
 
-**Without typing commands:** open `build/iso-daw-builder` (made by `scripts/package-builder.sh`) and double-click *Install ISO DAW Builder.cmd*. It sets up WSL and Nix, and asks before each step.
+**To make an ISO,** follow the [installation guide](docs/01-setup-windows11.md). On Windows 11 you double-click `installer\windows\Install.cmd`; on Linux you run `installer/linux/install.sh`. Both put the builder in `~/iso-daw-builder`.
 
-**By hand:** set up WSL Ubuntu and Nix first ([guide 01](docs/01-setup-windows11.md)). Then, in Ubuntu:
+**To change the code,** work in a clone. You need Nix, which `installer/linux/install.sh` can set up:
 
 ```bash
 cd ~ && git clone https://github.com/SannyGrooves/Nix-DAW-OS && cd Nix-DAW-OS/nixdaw
+installer/linux/check.sh                           # is this computer ready?
 scripts/studio.sh                                  # the builder in your browser: change, test, export
-scripts/build-iso.sh /mnt/c/Users/<you>/Downloads  # or build without the tool
+scripts/build-iso.sh /mnt/c/Users/<you>/Downloads  # or build without the page
 ```
 
 Write the `.iso` to a USB stick with balenaEtcher or Rufus (*DD Image* mode), turn Secure Boot off, and boot from it. Guide 01 has the precautions, above all for BitLocker.
@@ -27,7 +28,7 @@ To change the image, edit `profile.json` (and put `.exe` files in `payload/`), t
 
 | File | Contents |
 |---|---|
-| [01-setup-windows11](docs/01-setup-windows11.md) | WSL, Nix, building, USB stick, installing |
+| [01-setup-windows11](docs/01-setup-windows11.md) | Installation guide for Windows 11 and Linux: builder, WSL, USB stick, disk |
 | [02-architecture](docs/02-architecture.md) | Impossible OS and SDK mapped onto NixOS |
 | [03-kernel](docs/03-kernel.md) | Custom kernel development: config, modules, patches, debugging |
 | [04-iso-builder](docs/04-iso-builder.md) | How the ISO is made, `profile.json`, changing and testing it |

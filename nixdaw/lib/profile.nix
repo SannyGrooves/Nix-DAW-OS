@@ -21,6 +21,7 @@ let
       panelFloating = false;
       panelCentred = true;
       panelOpacity = "adaptive"; # adaptive | opaque | translucent
+      glassEffect = "off"; # off | subtle | standard | strong: panels, menus and popups like glass
     };
     icons = {
       set = "daw-os-glass"; # daw-os-glass | daw-os (dark) | fluent | import (payload/icons/icons.zip, made by the builder)
@@ -156,6 +157,7 @@ assert check (between 40 100 p.theme.terminalOpacity) "theme.terminalOpacity mus
 assert check (lib.elem p.theme.panelPosition [ "bottom" "top" ]) "theme.panelPosition must be bottom or top";
 assert check (lib.elem p.theme.panelSize [ "small" "normal" "large" ]) "theme.panelSize must be small, normal or large";
 assert check (lib.elem p.theme.panelOpacity [ "adaptive" "opaque" "translucent" ]) "theme.panelOpacity must be adaptive, opaque or translucent";
+assert check (lib.elem p.theme.glassEffect [ "off" "subtle" "standard" "strong" ]) "theme.glassEffect must be off, subtle, standard or strong";
 assert check (bool [ "theme" "panelFloating" ] && bool [ "theme" "panelCentred" ]) "theme.panelFloating and theme.panelCentred must be true or false";
 assert check (lib.elem p.icons.set [ "daw-os" "daw-os-glass" "fluent" "import" ]) "icons.set must be daw-os, daw-os-glass, fluent or import";
 assert check (p.icons.set != "import" || matches "[A-Za-z0-9][A-Za-z0-9._-]{0,63}" p.icons.theme && matches "[0-9a-f]{64}" p.icons.sha256)

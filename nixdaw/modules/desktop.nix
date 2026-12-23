@@ -3,7 +3,7 @@
 let
   qtFont = size: "${profile.theme.font},${toString size},-1,5,400,0,0,0,0,0,0,0,0,0,0,1";
   look = pkgs.callPackage ../pkgs/win11-look {
-    inherit (config.daw) iconTheme colorScheme;
+    inherit (config.daw) iconTheme colorScheme plasmaTheme;
     inherit (profile.theme) panelPosition panelSize panelFloating panelCentred panelOpacity;
     pinned = config.daw.taskbarPins;
   };

@@ -51,6 +51,22 @@ try automatic installed "p['tuning'].update(power='automatic')"
 try plain iso "p['windows']['enable'] = False; p['tuning'].update(power='automatic', dawMode=False); p['tray']['latencyChecker'] = False"
 colours="['1e1e2e','181825','313244','45475a','585b70','cdd6f4','f5e0dc','b4befe','f38ba8','fab387','f9e2af','a6e3a1','94e2d5','89b4fa','cba6f7','f2cdcd']"
 try theme iso "p['theme'] = {'mode': 'dark', 'accent': '#89B4FA', 'colors': $colours, 'font': 'Figtree', 'panelSize': 'large'}; p['icons'] = {'set': 'daw-os'}"
+# The glass effect: which window effect and Plasma style a system starts with.
+glass() { # name, changes to profile.json as Python, what is wanted
+  try "$1" iso "$2"
+  local got
+  got=$("${nix[@]}" eval --raw "path:$work/$1#nixosConfigurations.iso.config" --apply 'c:
+    let
+      names = map (p: p.pname or p.name) c.environment.systemPackages;
+      has = n: if builtins.elem n names then "1" else "0";
+    in
+    "effect=${has "liquid-glass-kwin"} style=${c.daw.plasmaTheme} source=${if (c.environment.etc."nixdaw/inputs".source.entries or { }) ? liquid-glass then "1" else "0"}"')
+  [ "$got" = "$3" ] || { echo "FAILED  $1: $got"; return 1; }
+  echo "ok      $1: $got"
+}
+glass clear "pass" "effect=0 style=default source=0"
+glass glass "p['theme']['glassEffect'] = 'standard'" "effect=1 style=liquid-glass source=1"
+try glass-theme installed "p['theme'] = {'mode': 'light', 'accent': '#89B4FA', 'colors': $colours, 'glassEffect': 'strong'}"
 try old-profile installed "del p['fileManager']; p['taskbar']['pinned'][0] = 'org.kde.dolphin'"
 try dutch installed "p['locale'].update(language='nl_NL', keyboard='us:intl')"
 try latest installed "p['kernel'] = 'latest'"

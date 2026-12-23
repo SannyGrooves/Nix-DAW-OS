@@ -6,6 +6,7 @@ let
   t = profile.theme;
   looks = lib.importJSON ../lib/looks.json;
   custom = t.colors != [ ];
+  glass = t.glassEffect != "off";
   dark = t.mode == "dark";
 
   names = map (n: "base0${lib.toHexString n}") (lib.range 0 15);
@@ -172,12 +173,27 @@ in
         }
       ];
     }
+  ]
+  # The glass effect: github.com/SannyGrooves/liquid-glass, the version for KDE Plasma.
+  ++ lib.optionals glass [
+    "${flakeSelf.inputs.liquid-glass}/nix/module.nix"
+    {
+      programs.liquid-glass = {
+        enable = true;
+        strength = t.glassEffect;
+      };
+    }
   ];
 
   options.daw.iconTheme = lib.mkOption {
     type = lib.types.str;
     readOnly = true;
     description = "Name of the icon theme that the desktop starts with.";
+  };
+  options.daw.plasmaTheme = lib.mkOption {
+    type = lib.types.str;
+    readOnly = true;
+    description = "Name of the Plasma style that the desktop starts with.";
   };
   options.daw.colorFile = lib.mkOption {
     type = lib.types.nullOr lib.types.str;
@@ -199,6 +215,7 @@ in
         import = profile.icons.theme;
       }
       .${profile.icons.set};
+    daw.plasmaTheme = if glass then "liquid-glass" else "default";
     daw.colorScheme =
       if custom then
         "DawOsTheme"

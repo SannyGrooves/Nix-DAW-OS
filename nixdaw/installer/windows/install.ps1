@@ -10,11 +10,13 @@ param(
 $script:AssumeYes = [bool]$Yes
 
 function Test-Computer {
-    param([int]$Build, [bool]$Is64Bit, [string]$Processor, [double]$FreeGB, [double]$MemoryGB)
+    param([int]$Build, [bool]$Is64Bit, [string]$Processor, [double]$FreeGB, [double]$MemoryGB, [bool]$Update)
     $problems = @(); $notes = @()
     if (-not $Is64Bit -or $Processor -eq 'ARM64') { $problems += 'A 64-bit Intel or AMD computer is needed.' }
     if ($Build -lt 19041) { $problems += 'Windows 10 version 2004 or newer is needed.' }
-    if ($FreeGB -lt 30) { $problems += "Only $([math]::Floor($FreeGB)) GB is free on the system drive. The builder needs at least 30." }
+    # The first build is the large one. A full disk must not keep an update away.
+    if ($FreeGB -lt 30 -and $Update) { $notes += "Only $([math]::Floor($FreeGB)) GB is free on the system drive. Use Maintain > Clean up in the builder before the next export." }
+    elseif ($FreeGB -lt 30) { $problems += "Only $([math]::Floor($FreeGB)) GB is free on the system drive. The builder needs at least 30." }
     elseif ($FreeGB -lt 60) { $notes += "$([math]::Floor($FreeGB)) GB is free on the system drive. That is enough to start; 60 is comfortable." }
     if ($MemoryGB -lt 7.5) { $notes += 'With less than 8 GB of memory, use the quick test or no test before an export.' }
     [pscustomobject]@{ Problems = $problems; Notes = $notes }
@@ -24,7 +26,8 @@ function Get-ComputerFacts {
     $os = Get-CimInstance Win32_OperatingSystem
     $drive = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$($env:SystemDrive)'"
     @{ Build = [int]$os.BuildNumber; Is64Bit = [Environment]::Is64BitOperatingSystem; Processor = $env:PROCESSOR_ARCHITECTURE
-       FreeGB = $drive.FreeSpace / 1GB; MemoryGB = $os.TotalVisibleMemorySize / 1MB }
+       FreeGB = $drive.FreeSpace / 1GB; MemoryGB = $os.TotalVisibleMemorySize / 1MB
+       Update = (Test-Path $ConfigFile) }
 }
 
 function Install-Wsl {

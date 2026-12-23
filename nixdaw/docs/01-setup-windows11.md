@@ -1,26 +1,73 @@
-# Set up on Windows 11 (WSL Ubuntu + Nix)
+# Installation guide
 
-The ISO is a Linux system, so it is built inside WSL. These WSL steps follow the Microsoft and NixOS documentation; they were **not run on a Windows PC** while writing this. The builds and tests were run on plain Linux.
+Install the ISO DAW Builder on Windows 11 or Linux, make an ISO, and start it from a USB stick.
 
-## What you need
+| You have | Use | What you do |
+| --- | --- | --- |
+| Windows 11 | [A. Windows installer](#a-windows-installer) | Double-click, and answer a few questions |
+| Windows 11 with Ubuntu in WSL | [B. Ubuntu terminal](#b-ubuntu-terminal-in-wsl) | Copy four commands |
+| Linux on the machine itself | [C. Linux](#c-linux) | Copy four commands |
 
-| Item | Guidance |
-|---|---|
-| Windows 11 with virtualisation enabled in the PC firmware | needed for WSL 2 |
-| Free disk space | 60 GB is a comfortable start: the system is about 11 GiB unpacked, each ISO 4 to 4.5 GiB |
-| Memory | 16 GB recommended if you run the boot test (it gives the VM 4.6 GB) |
-| USB stick | 8 GB or more |
+All three install the same builder. It is a page in your own browser, served by your own computer. A and B both build in Linux inside Windows (WSL 2), so they share one installation if you use both.
 
-## 1. WSL and Ubuntu
+**You need:**
 
-In PowerShell as administrator:
+| | At least | Better |
+| --- | --- | --- |
+| Processor | 64-bit Intel or AMD | 4 processors or more |
+| Memory | 8 GB | 16 GB on a Windows PC, so that WSL can have 8 |
+| Free disk space | 30 GB (on `C:` for Windows) | 60 GB |
+| Internet | about 5 GB for the first build | |
+| USB stick | 8 GB | |
+
+## A. Windows installer
+
+1. [Download the project as a zip](https://github.com/SannyGrooves/Nix-DAW-OS/archive/refs/heads/main.zip) and extract all of it.
+2. Open `nixdaw\installer\windows` and double-click **Install.cmd**. Windows may warn about an unknown publisher, because the installer is not signed.
+3. **Only if WSL was not there yet:** restart the PC, open **Ubuntu** from the Start menu once to choose a user name and password, and double-click **Install.cmd** again.
+4. Start **ISO DAW Builder** from the Start menu. Keep its window open while you work.
+
+The installer asks before it adds WSL or Nix. Next: [limit the memory of WSL](#limit-the-memory-of-wsl), then [make your ISO](#make-your-iso).
+
+## B. Ubuntu terminal in WSL
+
+No Ubuntu yet? In PowerShell as administrator, then restart if asked:
 
 ```powershell
 wsl --install -d Ubuntu
-wsl --version
 ```
 
-WSL may use half of the PC's memory, and during a build it does: Linux keeps the files it reads in memory. In Task Manager that is `vmmemWSL`. If Windows gets slow, create `%UserProfile%\.wslconfig` and then run `wsl --shutdown`, which stops everything in WSL:
+`Ubuntu-24.04` works too. In Ubuntu:
+
+```bash
+sudo apt update && sudo apt install -y git
+cd ~ && git clone --depth 1 https://github.com/SannyGrooves/Nix-DAW-OS
+Nix-DAW-OS/nixdaw/installer/linux/install.sh
+~/.local/bin/iso-daw-builder --open
+```
+
+The last command opens the page in your Windows browser. If nothing opens, copy the address it prints. Stay in your Linux home folder, not under `/mnt/c`: builds are slow and fail there.
+
+This way makes no icon in the Windows Start menu. Run the installer of [A](#a-windows-installer) if you want one.
+
+## C. Linux
+
+On Ubuntu 22.04 or newer, or Debian 12 or newer:
+
+```bash
+sudo apt update && sudo apt install -y git
+cd ~ && git clone --depth 1 https://github.com/SannyGrooves/Nix-DAW-OS
+Nix-DAW-OS/nixdaw/installer/linux/install.sh
+~/.local/bin/iso-daw-builder --open
+```
+
+On another distribution, install Git, Python 3.10 or newer, curl and xz yourself; the rest is the same. The builder is also in your application menu.
+
+Run it as your own user, not with `sudo`. It asks for your password when it installs Nix. Building needs no password.
+
+## Limit the memory of WSL
+
+For A and B. WSL may take half of the PC's memory, and during a build it does; Task Manager shows it as `vmmemWSL`. To keep Windows quick, put this in `%UserProfile%\.wslconfig`:
 
 ```ini
 [wsl2]
@@ -28,68 +75,37 @@ memory=8GB
 processors=4
 ```
 
-8 GB is enough to build. The boot test starts a computer of 4.6 GB inside it, and the installation test one of 6 GB. ([Microsoft's list of settings](https://learn.microsoft.com/windows/wsl/wsl-config))
+Then run `wsl --shutdown` in PowerShell once. That stops everything in WSL, also a running build. 8 GB is enough to build and for the boot test. ([All settings, from Microsoft](https://learn.microsoft.com/windows/wsl/wsl-config))
 
-Enable systemd inside Ubuntu (`/etc/wsl.conf`):
+## Check, update, remove
 
-```ini
-[boot]
-systemd=true
-```
+In Linux or Ubuntu:
 
-Then run `wsl --shutdown` in PowerShell and open Ubuntu again.
+| Command | What it does |
+| --- | --- |
+| `~/.local/bin/iso-daw-builder --check` | Looks at memory, disk, Nix, virtualisation and the connection, and says how to repair what is wrong. Changes nothing |
+| `~/.local/bin/iso-daw-builder --update` | Gets the newest version from GitHub. Close the builder first |
+| `~/.local/bin/iso-daw-builder --remove` | Removes the builder and keeps your settings in `~/iso-daw-builder-settings`. Add `--everything` to delete those too |
 
-Reference: <https://learn.microsoft.com/windows/wsl/wsl-config>
+After installing with **A**, update by downloading the zip again and double-clicking **Install.cmd**, and remove under **Settings > Apps > ISO DAW Builder**.
 
-## 2. Nix
+An update keeps your settings, pictures, added programs and history. Removing leaves exported ISO files, WSL, Ubuntu and Nix in place. The builder is in `~/iso-daw-builder`, so you may delete the folder you downloaded.
 
-In Ubuntu:
+## Make your ISO
 
-```bash
-sudo apt update && sudo apt install -y curl git unzip xz-utils
-curl --proto '=https' --tlsv1.2 -L https://nixos.org/nix/install | sh -s -- --daemon
-# open a new terminal, then:
-mkdir -p ~/.config/nix
-echo 'experimental-features = nix-command flakes' >> ~/.config/nix/nix.conf
-nix --version
-```
+Go through the pages on the left, then choose **Export bootable ISO**. The first build takes the longest. The ISO goes to your Windows Downloads folder, or to the folder you choose.
 
-Reference: <https://nixos.org/download/>
-
-## 3. Hardware virtualisation for the test VM
+Without the page, for people who change the code:
 
 ```bash
-ls -l /dev/kvm
-sudo usermod -aG kvm "$USER"      # then: wsl --shutdown, and reopen
+cd ~/iso-daw-builder                                  # or nixdaw/ in your clone
+scripts/build-iso.sh /mnt/c/Users/<you>/Downloads     # 28 minutes on 2 processors, after the downloads
+scripts/test-iso.sh                                   # the full boot test
 ```
 
-Without `/dev/kvm` everything still builds; only the boot test becomes very slow.
+[Guide 04](04-iso-builder.md) lists every setting.
 
-## 4. Get the project
-
-**The quick way:** the zip made by `scripts/package-builder.sh` has *Install ISO DAW Builder.cmd*. It does steps 1 to 4 for you, asks before each change, and puts the builder in the Start menu. The rest of this step is the way by hand.
-
-Clone it into the **Linux** file system, not under `/mnt/c` (much slower, and Windows does not keep Linux file permissions).
-
-```bash
-cd ~ && git clone https://github.com/SannyGrooves/Nix-DAW-OS
-cd Nix-DAW-OS/nixdaw
-git config --global user.name  "Your Name"          # once, so that commits work
-git config --global user.email "you@example.com"
-```
-
-All commands in these guides run from this `nixdaw/` folder. The flake takes the released NixOS 26.11 packages; your `Nix-DAW` repository (a copy of `nixpkgs`) is not used.
-
-## 5. Build and test
-
-To brand the system first, run `scripts/studio.sh`, open the address it prints and press **Export bootable ISO**. Or build from the command line:
-
-```bash
-scripts/build-iso.sh /mnt/c/Users/<you>/Downloads     # release compression: 28 minutes on 2 cores
-scripts/test-iso.sh
-```
-
-## 6. Write the USB stick and boot
+## Write the USB stick and boot
 
 1. **If the PC uses BitLocker, save the recovery key first** (<https://account.microsoft.com/devices/recoverykey>). Changing firmware settings can make Windows ask for it.
 2. On Windows, write the `.iso` with **balenaEtcher**, or **Rufus** in *DD Image* mode. This erases the stick.
@@ -100,7 +116,7 @@ The live system logs in as `nixos` without a password and does not lock. Nothing
 
 Reference: <https://wiki.nixos.org/wiki/Installing_NixOS_from_a_USB_stick>
 
-## 7. Install on a disk
+## Install on a disk
 
 Start the PC from the stick and choose **Install DAW-OS** in the menu, or run `sudo daw-os-install`. **Everything on the disk you choose is erased**, also Windows; it cannot be installed next to another system on the same disk. Back up first.
 
@@ -114,4 +130,25 @@ cd /etc/nixos && sudo git add -A && sudo nixos-rebuild switch --flake .#installe
 
 **If an update does not start:** on a PC with UEFI the start menu tries a new version three times and then goes back to the one before it. On an older PC with BIOS, choose the older version in the start menu yourself. An update that starts but misbehaves is undone with `sudo nixos-rebuild switch --rollback`.
 
-The disk is not encrypted. This was tested on a virtual disk, not on a real PC.
+The disk is not encrypted.
+
+## Problems
+
+Run `~/.local/bin/iso-daw-builder --check` first. If installing itself failed, run `Nix-DAW-OS/nixdaw/installer/linux/check.sh`.
+
+| You see | Do this |
+| --- | --- |
+| "uses WSL 1" | `wsl --set-version Ubuntu 2` in PowerShell, then install again |
+| "systemd is off" | Put the lines `[boot]` and `systemd=true` in `/etc/wsl.conf` in Ubuntu, run `wsl --shutdown` in PowerShell, and open Ubuntu again |
+| The boot test is very slow | Turn on virtualisation in the PC's firmware settings, and do not set `nestedVirtualization=false` in `.wslconfig`. Until then use the quick test |
+| "Your user may not use hardware virtualisation yet" | `sudo usermod -aG kvm $USER`, then log in again (WSL: `wsl --shutdown`) |
+| Windows gets slow during a build | [Limit the memory of WSL](#limit-the-memory-of-wsl) |
+| The disk is full | **Maintain > Clean up** in the builder |
+| The browser stays empty | Read the last lines in the builder's own window |
+
+## What was tried
+
+- **Way C** in a clean Ubuntu 24.04 container on 23 December 2026: installing, `--check`, starting, `--update` and `--remove` worked, and the builder calculated a complete build. Nix was installed there without systemd, and the ISO itself was not built in that test.
+- **Way B** has the same commands. Opening the Windows browser was tested with a stand-in, not on Windows.
+- **Way A:** the script passes its tests on a Windows machine at GitHub, with a stand-in for WSL. A complete installation on a real Windows PC was not recorded.
+- **The disk installation** was tested on a virtual disk, not on a real PC.

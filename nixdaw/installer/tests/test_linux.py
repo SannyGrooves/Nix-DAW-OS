@@ -129,6 +129,94 @@ class Installer(unittest.TestCase):
         self.run_script(self.target / "installer/linux/uninstall.sh", "--yes", "--everything")
         self.assertFalse(self.target.exists())
 
+    def check(self, *options, **files):
+        env = {**self.env, **files}
+        return subprocess.run(["bash", str(self.source / "installer/linux/check.sh"), *options], env=env, capture_output=True, text=True)
+
+    def test_check_says_what_is_wrong(self):
+        base = Path(self.tmp.name)
+        small, large = base / "small", base / "large"
+        small.write_text("MemTotal:        4000000 kB\n")
+        large.write_text("MemTotal:        8000000 kB\n")
+        kvm = str(small)
+        good = self.check("--problems", IDB_MEMINFO=str(large), IDB_KVM=kvm, IDB_KERNEL="6.8.0-generic").stdout
+        self.assertNotIn("memory", good)
+        self.assertNotIn("virtualisation", good)
+        self.assertIn("4 GiB of memory", self.check("--problems", IDB_MEMINFO=str(small), IDB_KVM=kvm).stdout)
+        self.assertIn("No hardware virtualisation", self.check("--problems", IDB_KVM="/nonexistent").stdout)
+        old = self.check("--problems", IDB_KERNEL="4.4.0-19041-Microsoft", IDB_KVM=kvm)
+        self.assertEqual(old.returncode, 1)
+        self.assertIn("--set-version", old.stdout)
+        new = self.check("--problems", IDB_KERNEL="6.6.87.2-microsoft-standard-WSL2", IDB_KVM=kvm)
+        self.assertNotIn("--set-version", new.stdout)
+
+    def test_check_looks_at_the_windows_disk_in_wsl(self):
+        df = Path(self.tmp.name) / "bin/df"
+        df.write_text("#!/bin/sh\nfree=900000000; [ \"$2\" != /mnt/c ] || free=5000000\n"
+                      "printf 'Filesystem 1024-blocks Used Available Capacity Mounted\\nx 1 1 %s 1%% /\\n' $free\n")
+        df.chmod(0o755)
+        self.assertNotIn("free", self.check("--problems", IDB_KERNEL="6.8.0-generic").stdout)
+        full = self.check("--problems", IDB_KERNEL="6.6.87.2-microsoft-standard-WSL2")
+        self.assertEqual(full.returncode, 1)
+        self.assertIn("4 GiB free on the Windows disk", full.stdout)
+
+    def test_update_gets_the_newest_version_and_keeps_the_settings(self):
+        self.install()
+        command = self.home / ".local/bin/iso-daw-builder"
+        remote = Path(self.tmp.name) / "remote"
+        shutil.copytree(self.source, remote / "nixdaw")
+        (remote / "nixdaw/VERSION").write_text("9.9.9\n")
+        (remote / "pictures").mkdir()
+        (remote / "pictures/large.png").write_bytes(b"png")
+        git = ["git", "-C", str(remote), "-c", "user.name=t", "-c", "user.email=t@localhost"]
+        for step in (["init", "-q"], ["config", "uploadpack.allowFilter", "true"], ["add", "-A"], ["commit", "-qm", "new"]):
+            subprocess.run([*git, *step], check=True)
+        (self.target / "branding/logo.png").write_bytes(b"mine")
+        self.env["IDB_REPOSITORY"] = f"file://{remote}"
+        done = self.run_script(command, "--update", "--yes")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual((self.target / "VERSION").read_text(), "9.9.9\n")
+        self.assertEqual((self.target / "branding/logo.png").read_bytes(), b"mine")
+        self.assertFalse((self.target / "pictures").exists())
+
+        self.env["IDB_REPOSITORY"] = "file:///nonexistent"
+        self.assertNotEqual(self.run_script(command, "--update", "--yes").returncode, 0)
+        self.assertEqual((self.target / "VERSION").read_text(), "9.9.9\n")
+
+    def test_update_refuses_a_clone_of_the_whole_repository(self):
+        subprocess.run(["git", "init", "-q", str(self.source.parent)], check=True)
+        done = self.run_script(self.source / "installer/linux/start.sh", "--update", "--yes")
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("git pull", done.stderr)
+        self.assertFalse((self.source / ".git").exists())
+
+    def test_the_command_refuses_unknown_options_and_can_remove(self):
+        self.install()
+        command = self.home / ".local/bin/iso-daw-builder"
+        self.assertEqual(self.run_script(command, "--opne").returncode, 2)
+        self.assertIn("--update", self.run_script(command, "--help").stdout)
+        self.assertEqual(self.run_script(command, "--remove", "--yes").returncode, 0)
+        self.assertFalse(self.target.exists() or command.exists())
+
+    def test_open_uses_the_browser_of_windows_in_wsl(self):
+        self.install()
+        opened = Path(self.tmp.name) / "opened"
+        browser = Path(self.tmp.name) / "bin/powershell.exe"
+        browser.write_text(f"#!/bin/sh\necho \"$3\" >>'{opened}'\n")
+        browser.chmod(0o755)
+        self.env["WSL_DISTRO_NAME"] = "Ubuntu"
+        job = subprocess.Popen(["bash", str(self.home / ".local/bin/iso-daw-builder"), "--open"], env=self.env,
+                               stdout=subprocess.DEVNULL, start_new_session=True)
+        try:
+            for _ in range(100):
+                if opened.exists() and opened.read_text():
+                    break
+                time.sleep(0.1)
+            self.assertRegex(opened.read_text(), r"^Start-Process 'http://127\.0\.0\.1:\d+/\?token=[\w-]+'\n$")
+        finally:
+            os.killpg(job.pid, signal.SIGINT)
+            job.wait(10)
+
     def test_uninstall_refuses_a_checkout_of_the_whole_repository(self):
         subprocess.run(["git", "init", "-q", str(self.source.parent)], check=True)
         done = self.run_script(self.source / "installer/linux/uninstall.sh", "--yes", "--everything")

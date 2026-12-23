@@ -55,17 +55,16 @@ This installs the ISO DAW Builder, the program that makes your ISO.
 No Ubuntu yet? Run `wsl --install -d Ubuntu` in PowerShell as administrator, and restart if asked. Then, in Ubuntu:
 
 ```bash
-sudo apt update && sudo apt install -y git
-cd ~ && git clone --depth 1 https://github.com/SannyGrooves/Nix-DAW-OS
-Nix-DAW-OS/nixdaw/installer/linux/install.sh
+sudo apt update && sudo apt install -y curl git
+curl -fsSL https://raw.githubusercontent.com/SannyGrooves/Nix-DAW-OS/main/nixdaw/installer/linux/get.sh | bash
 ~/.local/bin/iso-daw-builder --open
 ```
 
-Stay in your Linux home folder, not under `/mnt/c`: builds are slow and fail there.
+The second line downloads the newest builder and installs it in `~/iso-daw-builder`. It leaves a clone that you already have alone. You can also [read the script](nixdaw/installer/linux/get.sh) first.
 
 ### C. Linux
 
-The same four commands as in B, on Ubuntu 22.04 or newer or Debian 12 or newer. On another distribution, install Git, Python 3.10 or newer, curl and xz first and skip the `apt` line. Run them as your own user, not with `sudo`.
+The same three commands as in B, on Ubuntu 22.04 or newer or Debian 12 or newer. On another distribution, install Git, Python 3.10 or newer, curl and xz first and skip the `apt` line. Run them as your own user, not with `sudo`.
 
 ### Keep Windows quick (A and B)
 
@@ -390,7 +389,7 @@ Last updated on 23 December 2026.
 | Installed on a virtual disk, UEFI and BIOS: starts, signs in | Passed. The installer's copying step was run outside the live ISO |
 | An update that cannot start (UEFI) | The old version was back after three attempts |
 | Plug-in installers: Surge XT, ChowMatrix and two test installers | All installed. Not played in a music program |
-| The builder 1.5.0 on Linux, in a clean Ubuntu 24.04 container without systemd: install, `--check`, start, `--update`, `--remove`, and an installation from the zip | All worked. No ISO was built in that test |
+| The builder on Linux, in clean containers without systemd. Ubuntu 24.04 (1.5.0): install, `--check`, start, `--update`, `--remove`. Ubuntu 26.04 (1.5.1): recovering a half-finished installation, `--check`, start | All worked. No ISO was built in that test |
 | The builder's Windows installer | Its script passed on a Windows machine at GitHub, with a stand-in for WSL. A complete installation, and opening the Windows browser from Ubuntu, were not tried |
 | Real PCs, audio interfaces, measured round-trip latency, commercial DAWs, the realtime kernel | **Not tested** |
 

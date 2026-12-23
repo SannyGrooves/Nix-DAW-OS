@@ -433,6 +433,9 @@ def check_programs(sh, check, profile):
     check("the desktop's own file manager is installed too", status == 0, own)
     status, _ = sh("test -e /etc/nixdaw/inputs/rustyfiles/nix/package.nix")
     check("the source of RustyFiles is on the image only when it is used", (status == 0) == (profile["fileManager"] == "rustyfiles"))
+    if profile["fileManager"] == "rustyfiles":
+        status, out = sh("cd /run/current-system/sw/share/thumbnailers && ls pdf.thumbnailer ffmpegthumbnailer.thumbnailer && systemctl --user cat gvfs-daemon.service")
+        check("network shares and pictures of videos and PDF files are set up", status == 0, " ".join(out.split())[-200:])
     if gnome:
         _, out = sh("gsettings get org.gnome.shell favorite-apps")
         wanted = ", ".join(f"'{name}.desktop'" for name in profile["taskbar"]["pinned"])

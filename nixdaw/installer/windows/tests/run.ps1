@@ -23,6 +23,8 @@ Check 'a good PC has no problems or notes' ((Test-Computer @good).Problems.Count
 Check 'an old Windows is refused' ((Change Build 18363).Problems.Count -eq 1)
 Check 'an ARM PC is refused' ((Change Processor 'ARM64').Problems.Count -eq 1)
 Check 'a full disk is refused' ((Change FreeGB 12).Problems.Count -eq 1)
+$update = $good.Clone(); $update.FreeGB = 12; $update.Update = $true
+Check 'a full disk does not stop an update' ((Test-Computer @update).Problems.Count -eq 0 -and (Test-Computer @update).Notes.Count -eq 1)
 Check 'a fairly full disk gives a note' ((Change FreeGB 45).Notes.Count -eq 1 -and (Change FreeGB 45).Problems.Count -eq 0)
 Check 'little memory gives a note' ((Change MemoryGB 6).Notes.Count -eq 1)
 

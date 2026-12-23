@@ -143,10 +143,10 @@ DAW-OS sets the Explorer look, the desktop's own icons, and that nothing keeps r
 What to know about RustyFiles:
 
 - Its makers call the Linux version experimental, and it is written for Windows first.
-- **It cannot drag files on Linux yet**, so you cannot drag a sample into a DAW. Files that you copy in it cannot be pasted in other programs. Use Dolphin or Files for both.
+- You can drag, copy and paste files between it and Dolphin (tried on Plasma). **Dragging a sample into a DAW was not tried.**
 - NixOS has no package of it, so it is **compiled on the computer that builds the ISO**. That took 16 minutes on four processor cores with 8 GB of memory. Later builds reuse it until NixOS or RustyFiles changes.
 - A new version comes with a new ISO, after changing the address of `rustyfiles` in `nixdaw/flake.nix` and running `nix flake update rustyfiles`.
-- Network shares inside RustyFiles need GVfs, which runs on GNOME only. On Plasma, open them with Dolphin.
+- Type `smb://server/share` in the address bar to open a network share. DAW-OS runs GVfs for this, and has the programs that make pictures of videos, PDF and office files (`modules/file-manager-extras.nix`).
 - The taskbar pin is set at a user's first sign-in. On a system that is already installed, pin it yourself.
 - The Start menu's **Favorites** still lists Dolphin. Right-click RustyFiles under All Applications to add it there.
 - It was tested in an emulator, **not on real hardware**.

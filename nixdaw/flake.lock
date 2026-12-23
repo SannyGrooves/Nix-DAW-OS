@@ -65,14 +65,14 @@
     "rustyfiles": {
       "flake": false,
       "locked": {
-        "lastModified": 1798053808,
-        "narHash": "sha256-YLRgWKnBj83n80wcf/a1Men725Vy//TUgPcPJsmXplM=",
+        "lastModified": 1798062210,
+        "narHash": "sha256-Eq26CLpoqNR/9wcLj/+xF0I7Sh/lzRPPufcixlMTIbk=",
         "type": "tarball",
-        "url": "https://github.com/SannyGrooves/NixOS-rustyfiles/archive/df25452068a19d81294b2480a917ba537474613b.tar.gz"
+        "url": "https://github.com/SannyGrooves/NixOS-rustyfiles/archive/d361f4a012fb0f9c0b558f45c396d995357336dc.tar.gz"
       },
       "original": {
         "type": "tarball",
-        "url": "https://github.com/SannyGrooves/NixOS-rustyfiles/archive/df25452068a19d81294b2480a917ba537474613b.tar.gz"
+        "url": "https://github.com/SannyGrooves/NixOS-rustyfiles/archive/d361f4a012fb0f9c0b558f45c396d995357336dc.tar.gz"
       }
     },
     "theme-sdk": {

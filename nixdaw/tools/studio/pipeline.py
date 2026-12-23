@@ -29,12 +29,12 @@ import progress  # noqa: E402
 
 NIX = ["nix", "--extra-experimental-features", "nix-command flakes", "--no-warn-dirty"]
 GIB = 1024 ** 3
-STORE_NEEDS = 20 * GIB  # first build: 3.5 GiB of downloads, 11 GiB unpacked, an ISO of 4.5
+STORE_NEEDS = 22 * GIB  # first build: 4.8 GiB of downloads, 17 GiB unpacked, an ISO of 4.5
 OUT_NEEDS = 5 * GIB
 BLOCKED = 3  # exit code: the boot test failed, so nothing was exported
 
 HEAVY = {
-    "the Linux kernel": r"-linux-[0-9][0-9.]*(-rt[0-9]*)?\.drv$",
+    "the Linux kernel": r"(?<!-initrd)-linux-[0-9][0-9.]*(-rt[0-9]*)?\.drv$",
     "Firefox": r"-firefox-unwrapped-",
     "Chromium": r"-chromium-unwrapped-|-qtwebengine-[0-9]",
     "Wine": r"-wine[a-zA-Z0-9]*-[0-9]",
@@ -146,7 +146,7 @@ def preflight(out=None, store=Path("/nix/store"), extra=0):
     needs = OUT_NEEDS + extra
     if room < needs + extra:  # the installers themselves, and the ISO they are in
         raise Failed(f"Only {room / GIB:.0f} GiB free for building. This ISO needs {(needs + extra) / GIB:.0f}. Use Clean up under Maintain.")
-    note = "" if room > STORE_NEEDS else f"{room / GIB:.0f} GiB free; a first build uses about 20"
+    note = "" if room > STORE_NEEDS else f"{room / GIB:.0f} GiB free; a first build uses about 22"
     if out is not None:
         try:
             out.mkdir(parents=True, exist_ok=True)

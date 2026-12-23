@@ -5,7 +5,7 @@ Date: 22 December 2026. What is still open is listed in [todo/](todo/README.md).
 ## Summary
 
 - **There is a working first version** in [`nixdaw/`](nixdaw/): a NixOS 26.11 live ISO with a low-latency setup, a KDE desktop laid out like Windows 11, Wine for Windows programs, your own branding, and a local tool that exports a bootable ISO.
-- **It builds and boots in an emulator.** The last full boot tests, on 23 December, gave 79 passed, 0 failed, with RustyFiles and with Dolphin.
+- **It builds and boots in an emulator.** The last full boot tests, on 23 December, gave 80 passed, 0 failed with RustyFiles. With Dolphin it was 79 passed, 0 failed, before the last update of RustyFiles and the glass effect.
 - **It has not run on a real PC.** No real audio hardware, commercial DAW, disk install or USB stick has been tried.
 - **The larger design is mostly not built.** The documents in [`docs/`](docs/) describe a Windows NT layer in the kernel and more. The working version does not include it.
 
@@ -77,7 +77,7 @@ Added on 23 December.
 - [RustyFiles for NixOS](https://github.com/SannyGrooves/NixOS-rustyfiles), a fork of [gelenmedya/rustyfiles](https://github.com/gelenmedya/rustyfiles) with the look of Windows Explorer, is built from source and is the default file manager: taskbar, folders, `Meta+E` and **Show in folder**.
 - The builder has a choice between it and Dolphin (`fileManager` in `profile.json`).
 - **Show in folder** follows the file manager that is chosen, also when that is changed later.
-- Its Linux version cannot drag files, and this is left as it is. Dolphin stays in the menu for dragging.
+- It can drag, copy and paste files to and from Dolphin, plays sound and video in its preview, and opens network shares. Dragging into a DAW was not tried.
 
 What to know before relying on it is in [guide 06](nixdaw/docs/06-desktop.md#file-manager).
 
@@ -117,6 +117,7 @@ What to know before relying on it is in [guide 06](nixdaw/docs/06-desktop.md#fil
 | Unit tests, all seven suites, with rustyfiles added | 185 run, 0 failed, 1 skipped here | 23 December |
 | Boot test of the test ISO with rustyfiles | 76 passed, 1 failed (KDE's crash pickup service, probably stopped by its 30-minute limit) | 23 December |
 | Boot test of the test ISO with the NixOS version of RustyFiles | 79 passed, 0 failed | 23 December |
+| Boot test after the update of RustyFiles, with the glass effect option in the image | 80 passed, 0 failed | 23 December |
 | Boot test of the test ISO with Dolphin | 79 passed, 0 failed | 23 December |
 | Installed to a virtual disk: starts, and `Meta+E` and `xdg-open` open RustyFiles | worked | 23 December |
 

@@ -16,7 +16,7 @@ Then start **ISO DAW Builder** from the Start menu. A window opens and your brow
 | Windows | 11, or 10 version 2004 and newer, 64-bit Intel or AMD, virtualisation on |
 | Disk space on C: | at least 30 GB free, 60 GB is comfortable |
 | Memory | 8 GB, or 16 GB for the full boot test |
-| Internet | about 4 GB for the first build |
+| Internet | about 5 GB for the first build |
 
 Windows may warn about an unknown publisher, because the installer is not signed.
 
@@ -27,15 +27,15 @@ source/installer/linux/install.sh
 ~/.local/bin/iso-daw-builder --open
 ```
 
-It needs a 64-bit PC, Python 3.10 and Git.
+It needs a 64-bit PC and Python 3.10. On Windows this works in the Ubuntu terminal too, and the page opens in your Windows browser.
 
 ## Update
 
-Run the installer of the new version. Your settings, pictures, added programs and history stay. Changes you made to other files are saved in Git first: `git -C ~/iso-daw-builder log`.
+Windows: run the installer of the new version. Linux: close the builder, then `~/.local/bin/iso-daw-builder --update`. Your settings, pictures, added programs and history stay. Changes you made to other files are saved in Git first: `git -C ~/iso-daw-builder log`.
 
 ## Remove
 
-Windows: **Settings > Apps > ISO DAW Builder**. Linux: `~/iso-daw-builder/installer/linux/uninstall.sh`. Exported ISO files, WSL, Ubuntu and Nix stay.
+Windows: **Settings > Apps > ISO DAW Builder**. Linux: `~/.local/bin/iso-daw-builder --remove`. Exported ISO files, WSL, Ubuntu and Nix stay.
 
 ## Where things are
 
@@ -47,10 +47,13 @@ Windows: **Settings > Apps > ISO DAW Builder**. Linux: `~/iso-daw-builder/instal
 
 ## If something goes wrong
 
+In Linux or Ubuntu, `~/.local/bin/iso-daw-builder --check` looks at the computer and says how to repair what is wrong.
+
 | You see | Do this |
 | --- | --- |
+| "The builder is not complete" or "start.sh: not found" | Run the installer again. It keeps your settings, and gives an unfinished folder another name |
 | "uses WSL 1" | Run the command it shows in PowerShell, then install again |
-| Windows gets slow, `vmmemWSL` uses much memory | Limit WSL: guide 01 in `docs/`, step 1 |
+| Windows gets slow, `vmmemWSL` uses much memory | Guide 01 in `docs/`: *Limit the memory of WSL* |
 | The browser stays empty | Look at the builder's own window; its last lines give the reason |
 | The boot test is very slow | Turn on virtualisation in the PC's firmware settings. Until then use the quick test |
 | "The disk is full" | **Maintain > Clean up** |

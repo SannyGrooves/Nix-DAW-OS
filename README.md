@@ -123,29 +123,168 @@ It does not encrypt the disk and cannot install beside Windows on the same disk.
 
 ## How it fits together
 
+The builder turns your settings into an ISO. That ISO runs from a stick, and can install itself to a disk.
+
+**Click a block to open its source.** The controls on the diagram zoom and move it. The sections under it open for more detail.
+
 ```mermaid
 flowchart TB
-  programs["<b>Programs</b><br/>Ardour, Surge XT, LSP, Calf<br/>Windows programs you add"]
-  windows["<b>Windows support</b><br/>Wine 11, WineASIO, yabridge"]
-  desktop["<b>Desktop</b><br/>KDE Plasma 6, centred taskbar, your branding"]
-  services["<b>System services</b><br/>PipeWire for ALSA, PulseAudio and JACK<br/>DAW mode"]
-  kernel["<b>Linux 6.18, the standard NixOS build</b><br/>preempt=full, threadirqs, rcu_nocbs=all<br/>ntsync and a small example module"]
-  hardware["<b>PC and audio interface</b>"]
+  subgraph build["1 · Build, on your own PC"]
+    direction LR
+    studio["<b>ISO DAW Builder</b><br/>web page on 127.0.0.1"]
+    settings["<b>Your settings</b><br/>profile.json, branding/, payload/"]
+    flake["<b>Flake</b><br/>NixOS 26.11, modules and hosts"]
+    export["<b>Export</b><br/>check, build, boot test, verify"]
+    studio --> settings --> flake --> export
+  end
 
-  programs -- "Windows programs" --> windows
-  programs -- "Linux programs" --> services
-  windows --> services
-  desktop --> services
-  services --> kernel
-  kernel --> hardware
+  iso[["<b>Bootable ISO</b><br/>with checksum and record"]]
+
+  subgraph run["2 · The running system"]
+    direction TB
+    linux["<b>Linux programs</b><br/>Ardour, LSP, Calf, Surge XT"]
+    windows["<b>Windows programs</b><br/>DAWs and plug-ins you add"]
+    desktop["<b>Desktop</b><br/>KDE Plasma 6, Windows 11 look"]
+    wine["<b>Windows support</b><br/>Wine 11, WineASIO, yabridge"]
+    sound["<b>Sound server</b><br/>PipeWire or JACK 2"]
+    tools["<b>DAW-OS tools</b><br/>DAW mode, Latency Checker"]
+    kernel["<b>Linux kernel</b><br/>low-latency settings, ALSA"]
+    hardware(["<b>PC and audio interface</b>"])
+
+    windows --> wine --> sound
+    linux --> sound
+    sound --> kernel
+    desktop --> kernel
+    tools -. "tune and measure" .-> kernel
+    kernel --> hardware
+  end
+
+  installed["<b>Installed on a disk</b><br/>daw-os-install, rollback on UEFI"]
+
+  build --> iso --> run
+  run -- "if you choose" --> installed
+
+  classDef yours fill:#fef3c7,stroke:#b45309,color:#1f2937
+  classDef system fill:#dbeafe,stroke:#1d4ed8,color:#1f2937
+  classDef svc fill:#ccfbf1,stroke:#0f766e,color:#1f2937
+  classDef own fill:#ede9fe,stroke:#6d28d9,color:#1f2937
+  classDef hard fill:#e5e7eb,stroke:#4b5563,color:#1f2937
+  class settings,linux,windows yours
+  class flake,desktop,kernel system
+  class wine,sound svc
+  class studio,export,tools,iso,installed own
+  class hardware hard
+
+  click studio href "https://github.com/SannyGrooves/Nix-DAW-OS/tree/main/nixdaw/tools/studio" _blank
+  click settings href "https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/nixdaw/profile.json" _blank
+  click flake href "https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/nixdaw/flake.nix" _blank
+  click export href "https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/nixdaw/tools/studio/pipeline.py" _blank
+  click iso href "https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/nixdaw/hosts/iso.nix" _blank
+  click linux href "https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/nixdaw/lib/profile.nix" _blank
+  click windows href "https://github.com/SannyGrooves/Nix-DAW-OS/tree/main/nixdaw/pkgs/plugin-installer" _blank
+  click desktop href "https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/nixdaw/modules/desktop.nix" _blank
+  click wine href "https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/nixdaw/modules/windows.nix" _blank
+  click sound href "https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/nixdaw/modules/audio.nix" _blank
+  click tools href "https://github.com/SannyGrooves/Nix-DAW-OS/tree/main/nixdaw/pkgs/nixdaw-tuning" _blank
+  click kernel href "https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/nixdaw/modules/kernel.nix" _blank
+  click hardware href "https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/nixdaw/modules/hardware.nix" _blank
+  click installed href "https://github.com/SannyGrooves/Nix-DAW-OS/tree/main/nixdaw/pkgs/daw-os-install" _blank
 ```
 
-The kernel is the ready-made one from NixOS, with low-latency settings at start-up. A realtime kernel can be chosen in the builder and is then compiled on your computer. [ARCHITECTURE.md](ARCHITECTURE.md) has more diagrams.
+<details>
+<summary><b>Audio path and DAW mode</b></summary>
+
+```mermaid
+flowchart LR
+  ld["Linux DAW"] --> server["PipeWire or JACK 2<br/>48 kHz, 128 frames"]
+  wd["Windows DAW"] --> asio["WineASIO"] --> server
+  vst["Windows VST plug-in"] --> bridge["yabridge"] --> ld
+  server --> alsa["ALSA driver"] --> card(["Sound card"])
+  mode["DAW mode"] -. "full speed, light sleep only,<br/>sound interrupts first" .-> alsa
+```
+
+- With the standard power setting, `maximum`, DAW mode is always on. With `automatic` it starts when a DAW does.
+- No audio thread is pinned to a processor core.
+
+Source: [`audio.nix`](nixdaw/modules/audio.nix), [`windows.nix`](nixdaw/modules/windows.nix), [`dawmode.py`](nixdaw/pkgs/nixdaw-tuning/dawmode.py)
+
+</details>
+
+<details>
+<summary><b>Export, step by step</b></summary>
+
+```mermaid
+flowchart TB
+  a["1 preflight: Nix, disk space"] --> b["2 save: git add"] --> c["3 check the configuration"]
+  c --> d["4 add plug-in installers<br/>to the Nix store"] --> e["5 build the ISO"] --> f{"6 boot test<br/>in QEMU"}
+  f -- "passed or skipped" --> g["7 copy and verify SHA-256"] --> h["8 write checksum and record"]
+  f -- "failed" --> x["Export stops,<br/>unless you override"]
+```
+
+Source: [`pipeline.py`](nixdaw/tools/studio/pipeline.py), [`smoke.py`](nixdaw/tests/smoke.py)
+
+</details>
+
+<details>
+<summary><b>Start, install and rollback</b></summary>
+
+```mermaid
+flowchart TB
+  stick["ISO on a stick<br/>or in a virtual machine"] --> menu["UEFI: GRUB menu<br/>BIOS: isolinux menu"]
+  menu --> live["Live desktop"] --> inst["daw-os-install<br/>erases the disk you choose"]
+  inst -- "UEFI" --> sd["systemd-boot<br/>keeps 10 versions"]
+  inst -- "BIOS" --> gr["GRUB, keeps 10 versions<br/>no automatic return"]
+  sd --> q{"New version<br/>starts?"}
+  q -- "yes" --> keep["It is kept"]
+  q -- "fails 3 times" --> back["The version before starts"]
+```
+
+Source: [`iso.nix`](nixdaw/hosts/iso.nix), [`installed.nix`](nixdaw/hosts/installed.nix), [`install.py`](nixdaw/pkgs/daw-os-install/install.py)
+
+</details>
+
+<details>
+<summary><b>Kernel and low-latency settings</b></summary>
+
+The kernel is the ready-made one from NixOS. A realtime kernel can be chosen in the builder and is then compiled on your computer.
+
+| Setting | When |
+| --- | --- |
+| `threadirqs`, `rcu_nocbs=all` | Always |
+| `preempt=full` | Every kernel except realtime |
+| Light processor sleep only, no USB or PCIe power saving | `tuning.power` is `maximum` (standard) |
+| `nohz_full=all` | `tuning.tickless` (off) |
+| `idle=poll` | `tuning.idlePolling` (off) |
+
+Priorities, highest first: ceiling for the `audio` group (95), sound interrupts (90), PipeWire (88), WineASIO (83).
+
+Source: [`kernel.nix`](nixdaw/modules/kernel.nix), [`performance.nix`](nixdaw/modules/performance.nix)
+
+</details>
+
+<details>
+<summary><b>Inside the builder</b></summary>
+
+```mermaid
+flowchart TB
+  page["Page in your browser"] -- "127.0.0.1:8642 with a token" --> server["studio.py"]
+  server --> files[("profile.json<br/>payload/, branding/")]
+  server --> job["pipeline.py<br/>one job at a time"]
+  server --> helpers["packages, history,<br/>share, icons"]
+  job --> nix["Nix and QEMU"] --> out[["ISO, checksum, record"]]
+```
+
+Source: [`tools/studio/`](nixdaw/tools/studio/)
+
+</details>
+
+The [architecture folder](architecture/) has the full schematic trees and a PDF.
 
 | Folder | What is in it |
 | --- | --- |
 | [`nixdaw/`](nixdaw/) | The system, the builder and the installers. Start here to change the code |
 | [`nixdaw/docs/`](nixdaw/docs/) | The guides below |
+| [`architecture/`](architecture/) | How it is all put together, as a document and a PDF |
 | [`docs/`](docs/README.md) | The design of a larger system with a Windows NT layer in the kernel. **That part is not built** |
 | [`site/`](site/) | The web page about DAW-OS. `daw-os-marketing.html` is the same page in one file |
 | [`DAW OS icons/`](DAW%20OS%20icons/) | The two icon packs as `.zip`, for other Linux systems too |

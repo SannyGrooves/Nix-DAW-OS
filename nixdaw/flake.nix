@@ -10,6 +10,11 @@
     url = "https://github.com/SannyGrooves/nixos-theme-sdk/archive/e58bc9045048a20e8e69198b698924c3eac045e5.tar.gz";
     flake = false;
   };
+  # The glass effect. Fetched only when the profile turns it on.
+  inputs.liquid-glass = {
+    url = "https://github.com/SannyGrooves/liquid-glass/archive/e9e0d92e19f805046a1687bf5e4b7089c8905ef4.tar.gz";
+    flake = false;
+  };
   inputs.base16 = {
     url = "https://github.com/SenchoPens/base16.nix/archive/75ed5e5e3fce37df22e49125181fa37899c3ccd6.tar.gz";
     flake = false;

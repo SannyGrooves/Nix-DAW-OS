@@ -16,6 +16,7 @@ Not released yet. The first version that is meant for other people.
 - `scripts/release.sh` makes a signed release with a list of all software and licences.
 - Windows plug-ins in bulk: add many `.exe` and `.msi` installers to the ISO at once, and install them one after another on DAW-OS (builder 1.1.0).
 - Icons and theme editor: DAW-OS glass icons (standard) or dark icons, your own icons from a `.zip`, 28 colour schemes, all 16 colours, fonts, mouse pointer, terminal and taskbar, with a preview (builder 1.3.0).
+- Glass effect: the taskbar, menus and popups can look like glass, in three strengths. Off unless you choose it (builder 1.4.0).
 - Wallpapers, logos and both icon packs are in the repository.
 - Windows programs that install by themselves: choose installers in the builder, and DAW-OS runs them without questions at the first sign-in. It recognises six kinds of installer, takes your own switches for others, and can fetch Windows parts such as Visual C++ (builder 1.2.0).
 

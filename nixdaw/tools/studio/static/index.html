@@ -142,6 +142,9 @@
   .look pre { margin: 0; padding: 1.2cqw; border-radius: 0; max-height: none; background: var(--term); color: var(--c5); font: calc(1.45cqw * var(--mscale))/1.5 var(--mono), "Cascadia Code", Consolas, monospace; } .look s { text-decoration: none; }
   .look .lbar { position: absolute; left: 0; right: 0; bottom: 0; height: calc(5.4cqw * var(--bar)); display: flex; align-items: center; justify-content: center; gap: 1.3cqw; padding: 0 1.2cqw; background: var(--barback); }
   .look .lbar img { width: calc(3.4cqw * var(--bar)); height: calc(3.4cqw * var(--bar)); } .look .lbar time { position: absolute; right: 1.6cqw; }
+  .look.glass .lbar { backdrop-filter: blur(var(--frost)) saturate(1.5); box-shadow: inset 0 1px 0 rgba(255,255,255,var(--rim)); }
+  .look.glass.top .lbar { box-shadow: inset 0 -1px 0 rgba(255,255,255,var(--rim)); }
+  .look.glass.float .lbar { box-shadow: inset 1px 1px 1px rgba(255,255,255,var(--rim)), inset -1px -1px 1px rgba(255,255,255,var(--rim)); }
   .look.top .lbar { top: 0; bottom: auto; } .look.left .lbar { justify-content: flex-start; } .look.float .lbar { left: 1.2cqw; right: 1.2cqw; margin: 1cqw 0; border-radius: 1cqw; }
 
   /* The stage: what you will see when the image boots, in the order you see it. */
@@ -365,6 +368,11 @@
             <label>Terminal and code<select data-key="theme.mono" id="fontMono"></select></label>
             <label>Size<input type="number" data-key="theme.monoSize" data-type="int" min="7" max="24"></label>
           </div>
+        </div>
+        <div class="card">
+          <h3>Glass effect</h3>
+          <label>Glass<select data-key="theme.glassEffect" id="glassEffect"><option value="off">Off</option><option value="subtle">Subtle: easiest to read</option><option value="standard">Standard</option><option value="strong">Strong: clearest glass</option></select></label>
+          <p class="hint">Makes the taskbar, Start menu, menus and notifications look like glass: they blur and bend what is behind them, with light along the edge. A taskbar with a solid background stays solid. It needs a working graphics driver; without one, such as in most virtual machines, the desktop looks as with Off. Based on <a href="https://github.com/ryohsuke1231/liquid-glass" target="_blank" rel="noreferrer">Liquid Glass</a> by Ryosuke Watanabe.</p>
         </div>
         <div class="card">
           <h3>Taskbar, terminal and cursor</h3>
@@ -895,7 +903,10 @@ async function drawLook() {
   look.setProperty("--scale", Math.min(Math.max(value("fontSize") / 10, .7), 1.6)); look.setProperty("--mscale", Math.min(Math.max(value("monoSize") / 10, .7), 1.6));
   look.setProperty("--bar", { small: .8, normal: 1, large: 1.27 }[value("panelSize")]);
   const back = `color-mix(in srgb, #${c[0]} ${{ adaptive: 80, translucent: 60, opaque: 100 }[value("panelOpacity")]}%, transparent)`;
-  look.setProperty("--barback", back); look.setProperty("--term", `color-mix(in srgb, #${c[0]} ${Number(value("terminalOpacity")) || 100}%, transparent)`);
+  const glass = value("glassEffect"), clear = { subtle: 65, standard: 50, strong: 40 }[glass];
+  $("look").classList.toggle("glass", !!clear && value("panelOpacity") !== "opaque");
+  look.setProperty("--rim", { subtle: .3, standard: .5, strong: .75 }[glass] || 0); look.setProperty("--frost", { subtle: "1.1cqw", standard: ".7cqw", strong: ".4cqw" }[glass] || "0");
+  look.setProperty("--barback", clear && value("panelOpacity") !== "opaque" ? `color-mix(in srgb, #${c[0]} ${clear}%, transparent)` : back); look.setProperty("--term", `color-mix(in srgb, #${c[0]} ${Number(value("terminalOpacity")) || 100}%, transparent)`);
   $("look").classList.toggle("top", value("panelPosition") === "top");
   $("look").classList.toggle("left", !key("theme.panelCentred").checked);
   $("look").classList.toggle("float", key("theme.panelFloating").checked);

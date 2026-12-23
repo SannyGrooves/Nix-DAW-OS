@@ -52,6 +52,7 @@ Each control maps to one `profile.json` key. **Ready** means the image already h
 |---|---|---|
 | Dark / light | `theme.mode` | Ready |
 | Accent colour picker | `theme.accent` | Ready |
+| Glass effect: off, subtle, standard, strong | `theme.glassEffect` | Ready |
 | Wallpaper upload with preview | `branding.wallpaper` | Built |
 | Pinned taskbar apps (drag to order) | `taskbar.pinned` | New |
 

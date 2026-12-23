@@ -14,7 +14,7 @@ The desktop is KDE Plasma 6 arranged like Windows 11. It is a resemblance, not a
 | Dark / light mode | Breeze Dark / Breeze Light, or your own colours | `theme.mode`, `theme.colors` |
 | Accent colour | Same idea | `theme.accent` |
 | Wallpaper | A gradient drawn at build time | `pkgs/win11-look` |
-| Rounded windows, Mica | Breeze's own corners and blur. **No Mica** | – |
+| Rounded windows, Mica | Breeze's own corners and blur, or the [glass effect](#icons-and-theme). **No Mica** | – |
 
 Only dark mode was looked at in the emulator. Light mode builds from the same file.
 
@@ -33,8 +33,17 @@ The page **Icons and theme** in the builder writes these settings to `profile.js
 | `theme.panelPosition`, `theme.panelSize` | `"bottom"`, `"normal"` | `bottom` or `top`; `small`, `normal` or `large` |
 | `theme.panelFloating`, `theme.panelCentred` | `false`, `true` | `true` or `false` |
 | `theme.panelOpacity` | `"adaptive"` | `adaptive`, `opaque`, `translucent` |
+| `theme.glassEffect` | `"off"` | `off`, `subtle`, `standard`, `strong` |
 
 Colours of your own go through [nixos-theme-sdk](https://github.com/SannyGrooves/nixos-theme-sdk), a copy of Stylix. It makes a KDE colour scheme called DawOsTheme and colours for the terminal and the text console. Without `theme.colors` the SDK is not used.
+
+**Glass effect.** With `theme.glassEffect` on, the taskbar, the Start menu, menus, notifications and a see-through terminal bend and blur what is behind them, with light along the edge. It is [liquid-glass](https://github.com/SannyGrooves/liquid-glass), a copy of [Liquid Glass for GNOME Shell](https://github.com/ryohsuke1231/liquid-glass) with a version for KWin, KDE's window manager.
+
+- It takes the place of KWin's own blur, so the two do not run together. It is compiled while the ISO is built, against the KWin of that ISO.
+- `subtle` covers more and is the easiest to read; `strong` is the clearest.
+- `theme.panelOpacity` still applies: an `opaque` taskbar has no glass.
+- Without a graphics driver (most virtual machines) or on a very old graphics chip, the effect does not start, and neither does KWin's blur. Panels then look as with `off`; menus stay a little see-through.
+- On a running system: System Settings, Window Management, Desktop Effects, **Liquid Glass**, and the Plasma style **Liquid Glass** under Colors & Themes. Turn on **Blur** when you turn the glass off there.
 
 **Importing icons.** The builder checks the `.zip`, keeps only `.svg` and `.png` pictures and `index.theme` files, and saves the result as `payload/icons/icons.zip`. It stays out of git, but goes into the ISO and into a saved settings file, so check its licence before you share those.
 

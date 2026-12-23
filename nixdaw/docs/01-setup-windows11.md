@@ -5,8 +5,8 @@ Install the ISO DAW Builder on Windows 11 or Linux, make an ISO, and start it fr
 | You have | Use | What you do |
 | --- | --- | --- |
 | Windows 11 | [A. Windows installer](#a-windows-installer) | Double-click, and answer a few questions |
-| Windows 11 with Ubuntu in WSL | [B. Ubuntu terminal](#b-ubuntu-terminal-in-wsl) | Copy four commands |
-| Linux on the machine itself | [C. Linux](#c-linux) | Copy four commands |
+| Windows 11 with Ubuntu in WSL | [B. Ubuntu terminal](#b-ubuntu-terminal-in-wsl) | Copy three commands |
+| Linux on the machine itself | [C. Linux](#c-linux) | Copy three commands |
 
 All three install the same builder. It is a page in your own browser, served by your own computer. A and B both build in Linux inside Windows (WSL 2), so they share one installation if you use both.
 
@@ -40,13 +40,14 @@ wsl --install -d Ubuntu
 `Ubuntu-24.04` works too. In Ubuntu:
 
 ```bash
-sudo apt update && sudo apt install -y git
-cd ~ && git clone --depth 1 https://github.com/SannyGrooves/Nix-DAW-OS
-Nix-DAW-OS/nixdaw/installer/linux/install.sh
+sudo apt update && sudo apt install -y curl git
+curl -fsSL https://raw.githubusercontent.com/SannyGrooves/Nix-DAW-OS/main/nixdaw/installer/linux/get.sh | bash
 ~/.local/bin/iso-daw-builder --open
 ```
 
-The last command opens the page in your Windows browser. If nothing opens, copy the address it prints. Stay in your Linux home folder, not under `/mnt/c`: builds are slow and fail there.
+The last command opens the page in your Windows browser. If nothing opens, copy the address it prints.
+
+The second line downloads the newest builder and installs it in `~/iso-daw-builder`. It leaves a clone that you already have alone. You can also [read the script](../installer/linux/get.sh) first.
 
 This way makes no icon in the Windows Start menu. Run the installer of [A](#a-windows-installer) if you want one.
 
@@ -55,15 +56,14 @@ This way makes no icon in the Windows Start menu. Run the installer of [A](#a-wi
 On Ubuntu 22.04 or newer, or Debian 12 or newer:
 
 ```bash
-sudo apt update && sudo apt install -y git
-cd ~ && git clone --depth 1 https://github.com/SannyGrooves/Nix-DAW-OS
-Nix-DAW-OS/nixdaw/installer/linux/install.sh
+sudo apt update && sudo apt install -y curl git
+curl -fsSL https://raw.githubusercontent.com/SannyGrooves/Nix-DAW-OS/main/nixdaw/installer/linux/get.sh | bash
 ~/.local/bin/iso-daw-builder --open
 ```
 
 On another distribution, install Git, Python 3.10 or newer, curl and xz yourself; the rest is the same. The builder is also in your application menu.
 
-Run it as your own user, not with `sudo`. It asks for your password when it installs Nix. Building needs no password.
+Run these as your own user, not with `sudo` in front of `bash`. It asks for your password when it installs Nix. Building needs no password.
 
 ## Limit the memory of WSL
 
@@ -134,10 +134,13 @@ The disk is not encrypted.
 
 ## Problems
 
-Run `~/.local/bin/iso-daw-builder --check` first. If installing itself failed, run `Nix-DAW-OS/nixdaw/installer/linux/check.sh`.
+Run `~/.local/bin/iso-daw-builder --check` first. If installing itself failed, install again: since version 1.5.1 the installer recovers a half-finished installation, gives the old folder another name, and uses your settings from it.
 
 | You see | Do this |
 | --- | --- |
+| "iso-daw-builder exists and is something else" | An installer older than 1.5.1. Download the zip again, or use the commands of [B](#b-ubuntu-terminal-in-wsl) |
+| "The builder is not complete" or "start.sh: not found" | Install again |
+| "destination path 'Nix-DAW-OS' already exists" | You have a clone already. The commands of [B](#b-ubuntu-terminal-in-wsl) do not need one |
 | "uses WSL 1" | `wsl --set-version Ubuntu 2` in PowerShell, then install again |
 | "systemd is off" | Put the lines `[boot]` and `systemd=true` in `/etc/wsl.conf` in Ubuntu, run `wsl --shutdown` in PowerShell, and open Ubuntu again |
 | The boot test is very slow | Turn on virtualisation in the PC's firmware settings, and do not set `nestedVirtualization=false` in `.wslconfig`. Until then use the quick test |
@@ -149,6 +152,7 @@ Run `~/.local/bin/iso-daw-builder --check` first. If installing itself failed, r
 ## What was tried
 
 - **Way C** in a clean Ubuntu 24.04 container on 23 December 2026: installing, `--check`, starting, `--update` and `--remove` worked, and the builder calculated a complete build. Nix was installed there without systemd, and the ISO itself was not built in that test.
+- A half-finished installation was recovered in a clean Ubuntu 26.04 container on 24 December 2026.
 - **Way B** has the same commands. Opening the Windows browser was tested with a stand-in, not on Windows.
 - **Way A:** the script passes its tests on a Windows machine at GitHub, with a stand-in for WSL. A complete installation on a real Windows PC was not recorded.
 - **The disk installation** was tested on a virtual disk, not on a real PC.

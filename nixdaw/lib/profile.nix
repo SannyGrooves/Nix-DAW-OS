@@ -32,8 +32,9 @@ let
       language = "en_US"; # en_US, nl_NL, de_DE and so on; always UTF-8
       keyboard = "us"; # an XKB layout, with an optional variant: "us:intl"
     };
+    fileManager = "rustyfiles"; # rustyfiles | dolphin: what opens folders. Dolphin is always installed
     taskbar.pinned = [ # .desktop names, left to right
-      "org.kde.dolphin"
+      "com.rustyfiles.linux"
       "firefox"
       "org.kde.konsole"
       "systemsettings"
@@ -162,6 +163,7 @@ assert check (p.icons.set != "import" || matches "[A-Za-z0-9][A-Za-z0-9._-]{0,63
 assert check (matches "[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+){0,2}" p.locale.timeZone) "locale.timeZone must look like Europe/Amsterdam";
 assert check (matches "[a-z]{2,3}_[A-Z]{2}" p.locale.language) "locale.language must look like en_US";
 assert check (matches "[a-z]{2,8}(:[a-z0-9_-]{1,24})?" p.locale.keyboard) "locale.keyboard must look like us or us:intl";
+assert check (lib.elem p.fileManager [ "rustyfiles" "dolphin" ]) "fileManager must be rustyfiles or dolphin";
 assert check (allNames p.taskbar.pinned && builtins.length p.taskbar.pinned <= 12) "taskbar.pinned: at most 12 program names, such as firefox";
 assert check (lib.elem p.audio.server [ "pipewire" "jack2" ]) "audio.server must be pipewire or jack2";
 assert check (matches "hw:[A-Za-z0-9_]{1,32}(,[0-9]{1,2})?" p.audio.jackDevice) "audio.jackDevice must look like hw:0";

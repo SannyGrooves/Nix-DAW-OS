@@ -28,7 +28,8 @@ DEFAULTS = {
     },
     "icons": {"set": "daw-os-glass", "theme": "", "sha256": ""},
     "locale": {"timeZone": "Europe/Amsterdam", "language": "en_US", "keyboard": "us"},
-    "taskbar": {"pinned": ["org.kde.dolphin", "firefox", "org.kde.konsole", "systemsettings"]},
+    "fileManager": "rustyfiles",
+    "taskbar": {"pinned": ["com.rustyfiles.linux", "firefox", "org.kde.konsole", "systemsettings"]},
     "audio": {
         "server": "pipewire", "jackDevice": "hw:0", "rate": 48000, "quantum": 128, "daws": ["ardour"],
         "plugins": ["lsp-plugins", "calf", "surge-xt", "x42-plugins", "dragonfly-reverb"],
@@ -170,6 +171,7 @@ RULES = {
     "locale.timeZone": text(r"[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+){0,2}", "a name such as Europe/Amsterdam"),
     "locale.language": text(r"[a-z]{2,3}_[A-Z]{2}", "a code such as en_US or nl_NL"),
     "locale.keyboard": text(r"[a-z]{2,8}(:[a-z0-9_-]{1,24})?", "a layout such as us, de or us:intl"),
+    "fileManager": one_of("rustyfiles", "dolphin"),
     "taskbar.pinned": names(PACKAGE, "not a program name", 12),
     "audio.server": one_of("pipewire", "jack2"),
     "audio.jackDevice": text(r"hw:[A-Za-z0-9_]{1,32}(,[0-9]{1,2})?", "a sound card such as hw:0"),

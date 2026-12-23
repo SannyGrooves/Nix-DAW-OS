@@ -51,7 +51,7 @@ Both DAW-OS sets have a theme for light and for dark desktops, and both are alwa
 | Windows 11 | Here | Keys | Checked |
 |---|---|---|---|
 | Start menu and search | Application menu with search | `Meta` | emulator |
-| File Explorer | Dolphin | `Meta+E` | emulator |
+| File Explorer | RustyFiles, or Dolphin: [your choice](#file-manager) | `Meta+E` | not tried yet |
 | Task Manager | System Monitor | `Ctrl+Shift+Esc` | emulator |
 | Settings | System Settings | `Meta+I` | emulator |
 | Snipping Tool | Spectacle | `Meta+Shift+S` | emulator |
@@ -68,9 +68,25 @@ Both DAW-OS sets have a theme for light and for dark desktops, and both are alwa
 
 The menu also lists **Discover**, KDE's software store. It does not install Nix packages; add those to `profile.json` instead.
 
+## File manager
+
+Folders open in [RustyFiles](https://github.com/SannyGrooves/NixOS-rustyfiles), set to look like Windows Explorer. KDE's Dolphin is always installed as well. Choose between them in the builder, under "File manager", or with `"fileManager": "rustyfiles"` or `"dolphin"` in `profile.json`. With `"dolphin"`, RustyFiles is not on the image.
+
+The choice decides what `xdg-open` and other programs open folders with, what `Meta+E` starts, and which of the two is on the taskbar. If you took the file manager off the taskbar in the builder, it stays off. A `profile.json` from before this setting gets RustyFiles and keeps its own taskbar.
+
+**Switch on a running system**, for your own account only:
+
+1. Folders: run `xdg-mime default org.kde.dolphin.desktop inode/directory`, or choose Dolphin in System Settings, Default Applications, File manager. For RustyFiles the name is `com.rustyfiles.linux.desktop`. "Show in folder" in other programs follows this choice.
+2. `Meta+E`: in System Settings, Keyboard, Shortcuts, remove it from one program and give it to the other.
+3. Taskbar: right-click the icon to unpin it, then pin the other one from the application menu.
+
+To go back to what the system came with, remove the `inode/directory` lines from `~/.config/mimeapps.list`.
+
+DAW-OS sets the Explorer look, the desktop's own icons, and that nothing keeps running after the last window closes, in `/etc/xdg/rustyfiles/settings.toml`. RustyFiles only reads that file. What you change yourself is kept in `~/.config/rustyfiles/settings.toml` and wins.
+
 ## Change it
 
-- **Pinned apps, language, keyboard, time zone:** pages in the builder, or `taskbar` and `locale` in `profile.json`.
+- **File manager, pinned apps, language, keyboard, time zone:** pages in the builder, or `fileManager`, `taskbar` and `locale` in `profile.json`.
 - **Shortcuts:** Plasma ignores a system-wide shortcut file in `/etc/xdg`. Add keys to the application's `.desktop` entry, as `taskManagerKey` in `modules/desktop.nix` does, or set them per user in System Settings.
 - **Wallpaper, logo and Start button:** use the ISO DAW Builder (`scripts/studio.sh`) or put the files in `branding/` ([guide 04](04-iso-builder.md#branding)). Use pictures you have the right to share.
 

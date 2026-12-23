@@ -44,11 +44,31 @@ class Rules(unittest.TestCase):
             ("audio.server", "oss"), ("audio.jackDevice", "hw:0; reboot"), ("audio.daws", "ardour"), ("audio.plugins", ["a b"]),
             ("tuning.power", "turbo"), ("tuning.dawMode", 1), ("tuning.extraDaws", ["a/b"]), ("kernel", "zen"), ("windows.enable", "yes"),
             ("packages", ["x", "x"]), ("unfree", None), ("iso.compression", "none"), ("locale.language", "Dutch"),
-            ("locale.keyboard", "us'"), ("locale.timeZone", "../etc/passwd"), ("taskbar.pinned", ["a"] * 13),
+            ("locale.keyboard", "us'"), ("locale.timeZone", "../etc/passwd"), ("taskbar.pinned", ["a"] * 13), ("fileManager", "nautilus"),
         ]:
             section, _, key = path.partition(".")
             profile = rules.merge(rules.DEFAULTS, {section: {key: wrong}} if key else {section: wrong})
             self.assertEqual(list(rules.validate(profile)), [path], f"{path} = {wrong!r}")
+
+    def test_the_file_manager_is_the_same_everywhere(self):
+        smoke = (REPO / "tests/smoke.py").read_text()
+        page = (REPO / "tools/studio/static/index.html").read_text()
+        for choice, entry in {"rustyfiles": "com.rustyfiles.linux", "dolphin": "org.kde.dolphin"}.items():
+            self.assertIsNone(rules.RULES["fileManager"](choice))
+            self.assertIn(f'"{choice}": "{entry}"', smoke)
+            self.assertIn(f'{choice}: "{entry}"', page)
+        self.assertEqual(rules.DEFAULTS["taskbar"]["pinned"][0], "com.rustyfiles.linux")
+        pinned = json.dumps(rules.DEFAULTS["taskbar"]["pinned"])
+        self.assertIn(f'"taskbar": {{"pinned": {pinned}}}', smoke)
+        nix = " ".join((REPO / "lib/profile.nix").read_text().split())
+        self.assertIn(" ".join(f'"{name}"' for name in rules.DEFAULTS["taskbar"]["pinned"]), nix)
+
+    def test_a_profile_from_before_the_file_manager_setting(self):
+        old = {k: v for k, v in rules.DEFAULTS.items() if k != "fileManager"}
+        old["taskbar"] = {"pinned": ["org.kde.dolphin", "firefox"]}
+        self.assertEqual(rules.validate(old), {})
+        whole = rules.complete(old)
+        self.assertEqual((whole["fileManager"], whole["taskbar"]["pinned"]), ("rustyfiles", ["org.kde.dolphin", "firefox"]))
 
     def test_plug_in_installers_need_a_safe_name_file_and_checksum(self):
         good = {"name": "Surge XT (64)", "file": "surge.exe", "sha256": "0a" * 32}
@@ -104,7 +124,7 @@ class Tool(unittest.TestCase):
         return json.loads((self.root / "profile.json").read_text())
 
     def test_every_setting_makes_the_round_trip(self):
-        changes = {"kernel": "latest", "audio": {"rate": 96000, "quantum": 256, "server": "jack2", "jackDevice": "hw:PCH", "daws": ["reaper"], "plugins": []},
+        changes = {"kernel": "latest", "fileManager": "dolphin", "audio": {"rate": 96000, "quantum": 256, "server": "jack2", "jackDevice": "hw:PCH", "daws": ["reaper"], "plugins": []},
                    "tuning": {"power": "automatic", "idlePolling": True, "dawMode": False, "tickless": True, "extraDaws": ["bitwig-studio"]},
                    "windows": {"enable": False, "vstBridge": False}, "iso": {"compression": "fast"}, "packages": ["obs-studio"], "unfree": True,
                    "locale": {"timeZone": "Europe/Brussels", "language": "nl_NL", "keyboard": "us:intl"}, "taskbar": {"pinned": ["firefox"]}}

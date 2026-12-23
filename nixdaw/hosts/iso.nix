@@ -2,6 +2,9 @@
 { config, lib, pkgs, profile, flakeSelf, modulesPath, ... }:
 let
   installer = pkgs.callPackage ../pkgs/daw-os-install { inherit (config.system.build) nixos-install nixos-generate-config; };
+  inputs =
+    lib.optional (profile.fileManager == "rustyfiles") "rustyfiles"
+    ++ lib.optionals (profile.theme.colors != [ ]) [ "theme-sdk" "base16" "from-yaml" ];
 in
 {
   imports = [
@@ -90,13 +93,13 @@ in
   environment.etc."nixdaw/flake".source = flakeSelf;
   # The NixOS source it was built from, so that the installer does not download it again.
   environment.etc."nixdaw/nixpkgs".source = flakeSelf.inputs.nixpkgs.outPath;
-  # The same for the theme SDK, when the theme needs it.
-  environment.etc."nixdaw/inputs" = lib.mkIf (profile.theme.colors != [ ]) {
+  # The same for RustyFiles and for the theme SDK, when this system uses them.
+  environment.etc."nixdaw/inputs" = lib.mkIf (inputs != [ ]) {
     source = pkgs.linkFarm "nixdaw-inputs" (
       map (name: {
         inherit name;
         path = flakeSelf.inputs.${name}.outPath;
-      }) [ "theme-sdk" "base16" "from-yaml" ]
+      }) inputs
     );
   };
 

@@ -123,6 +123,43 @@ It does not encrypt the disk and cannot install beside Windows on the same disk.
 
 ## How it fits together
 
+```mermaid
+flowchart TB
+  programs["<b>Programs</b><br/>Ardour, Surge XT, LSP, Calf<br/>Windows programs you add"]
+  windows["<b>Windows support</b><br/>Wine 11, WineASIO, yabridge"]
+  desktop["<b>Desktop</b><br/>KDE Plasma 6, centred taskbar, your branding"]
+  services["<b>System services</b><br/>PipeWire for ALSA, PulseAudio and JACK<br/>DAW mode"]
+  kernel["<b>Linux 6.18, the standard NixOS build</b><br/>preempt=full, threadirqs, rcu_nocbs=all<br/>ntsync and a small example module"]
+  hardware["<b>PC and audio interface</b>"]
+
+  programs -- "Windows programs" --> windows
+  programs -- "Linux programs" --> services
+  windows --> services
+  desktop --> services
+  services --> kernel
+  kernel --> hardware
+```
+
+The kernel is the ready-made one from NixOS, with low-latency settings at start-up. A realtime kernel can be chosen in the builder and is then compiled on your computer. [ARCHITECTURE.md](ARCHITECTURE.md) has more diagrams.
+
+| Folder | What is in it |
+| --- | --- |
+| [`nixdaw/`](nixdaw/) | The system, the builder and the installers. Start here to change the code |
+| [`nixdaw/docs/`](nixdaw/docs/) | The guides below |
+| [`docs/`](docs/README.md) | The design of a larger system with a Windows NT layer in the kernel. **That part is not built** |
+| [`site/`](site/) | The web page about DAW-OS. `daw-os-marketing.html` is the same page in one file |
+| [`DAW OS icons/`](DAW%20OS%20icons/) | The two icon packs as `.zip`, for other Linux systems too |
+| [`backgrounds/`](backgrounds/), [`logo/`](logo/) | Wallpapers and logos to use in the builder, under **Name and look** |
+
+To build without the web page, with Nix installed:
+
+```bash
+cd Nix-DAW-OS/nixdaw
+scripts/build-iso.sh        # the ISO and its checksum go to ./dist
+```
+
+### Full architecture
+
 The builder turns your settings into an ISO. That ISO runs from a stick, and can install itself to a disk.
 
 **Click a block to open its source.** The controls on the diagram zoom and move it. The sections under it open for more detail.
@@ -246,8 +283,6 @@ Source: [`iso.nix`](nixdaw/hosts/iso.nix), [`installed.nix`](nixdaw/hosts/instal
 <details>
 <summary><b>Kernel and low-latency settings</b></summary>
 
-The kernel is the ready-made one from NixOS. A realtime kernel can be chosen in the builder and is then compiled on your computer.
-
 | Setting | When |
 | --- | --- |
 | `threadirqs`, `rcu_nocbs=all` | Always |
@@ -279,23 +314,6 @@ Source: [`tools/studio/`](nixdaw/tools/studio/)
 </details>
 
 The [architecture folder](architecture/) has the full schematic trees and a PDF.
-
-| Folder | What is in it |
-| --- | --- |
-| [`nixdaw/`](nixdaw/) | The system, the builder and the installers. Start here to change the code |
-| [`nixdaw/docs/`](nixdaw/docs/) | The guides below |
-| [`architecture/`](architecture/) | How it is all put together, as a document and a PDF |
-| [`docs/`](docs/README.md) | The design of a larger system with a Windows NT layer in the kernel. **That part is not built** |
-| [`site/`](site/) | The web page about DAW-OS. `daw-os-marketing.html` is the same page in one file |
-| [`DAW OS icons/`](DAW%20OS%20icons/) | The two icon packs as `.zip`, for other Linux systems too |
-| [`backgrounds/`](backgrounds/), [`logo/`](logo/) | Wallpapers and logos to use in the builder, under **Name and look** |
-
-To build without the web page, with Nix installed:
-
-```bash
-cd Nix-DAW-OS/nixdaw
-scripts/build-iso.sh        # the ISO and its checksum go to ./dist
-```
 
 ## What was tested
 

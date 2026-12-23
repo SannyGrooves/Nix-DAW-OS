@@ -41,13 +41,14 @@
   p { margin: 0 0 14px; max-width: 62ch; color: var(--quiet); }
   p strong, li strong { color: var(--white); font-weight: 650; }
 
-  nav { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 26px; padding: 22px 0; position: relative; z-index: 2; }
+  nav { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 22px 0; position: relative; z-index: 2; }
   nav .brand { margin-right: auto; }
   nav .brand svg { height: 34px; width: auto; }
   nav a { font-size: 15px; color: var(--quiet); text-decoration: none; }
   nav a:hover { color: var(--white); text-decoration: underline; text-decoration-color: var(--red); }
 
   /* The hero is the DAW OS wallpaper: sound to the left of the playhead, silence to the right. */
+  @media (max-width: 760px) { nav { gap: 4px 14px; padding: 16px 0; } nav .brand { width: 100%; margin-bottom: 4px; } nav a { font-size: 14px; } }
   .hero { position: relative; background: radial-gradient(1100px 620px at 66% 32%, #17306f 0, #0b1a45 45%, transparent 75%); }
   #dots { position: absolute; inset: 0; width: 100%; height: 100%; }
   .hero .text { position: relative; margin-left: 42%; padding: 74px 0 60px 44px; border-left: 2px solid var(--red); }
@@ -85,9 +86,8 @@
   .schemes i { flex: 1; }
   .schemes i:first-child { flex: 4; }
 
-  .walls { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 26px; }
+  .walls { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
   .walls img { border-radius: 8px; border: 1px solid #ffffff1f; }
-  .walls .wide { grid-column: span 2; grid-row: span 2; }
   @media (max-width: 700px) { .walls { grid-template-columns: 1fr 1fr; } }
 
   .logos { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 22px; margin-top: 30px; padding: 26px 30px; background: var(--navy); border: 1px solid var(--line); border-radius: 12px; }
@@ -102,6 +102,7 @@
 
   .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 4px 44px; margin-top: 18px; }
   .facts p { font-size: 16px; }
+  h4 { margin: 0 0 4px; font-size: 17px; font-weight: 650; }
 
   table { width: 100%; border-collapse: collapse; margin-top: 10px; }
   th, td { text-align: left; vertical-align: top; padding: 13px 14px 13px 0; border-bottom: 1px solid #1c2a57; }
@@ -109,6 +110,76 @@
   td { font-weight: 650; width: 34%; }
   .yes { color: var(--yes); }
   .no { color: var(--no); }
+
+  .shots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 34px 26px; margin-top: 28px; align-items: start; }
+  .shot { display: block; width: 100%; padding: 0; border: 1px solid #33477f; border-radius: 12px; overflow: hidden; background: #000; cursor: zoom-in; }
+  .shot img { width: 100%; }
+  .shot.tall img { aspect-ratio: 3 / 2; object-fit: cover; object-position: top; }
+  .shot:hover { border-color: var(--red); }
+  @media (max-width: 760px) { .shots { grid-template-columns: minmax(0, 1fr); } }
+  dialog { padding: 0; width: min(96vw, 1400px); max-height: 94vh; color: var(--white); background: var(--night); border: 1px solid var(--line); border-radius: 12px; }
+  dialog::backdrop { background: rgb(2 4 13 / .88); }
+  dialog img { max-height: calc(94vh - 90px); width: auto; margin: 0 auto; }
+  dialog form { display: flex; gap: 16px; align-items: center; justify-content: space-between; padding: 12px 18px; }
+  dialog p { margin: 0; font-size: 14px; }
+  dialog button { font: inherit; font-size: 15px; color: var(--white); background: var(--panel); border: 1px solid var(--line); border-radius: 7px; padding: 7px 16px; cursor: pointer; }
+
+  .sheets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 26px; margin-top: 18px; }
+  .sheets .icons { padding: 10px; }
+  @media (max-width: 760px) { .sheets { grid-template-columns: minmax(0, 1fr); } }
+  .minimal { margin-top: 30px; max-width: 560px; }
+  .minimal img { background: #101116; border: 1px solid var(--line); border-radius: 14px; padding: 10px; }
+
+  .choice.wrapping { flex-wrap: wrap; }
+  .walls[hidden] { display: none; }
+  .walls a { display: block; }
+  .walls a:hover img { border-color: var(--red); }
+
+  .flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 34px; margin-top: 30px; }
+  .stage { display: flex; flex-direction: column; gap: 10px; position: relative; }
+  .stage h3 { margin: 0; }
+  .stage + .stage::before { content: ""; position: absolute; left: -23px; top: 50%; border: 8px solid transparent; border-left: 12px solid var(--red); border-right: 0; }
+  .node { display: block; padding: 12px 14px; background: var(--navy); border: 1px solid var(--line); border-radius: 8px; text-decoration: none; }
+  a.node:hover { border-color: var(--red); }
+  .node b { display: block; font-weight: 650; font-size: 15px; }
+  .node span { display: block; font-size: 14px; line-height: 1.45; color: var(--quiet); }
+  @media (max-width: 860px) { .flow { grid-template-columns: minmax(0, 1fr); } .stage + .stage::before { left: 50%; top: -27px; transform: rotate(90deg); } }
+
+  .arch h3 { margin: 52px 0 12px; font-size: 22px; }
+  .arch .stage h3 { margin: 0; font-size: 18px; }
+  .stack { border-left: 2px solid var(--red); padding-left: 20px; }
+  .stack details { background: var(--navy); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 6px; }
+  .stack summary { display: grid; grid-template-columns: 190px minmax(0, 1fr) 16px; gap: 4px 18px; align-items: baseline; padding: 12px 16px; cursor: pointer; list-style: none; }
+  .stack summary::-webkit-details-marker { display: none; }
+  .stack summary::after { content: "+"; grid-column: 3; grid-row: 1; color: var(--red); font-weight: 700; }
+  .stack details[open] summary::after { content: "\2212"; }
+  .stack summary b { font-weight: 650; }
+  .stack summary span { font-size: 15px; color: var(--quiet); }
+  .stack details > div { padding: 0 16px 14px; font-size: 15px; }
+  .stack details > div p { margin: 10px 0 0; }
+  @media (max-width: 760px) { .stack { padding-left: 12px; } .stack summary { grid-template-columns: minmax(0, 1fr) 16px; } .stack summary span { grid-column: 1; } }
+  .base { margin: 10px 0 0 22px; font-size: 15px; }
+
+  .chain { display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px 32px; list-style: none; padding: 0; margin: 0 0 14px; }
+  .chain li { position: relative; margin: 0; padding: 10px 14px; font-size: 15px; color: var(--white); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+  .chain li small { display: block; font-size: 13px; color: var(--quiet); }
+  .chain li + li::before { content: ""; position: absolute; left: -21px; top: calc(50% - 6px); border: 6px solid transparent; border-left: 9px solid var(--red); border-right: 0; }
+  @media (max-width: 700px) { .chain { flex-direction: column; gap: 22px; } .chain li + li::before { left: 20px; top: -16px; transform: rotate(90deg); } }
+
+  .ladder { list-style: none; padding: 0; max-width: 620px; }
+  .ladder li { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: baseline; margin: 0; padding: 8px 0; border-bottom: 1px solid #1c2a57; }
+  .ladder b { font-size: 30px; font-weight: 250; font-stretch: 120%; color: var(--white); font-variant-numeric: tabular-nums; }
+  .steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px 24px; padding: 0; list-style-position: inside; }
+  .steps li { margin: 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 15px; }
+  .steps strong { display: inline; }
+  @media (max-width: 860px) { .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 520px) { .steps { grid-template-columns: minmax(0, 1fr); } }
+  table.plain td { font-weight: 400; width: auto; color: var(--quiet); font-size: 15px; }
+  table.plain th { width: 46%; font-size: 15px; overflow-wrap: anywhere; }
+  code { overflow-wrap: anywhere; }
+  .arch details.tree { border-bottom: 1px solid var(--line); }
+  .arch details.tree summary { cursor: pointer; padding: 12px 0; }
+  .arch details.tree pre { margin: 0 0 14px; font-size: 13px; line-height: 1.55; }
 
   pre { background: #02040d; border: 1px solid var(--line); padding: 20px 22px; border-radius: 10px; overflow-x: auto; font: 14px/1.7 "Cascadia Code", Consolas, ui-monospace, monospace; }
   footer { margin-top: 110px; border-top: 1px solid var(--line); padding: 28px 0 56px; font-size: 14px; }
@@ -124,10 +195,13 @@
     <nav aria-label="Main">
       <a class="brand" href="#top" aria-label="DAW OS"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1851.8 512" aria-hidden="true"><rect x="343" y="56" width="34" height="408" rx="17" fill="#F2463C"/><path d="M298 56 L422 56 L360 140 Z" fill="#F2463C" stroke="#F2463C" stroke-width="16" stroke-linejoin="round"/><circle cx="288" cy="170" r="16.6" fill="#F4F6FB"/><circle cx="230" cy="170" r="12.9" fill="#F4F6FB"/><circle cx="172" cy="170" r="10" fill="#F4F6FB"/><circle cx="114" cy="170" r="7.8" fill="#F4F6FB"/><circle cx="259" cy="226" r="18.1" fill="#F4F6FB"/><circle cx="201" cy="226" r="14.1" fill="#F4F6FB"/><circle cx="143" cy="226" r="11" fill="#F4F6FB"/><circle cx="85" cy="226" r="8.5" fill="#F4F6FB"/><circle cx="288" cy="282" r="22.7" fill="#F4F6FB"/><circle cx="230" cy="282" r="17.6" fill="#F4F6FB"/><circle cx="172" cy="282" r="13.7" fill="#F4F6FB"/><circle cx="114" cy="282" r="10.6" fill="#F4F6FB"/><circle cx="56" cy="282" r="8.3" fill="#F4F6FB"/><circle cx="259" cy="338" r="19.6" fill="#F4F6FB"/><circle cx="201" cy="338" r="15.2" fill="#F4F6FB"/><circle cx="143" cy="338" r="11.8" fill="#F4F6FB"/><circle cx="85" cy="338" r="9.2" fill="#F4F6FB"/><circle cx="27" cy="338" r="7.1" fill="#F4F6FB"/><circle cx="288" cy="394" r="19.3" fill="#F4F6FB"/><circle cx="230" cy="394" r="15" fill="#F4F6FB"/><circle cx="172" cy="394" r="11.7" fill="#F4F6FB"/><circle cx="114" cy="394" r="9.1" fill="#F4F6FB"/><circle cx="56" cy="394" r="7" fill="#F4F6FB"/><circle cx="259" cy="450" r="13.2" fill="#F4F6FB"/><circle cx="201" cy="450" r="10.2" fill="#F4F6FB"/><circle cx="143" cy="450" r="7.9" fill="#F4F6FB"/><path d="M600 182 L644.4 182 A74 74 0 0 1 644.4 330 L600 330 Z M810.2 330 L878.2 182 L946.3 330 M830.6 285.6 L925.9 285.6 M1038.1 182 L1085.4 330 L1132.8 182 L1180.2 330 L1227.5 182 M1449.5 256 a74 74 0 1 0 148 0 a74 74 0 1 0 -148 0 Z M1790.5 207.2 C1776.7 186.4 1761.7 182 1742.6 182 C1710.6 182 1692.5 196.8 1692.5 220.5 C1692.5 244.2 1712.7 250.1 1742.6 256 C1774.5 262.7 1794.8 270.8 1794.8 293 C1794.8 315.2 1772.4 330 1742.6 330 C1721.2 330 1704.2 324.1 1691.4 304.8" fill="none" stroke="#F4F6FB" stroke-width="16.3" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
       <a href="#builder">Builder</a>
+      <a href="#screens">Screens</a>
       <a href="#icons">Icons</a>
       <a href="#theme">Theme</a>
       <a href="#audio">Audio</a>
       <a href="#windows">Windows programs</a>
+      <a href="#walls">Wallpapers</a>
+      <a href="#architecture">Architecture</a>
       <a href="#tested">What is tested</a>
       <a href="https://github.com/SannyGrooves/Nix-DAW-OS">GitHub</a>
     </nav>
@@ -157,6 +231,23 @@
     </div>
   </section>
 
+  <section id="screens">
+    <h2>The system, screen by screen</h2>
+    <p>Select a picture to see it full size. The desktop pictures were taken in an emulator during development, some before the glass icons became the standard.</p>
+    <div class="shots">
+      <figure><button class="shot" type="button"><img src="img/start-menu.jpg" width="1280" height="800" loading="lazy" alt="The desktop with the Start menu open"></button><figcaption>The Start menu, opened from the middle of the taskbar.</figcaption></figure>
+      <figure><button class="shot" type="button"><img src="img/files.jpg" width="1280" height="800" loading="lazy" alt="The home folder in the file manager on a dark desktop"></button><figcaption>The file manager.</figcaption></figure>
+      <figure><button class="shot" type="button"><img src="img/install-plugins.jpg" width="1280" height="800" loading="lazy" alt="A window with a list of installers, a progress bar and a log"></button><figcaption>Install Windows plug-ins, running one installer after another.</figcaption></figure>
+      <figure><button class="shot" type="button"><img src="img/about.jpg" width="1280" height="800" loading="lazy" alt="The About window showing the DAW-OS logo and software versions"></button><figcaption>About this System: DAW-OS 1.0, built on NixOS 26.11.</figcaption></figure>
+      <figure><button class="shot" type="button"><img src="img/tray-menu.jpg" width="640" height="360" loading="lazy" alt="A menu showing softirq and interrupt rates and the last check"></button><figcaption>The Latency Checker&#x27;s menu next to the clock.</figcaption></figure>
+      <figure><button class="shot" type="button"><img src="img/boot-menu.jpg" width="1280" height="720" loading="lazy" alt="A boot menu with the DAW-OS logo"></button><figcaption>The boot menu, which takes your name and logo.</figcaption></figure>
+      <figure><button class="shot" type="button"><img src="img/custom-boot.jpg" width="960" height="540" loading="lazy" alt="A boot menu titled Night Shift with an orange logo"></button><figcaption>The same system renamed Night Shift, with an orange accent.</figcaption></figure>
+      <figure><button class="shot" type="button"><img src="img/custom-desktop.jpg" width="960" height="600" loading="lazy" alt="A desktop with orange accents and an orange Start button"></button><figcaption>The Night Shift desktop.</figcaption></figure>
+      <figure><button class="shot" type="button"><img src="img/studio.jpg" width="1360" height="900" loading="lazy" alt="The builder&#x27;s Export page with a progress bar at 43 percent"></button><figcaption>The builder while it exports an ISO.</figcaption></figure>
+      <figure><button class="shot tall" type="button"><img src="img/latency-report.jpg" width="1200" height="1211" loading="lazy" alt="A report with a diagram of interrupts, DPCs and buffer, and tables of threads"></button><figcaption>A latency report from the emulator, which it found too slow for its buffer. Select it to see the whole picture.</figcaption></figure>
+    </div>
+  </section>
+
   <section id="icons">
     <div class="split flip">
       <div>
@@ -173,12 +264,28 @@
         <h2>Two icon packs, drawn for DAW-OS</h2>
         <p>More than 3,000 icons in each theme, for folders, files, devices, toolbars and settings. Both packs are on every system, for dark and light desktops.</p>
         <div class="choice" role="radiogroup" aria-label="Icon pack">
-          <label><input type="radio" name="set" value="glass" checked>Glass</label>
-          <label><input type="radio" name="set" value="dark">Dark</label>
+          <label><input type="radio" name="set" data-pack value="glass" checked>Glass</label>
+          <label><input type="radio" name="set" data-pack value="dark">Dark</label>
         </div>
         <p><strong>Have your own?</strong> Import a <code>.zip</code>. A complete Linux icon pack works, and so do loose pictures: <code>folder.svg</code> replaces the folder.</p>
       </div>
     </div>
+    <h3>More from both packs</h3>
+    <div class="choice" role="radiogroup" aria-label="Icon pack for the examples">
+      <label><input type="radio" name="set2" data-pack value="glass" checked>Glass</label>
+      <label><input type="radio" name="set2" data-pack value="dark">Dark</label>
+    </div>
+    <div class="sheets">
+      <figure><div class="icons"><img data-set="glass" src="img/set-glass-apps.webp" width="768" height="192" loading="lazy" alt="Apps, glass pack"><img data-set="dark" data-off src="img/set-dark-apps.webp" width="768" height="192" loading="lazy" alt="Apps, dark pack"></div><figcaption>Apps</figcaption></figure>
+      <figure><div class="icons"><img data-set="glass" src="img/set-glass-settings.webp" width="768" height="192" loading="lazy" alt="System settings, glass pack"><img data-set="dark" data-off src="img/set-dark-settings.webp" width="768" height="192" loading="lazy" alt="System settings, dark pack"></div><figcaption>System settings</figcaption></figure>
+      <figure><div class="icons"><img data-set="glass" src="img/set-glass-folders.webp" width="768" height="192" loading="lazy" alt="Folders, glass pack"><img data-set="dark" data-off src="img/set-dark-folders.webp" width="768" height="192" loading="lazy" alt="Folders, dark pack"></div><figcaption>Folders</figcaption></figure>
+      <figure><div class="icons"><img data-set="glass" src="img/set-glass-files.webp" width="768" height="192" loading="lazy" alt="Files, glass pack"><img data-set="dark" data-off src="img/set-dark-files.webp" width="768" height="192" loading="lazy" alt="Files, dark pack"></div><figcaption>Files</figcaption></figure>
+      <figure><div class="icons"><img data-set="glass" src="img/set-glass-devices.webp" width="768" height="192" loading="lazy" alt="Devices and places, glass pack"><img data-set="dark" data-off src="img/set-dark-devices.webp" width="768" height="192" loading="lazy" alt="Devices and places, dark pack"></div><figcaption>Devices and places</figcaption></figure>
+      <figure><div class="icons"><img data-set="glass" src="img/set-glass-toolbar.webp" width="768" height="192" loading="lazy" alt="Toolbar actions, glass pack"><img data-set="dark" data-off src="img/set-dark-toolbar.webp" width="768" height="192" loading="lazy" alt="Toolbar actions, dark pack"></div><figcaption>Toolbar actions</figcaption></figure>
+      <figure><div class="icons"><img data-set="glass" src="img/set-glass-media.webp" width="768" height="192" loading="lazy" alt="Playback and more, glass pack"><img data-set="dark" data-off src="img/set-dark-media.webp" width="768" height="192" loading="lazy" alt="Playback and more, dark pack"></div><figcaption>Playback and more</figcaption></figure>
+      <figure><div class="icons"><img data-set="glass" src="img/set-glass-status.webp" width="768" height="192" loading="lazy" alt="Status and tray, glass pack"><img data-set="dark" data-off src="img/set-dark-status.webp" width="768" height="192" loading="lazy" alt="Status and tray, dark pack"></div><figcaption>Status and tray</figcaption></figure>
+    </div>
+    <figure class="minimal"><img src="img/set-minimal.webp" width="768" height="192" loading="lazy" alt="Sixteen plain grey icons"><figcaption>Minimal, a third set drawn after these two. It is not in the system or the repository yet.</figcaption></figure>
   </section>
 
   <section id="theme">
@@ -259,9 +366,371 @@
 
   <section id="walls">
     <h2>Pictures to start with</h2>
-    <p>The repository has wallpapers and nine logos. Use them, or add your own: the boot menu, start screen, wallpaper and Start button all follow your choice.</p>
-    <div class="walls"><img class=wide src="img/wall-1.jpg" width="960" height="540" loading="lazy" alt="Dots that grow towards a white playhead"><img class=wide src="img/wall-2.jpg" width="960" height="540" loading="lazy" alt="A red waveform that ends at a playhead"><img src="img/wall-3.jpg" width="960" height="540" loading="lazy" alt="A green phase scope figure"><img src="img/wall-4.jpg" width="960" height="540" loading="lazy" alt="A record on dark red"><img src="img/wall-5.jpg" width="960" height="540" loading="lazy" alt="A waveform drawn on old paper"><img src="img/wall-6.jpg" width="960" height="540" loading="lazy" alt="A blue string with its harmonics"></div>
+    <p>The repository has nine logos and many wallpapers; 53 are shown here, and each opens at full size. Use them, or add your own: the boot menu, start screen, wallpaper and Start button all follow your choice.</p>
+    <div class="choice wrapping" role="radiogroup" aria-label="Wallpaper family">
+      <label><input type="radio" name="family" value="playhead" checked>Playhead</label>
+      <label><input type="radio" name="family" value="darker">Darker</label>
+      <label><input type="radio" name="family" value="navy">Navy</label>
+      <label><input type="radio" name="family" value="colour">Colour</label>
+      <label><input type="radio" name="family" value="paper">Paper</label>
+      <label><input type="radio" name="family" value="mono">Black and white</label>
+    </div>
+    <div class="walls" data-family="playhead"><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/set/daw-10-playhead-faded-bare-red.png"><img src="img/wp-daw-10-playhead-faded-bare-red.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: playhead faded bare red"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/set/daw-10-playhead-faded-bare-white.png"><img src="img/wp-daw-10-playhead-faded-bare-white.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: playhead faded bare white"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/set/daw-10-playhead-faded-dots-red.png"><img src="img/wp-daw-10-playhead-faded-dots-red.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: playhead faded dots red"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/set/daw-10-playhead-faded-dots-white.png"><img src="img/wp-daw-10-playhead-faded-dots-white.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: playhead faded dots white"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/set/daw-10-playhead-faded-framed-red.png"><img src="img/wp-daw-10-playhead-faded-framed-red.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: playhead faded framed red"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/set/daw-10-playhead-faded-framed-white.png"><img src="img/wp-daw-10-playhead-faded-framed-white.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: playhead faded framed white"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/set/daw-10-playhead-loop-red.png"><img src="img/wp-daw-10-playhead-loop-red.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: playhead loop red"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/set/daw-10-playhead-loop-white.png"><img src="img/wp-daw-10-playhead-loop-white.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: playhead loop white"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/set/daw-10-playhead-notes-red.png"><img src="img/wp-daw-10-playhead-notes-red.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: playhead notes red"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/set/daw-10-playhead-notes-white.png"><img src="img/wp-daw-10-playhead-notes-white.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: playhead notes white"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/set/daw-10-playhead-rings-red.png"><img src="img/wp-daw-10-playhead-rings-red.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: playhead rings red"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/set/daw-10-playhead-rings-white.png"><img src="img/wp-daw-10-playhead-rings-white.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: playhead rings white"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/set/daw-10-playhead-wave-red.png"><img src="img/wp-daw-10-playhead-wave-red.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: playhead wave red"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/set/daw-10-playhead-wave-white.png"><img src="img/wp-daw-10-playhead-wave-white.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: playhead wave white"></a></div>
+    <div class="walls" data-family="darker" hidden><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/set/daw-02-transient-darker-red.png"><img src="img/wp-daw-02-transient-darker-red.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: transient darker red"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/set/daw-02-transient-darker-white.png"><img src="img/wp-daw-02-transient-darker-white.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: transient darker white"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/set/daw-03-phase-scope-darker-red.png"><img src="img/wp-daw-03-phase-scope-darker-red.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: phase scope darker red"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/set/daw-03-phase-scope-darker-white.png"><img src="img/wp-daw-03-phase-scope-darker-white.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: phase scope darker white"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/set/daw-04-plate-darker-red.png"><img src="img/wp-daw-04-plate-darker-red.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: plate darker red"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/set/daw-04-plate-darker-white.png"><img src="img/wp-daw-04-plate-darker-white.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: plate darker white"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/set/daw-07-equaliser-darker-red.png"><img src="img/wp-daw-07-equaliser-darker-red.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: equaliser darker red"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/set/daw-07-equaliser-darker-white.png"><img src="img/wp-daw-07-equaliser-darker-white.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: equaliser darker white"></a></div>
+    <div class="walls" data-family="navy" hidden><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/daw-10-playhead-navy-bare-red.png"><img src="img/wp-daw-10-playhead-navy-bare-red.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: playhead navy bare red"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/daw-10-playhead-navy-bare-white.png"><img src="img/wp-daw-10-playhead-navy-bare-white.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: playhead navy bare white"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/daw-10-playhead-navy-dots-red.png"><img src="img/wp-daw-10-playhead-navy-dots-red.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: playhead navy dots red"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/daw-10-playhead-navy-dots-white.png"><img src="img/wp-daw-10-playhead-navy-dots-white.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: playhead navy dots white"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/daw-10-playhead-navy-framed-red.png"><img src="img/wp-daw-10-playhead-navy-framed-red.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: playhead navy framed red"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/daw-10-playhead-navy-framed-white.png"><img src="img/wp-daw-10-playhead-navy-framed-white.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: playhead navy framed white"></a></div>
+    <div class="walls" data-family="colour" hidden><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/daw-01-harmonics.png"><img src="img/wp-daw-01-harmonics.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: harmonics"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/daw-02-transient.png"><img src="img/wp-daw-02-transient.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: transient"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/daw-03-phase-scope.png"><img src="img/wp-daw-03-phase-scope.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: phase scope"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/daw-04-plate.png"><img src="img/wp-daw-04-plate.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: plate"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/daw-05-record.png"><img src="img/wp-daw-05-record.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: record"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/daw-06-envelope.png"><img src="img/wp-daw-06-envelope.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: envelope"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/daw-07-equaliser.png"><img src="img/wp-daw-07-equaliser.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: equaliser"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/daw-08-steps.png"><img src="img/wp-daw-08-steps.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: steps"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/daw-09-dial.png"><img src="img/wp-daw-09-dial.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: dial"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/daw-10-playhead.png"><img src="img/wp-daw-10-playhead.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: playhead"></a></div>
+    <div class="walls" data-family="paper" hidden><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/daw-02-transient-paper.jpg"><img src="img/wp-daw-02-transient-paper.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: transient paper"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/daw-03-phase-scope-paper.jpg"><img src="img/wp-daw-03-phase-scope-paper.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: phase scope paper"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/daw-04-plate-paper.jpg"><img src="img/wp-daw-04-plate-paper.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: plate paper"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/daw-07-equaliser-paper.jpg"><img src="img/wp-daw-07-equaliser-paper.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: equaliser paper"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/daw-10-playhead-paper.jpg"><img src="img/wp-daw-10-playhead-paper.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: playhead paper"></a></div>
+    <div class="walls" data-family="mono" hidden><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/daw-02-transient-black.png"><img src="img/wp-daw-02-transient-black.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: transient black"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/daw-02-transient-white.png"><img src="img/wp-daw-02-transient-white.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: transient white"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/daw-03-phase-scope-black.png"><img src="img/wp-daw-03-phase-scope-black.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: phase scope black"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/daw-03-phase-scope-white.png"><img src="img/wp-daw-03-phase-scope-white.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: phase scope white"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/daw-04-plate-black.png"><img src="img/wp-daw-04-plate-black.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: plate black"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/daw-04-plate-white.png"><img src="img/wp-daw-04-plate-white.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: plate white"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/daw-07-equaliser-black.png"><img src="img/wp-daw-07-equaliser-black.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: equaliser black"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/daw-07-equaliser-white.png"><img src="img/wp-daw-07-equaliser-white.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: equaliser white"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/daw-10-playhead-black.png"><img src="img/wp-daw-10-playhead-black.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: playhead black"></a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/backgrounds/daw-10-playhead-white.png"><img src="img/wp-daw-10-playhead-white.jpg" width="480" height="270" loading="lazy" alt="Wallpaper: playhead white"></a></div>
     <div class="logos"><img src="img/logo-playhead.svg" width="72" height="72" loading="lazy" alt="Logo: Playhead" title="Playhead"><img src="img/logo-wave.svg" width="72" height="72" loading="lazy" alt="Logo: Waveform" title="Waveform"><img src="img/logo-transient.svg" width="72" height="72" loading="lazy" alt="Logo: Transient" title="Transient"><img src="img/logo-rings.svg" width="72" height="72" loading="lazy" alt="Logo: Rings" title="Rings"><img src="img/logo-notes.svg" width="72" height="72" loading="lazy" alt="Logo: Piano roll" title="Piano roll"><img src="img/logo-equaliser.svg" width="72" height="72" loading="lazy" alt="Logo: Equaliser" title="Equaliser"><img src="img/logo-loop.svg" width="72" height="72" loading="lazy" alt="Logo: Loop" title="Loop"><img src="img/logo-scope.svg" width="72" height="72" loading="lazy" alt="Logo: Phase scope" title="Phase scope"><img src="img/logo-plate.svg" width="72" height="72" loading="lazy" alt="Logo: Plate" title="Plate"></div>
+  </section>
+
+  <section id="architecture" class="arch">
+    <h2>How it is built</h2>
+    <p>One settings file feeds one Nix flake. The builder starts the finished image in a virtual machine before you get it, unless you switch that test off. Most boxes below open their code on GitHub.</p>
+    <p><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/architecture/README.md">Read the architecture document</a> or <a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/architecture/DAW-OS%20System%20Architecture.pdf">open it as a PDF</a>.</p>
+    <div class="flow">
+      <div class="stage"><h3>You choose</h3><a class="node" href="https://github.com/SannyGrooves/Nix-DAW-OS/tree/main/nixdaw/tools/studio"><b>ISO DAW Builder</b><span>a web page on your own computer</span></a><a class="node" href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/nixdaw/profile.json"><b>profile.json</b><span>every setting in one file</span></a><a class="node" href="https://github.com/SannyGrooves/Nix-DAW-OS/tree/main/nixdaw/payload"><b>Your files</b><span>pictures in branding, Windows programs in payload</span></a></div>
+      <div class="stage"><h3>Nix builds</h3><a class="node" href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/nixdaw/flake.nix"><b>The flake</b><span>reads and checks your settings</span></a><a class="node" href="https://github.com/SannyGrooves/Nix-DAW-OS/tree/main/nixdaw/modules"><b>Modules</b><span>kernel, audio, desktop, Windows programs</span></a><a class="node" href="https://github.com/SannyGrooves/Nix-DAW-OS/tree/main/nixdaw/hosts"><b>Three hosts</b><span>live, test and installed</span></a></div>
+      <div class="stage"><h3>You get</h3><a class="node" href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/nixdaw/hosts/iso.nix"><b>Bootable ISO</b><span>with its checksum and a record of how it was made</span></a><a class="node" href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/nixdaw/hosts/test.nix"><b>Test ISO</b><span>for boot tests only, never to publish</span></a></div>
+      <div class="stage"><h3>On a PC</h3><div class="node"><b>Run from USB</b><span>your disks stay untouched</span></div><a class="node" href="https://github.com/SannyGrooves/Nix-DAW-OS/tree/main/nixdaw/pkgs/daw-os-install"><b>Install to a disk</b><span>erases the disk you choose</span></a><a class="node" href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/nixdaw/hosts/installed.nix"><b>Updates</b><span>on UEFI a failed one goes back by itself</span></a></div>
+    </div>
+
+    <h3>The running system, layer by layer</h3>
+    <p>Programs are at the top, your computer at the bottom. Open a layer to see what is in it.</p>
+    <div class="stack">
+      <details><summary><b>Own tools</b><span>DAW mode, latency checker, tray icon, installer</span></summary><div><ul><li>nixdaw-dawmode</li><li>nixdaw-latency-check and nixdaw-latency-report</li><li>nixdaw-latency-tray, the icon next to the clock</li><li>daw-os-install, on the live ISO only</li><li>impossible-vm, a flake package that is not installed</li></ul><p><a href="https://github.com/SannyGrooves/Nix-DAW-OS/tree/main/nixdaw/pkgs">nixdaw/pkgs/</a></p></div></details>
+      <details><summary><b>Desktop</b><span>KDE Plasma 6 arranged like Windows 11</span></summary><div><ul><li>Plasma Login Manager and KDE Plasma 6</li><li>Global theme org.nixdaw.win11 with the taskbar layout</li><li>Icons, colours, fonts, pointer and terminal (theme.nix)</li><li>Name, logo, wallpaper and boot pictures (branding.nix)</li></ul><p><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/nixdaw/modules/desktop.nix">nixdaw/modules/desktop.nix</a></p></div></details>
+      <details><summary><b>Windows programs</b><span>Wine 11, WineASIO and yabridge</span></summary><div><ul><li>Wine 11, started through nixdaw-wine; .exe files run directly</li><li>WineASIO into PipeWire JACK</li><li>yabridge with its own Wine folder, ~/.wine-vst</li><li>Install Windows plug-ins, as a window and as nixdaw-plugins</li><li>Installs that run at the first start</li></ul><p><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/nixdaw/modules/windows.nix">nixdaw/modules/windows.nix</a></p></div></details>
+      <details open><summary><b>Audio</b><span>PipeWire or JACK 2, 48 kHz, 128 frames</span></summary><div><ul><li>PipeWire for ALSA, PulseAudio and JACK programs, or a JACK 2 server</li><li>48000 Hz, 128 frames (allowed: 32 to 2048)</li><li>Carla, qpwgraph, a2jmidid, FFADO and FFmpeg</li><li>DAWs and plug-ins named in profile.json</li><li>Search paths for CLAP, LADSPA, LV2, VST and VST3</li></ul><p><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/nixdaw/modules/audio.nix">nixdaw/modules/audio.nix</a></p></div></details>
+      <details><summary><b>System services</b><span>network, DAW mode, realtime limits</span></summary><div><ul><li>NetworkManager, host name, time and keyboard (base.nix)</li><li>nixdaw-dawmode.service (performance.nix)</li><li>rtkit and realtime limits for the group audio (audio.nix)</li><li>Kept journal, watchdog and oomd (impossible.nix)</li><li>Installed system only: Nix cleanup, scrub, smartd and zram</li></ul><p><a href="https://github.com/SannyGrooves/Nix-DAW-OS/tree/main/nixdaw/modules">nixdaw/modules/</a></p></div></details>
+      <details><summary><b>Kernel</b><span>NixOS kernel, tuned at boot and while running</span></summary><div><ul><li>default, latest, or realtime (compiled on your computer)</li><li>Modules ntsync and nixdaw (/proc/nixdaw, an example)</li><li>Boot parameters (performance.nix)</li><li>Memory settings: swappiness and compaction</li></ul><p><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/nixdaw/modules/kernel.nix">nixdaw/modules/kernel.nix</a></p></div></details>
+      <details><summary><b>Boot</b><span>UEFI and BIOS</span></summary><div><ul><li>Live ISO: GRUB on UEFI, isolinux on BIOS</li><li>Installed, UEFI: systemd-boot with boot counting</li><li>Installed, BIOS: GRUB</li></ul><p><a href="https://github.com/SannyGrooves/Nix-DAW-OS/tree/main/nixdaw/hosts">nixdaw/hosts/</a></p></div></details>
+      <details><summary><b>Hardware support</b><span>firmware, graphics, Bluetooth</span></summary><div><ul><li>Redistributable firmware, Intel and AMD microcode</li><li>Graphics with 32-bit libraries</li><li>Bluetooth, also Bluetooth MIDI</li><li>Firmware updates through fwupd</li></ul><p><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/nixdaw/modules/hardware.nix">nixdaw/modules/hardware.nix</a></p></div></details>
+    </div>
+    <p class="base">Below them all: your PC and audio interface.</p>
+
+    <h3>The path of the sound</h3>
+    <ol class="chain"><li>Linux DAW</li><li>PipeWire or JACK 2<small>48 kHz, 128 frames</small></li><li>ALSA driver</li><li>Audio interface</li></ol>
+    <ol class="chain"><li>Windows DAW in Wine</li><li>WineASIO</li><li>PipeWire or JACK 2</li><li>ALSA driver</li><li>Audio interface</li></ol>
+    <ol class="chain"><li>Windows VST plug-in</li><li>yabridge</li><li>Linux DAW<small>then as in the first line</small></li></ol>
+    <p><strong>DAW mode</strong> is a small service that holds the processor at full speed and lifts sound, USB and FireWire interrupts. With the standard power setting it is on from the start. No program is tied to chosen processor cores.</p>
+
+    <h3>Who runs first</h3>
+    <ul class="ladder">
+      <li><b>95</b><span>Highest priority the group audio may use</span></li>
+      <li><b>90</b><span>Sound, USB and FireWire interrupt threads, in DAW mode</span></li>
+      <li><b>88</b><span>PipeWire</span></li>
+      <li><b>83</b><span>WineASIO audio thread</span></li>
+    </ul>
+
+    <h3>From your settings to a tested ISO</h3>
+    <ol class="steps"><li><strong>Preflight.</strong> Nix is there, the disk has room, the folder can be written.</li><li><strong>Save.</strong> Your files are added to git, so the flake can see them.</li><li><strong>Check.</strong> Nix evaluates the whole configuration.</li><li><strong>Store plug-ins.</strong> Installers go into the Nix store by checksum.</li><li><strong>Build.</strong> Packages are fetched, then packed into the ISO.</li><li><strong>Boot test.</strong> The ISO starts in a virtual machine. A failure stops the export unless you override it.</li><li><strong>Publish.</strong> The image is copied and its checksum read again.</li><li><strong>Record.</strong> Checksum, settings and test result are kept.</li></ol>
+
+    <h3>Start, install and go back</h3>
+    <div class="facts">
+      <div><h4>From the stick</h4><p>GRUB or isolinux, your splash picture, then the desktop with the user nixos. The stick carries its own source.</p></div>
+      <div><h4>Install</h4><p><code>sudo daw-os-install</code> asks for disk, user, password, time zone and keyboard. You type the disk's name to confirm. It erases a whole disk of at least 32 GiB, needs internet and does not encrypt.</p></div>
+      <div><h4>A failed update</h4><p>On UEFI a new version gets three starts, then the earlier one returns. Ten versions are kept. On BIOS you choose the earlier one yourself.</p></div>
+    </div>
+
+    <h3>Kernel and tuning</h3>
+    <p>Choose <strong>default</strong> (NixOS kernel 6.18 LTS), <strong>latest</strong> (7.3, without ZFS) or <strong>realtime</strong> (PREEMPT_RT, compiled on your computer and not yet tested).</p>
+    <details class="tree"><summary>Every tuning setting and when it applies</summary>
+      <table class="plain"><tbody><tr><th scope="row">threadirqs, rcu_nocbs=all</th><td>always</td></tr><tr><th scope="row">preempt=full</th><td>every kernel except realtime</td></tr><tr><th scope="row">intel_idle.max_cstate=1, processor.max_cstate=1</th><td>power set to maximum, the default</td></tr><tr><th scope="row">usbcore.autosuspend=-1, pcie_aspm.policy=performance</th><td>maximum</td></tr><tr><th scope="row">workqueue.power_efficient=0, nmi_watchdog=0, skew_tick=1</th><td>maximum</td></tr><tr><th scope="row">Sound chip power saving off</th><td>maximum</td></tr><tr><th scope="row">performance processor governor at boot</th><td>maximum, or DAW mode switched off</td></tr><tr><th scope="row">power-profiles-daemon off</th><td>maximum</td></tr><tr><th scope="row">nohz_full=all</th><td>tickless on (off by default)</td></tr><tr><th scope="row">idle=poll</th><td>idle polling on (off by default)</td></tr><tr><th scope="row">vm.swappiness=10, vm.compaction_proactiveness=0</th><td>always</td></tr><tr><th scope="row">drm.panic_screen=qr_code, panic=30</th><td>always</td></tr><tr><th scope="row">Realtime priority up to 95, unlimited locked memory, nice -19</th><td>members of the group audio</td></tr></tbody></table>
+    </details>
+
+    <h3>Inside the builder</h3>
+    <ol class="chain"><li>Page in your browser<small>one file, nothing from outside</small></li><li>Local server<small>127.0.0.1:8642, random token</small></li><li>Workers<small>build, packages, history, share, icons</small></li><li>Nix<small>makes the ISO</small></li></ol>
+    <p>The builder edits <code>profile.json</code> and never your <code>.nix</code> files. A package update is built and tested on a copy before you keep it.</p>
+
+    <h3>The latency checker</h3>
+    <ol class="chain"><li>Measure<small>interrupts, DPCs, wake-up times, dropouts</small></li><li>Judge<small>longest delay against one buffer</small></li><li>Report<small>a page with advice</small></li><li>Tray<small>rates and last result</small></li></ol>
+    <p>A DPC here means a Linux softirq, so the figures cannot be compared with Windows tools.</p>
+
+    <h3>Every tree in full</h3>
+    <p>As the architecture document has them, for commit 36b99ba of 23 December 2026.</p>
+    <details class="tree"><summary>System schematic tree</summary><pre>DAW-OS (x86_64-linux, NixOS 26.11)
+│
+├─ 1 Hardware support                               modules/hardware.nix
+│    ├─ redistributable firmware, Intel and AMD microcode
+│    ├─ graphics with 32-bit libraries
+│    ├─ Bluetooth (also Bluetooth MIDI)
+│    └─ fwupd firmware updates
+│
+├─ 2 Boot                                           hosts/
+│    ├─ live ISO: GRUB (UEFI) or isolinux (BIOS)
+│    └─ installed: systemd-boot with boot counting (UEFI), GRUB (BIOS)
+│
+├─ 3 Kernel                                         modules/kernel.nix
+│    ├─ default (NixOS kernel) | latest | realtime (compiled locally)
+│    ├─ modules: ntsync, nixdaw (/proc/nixdaw, an example)
+│    ├─ boot parameters                             modules/performance.nix
+│    └─ sysctl: vm.swappiness, vm.compaction_proactiveness
+│
+├─ 4 System services
+│    ├─ NetworkManager, host name, time, keyboard   modules/base.nix
+│    ├─ nixdaw-dawmode.service (sandboxed root)     modules/performance.nix
+│    ├─ rtkit, realtime limits for group audio      modules/audio.nix
+│    ├─ persistent journal, watchdog, oomd          modules/impossible.nix
+│    └─ installed only: Nix GC, scrub, smartd, zram hosts/installed.nix
+│
+├─ 5 Audio                                          modules/audio.nix
+│    ├─ PipeWire for ALSA, PulseAudio and JACK, or a JACK 2 server
+│    ├─ clock: 48000 Hz, 128 frames (limits 32 to 2048)
+│    ├─ Carla, qpwgraph, a2jmidid, FFADO, FFmpeg
+│    ├─ DAWs and plug-ins named in profile.json
+│    └─ search paths for CLAP, LADSPA, LV2, VST, VST3
+│
+├─ 6 Windows programs                               modules/windows.nix
+│    ├─ Wine 11, started through nixdaw-wine
+│    ├─ WineASIO -&gt; PipeWire JACK
+│    ├─ yabridge with its own prefix ~/.wine-vst
+│    ├─ binfmt_misc: programs starting "MZ" run in Wine
+│    ├─ Install Windows plug-ins (window and nixdaw-plugins)
+│    └─ first-start installs: winetricks parts, silent installers
+│
+├─ 7 Desktop                                        modules/desktop.nix
+│    ├─ KDE Plasma 6, Plasma Login Manager
+│    ├─ global theme org.nixdaw.win11 (taskbar layout)
+│    ├─ icons, colours, fonts, cursor, terminal     modules/theme.nix
+│    └─ name, logo, wallpaper, boot pictures        modules/branding.nix
+│
+└─ 8 Own tools                                      pkgs/
+     ├─ nixdaw-dawmode
+     ├─ nixdaw-latency-check, nixdaw-latency-report
+     ├─ nixdaw-latency-tray (icon next to the clock) modules/tray.nix
+     ├─ daw-os-install (live ISO only)              hosts/iso.nix
+     └─ impossible-vm (flake package, not installed)</pre></details>
+    <details class="tree"><summary>Repository tree</summary><pre>Nix-DAW-OS/
+├─ nixdaw/                     the working system
+│  ├─ flake.nix, flake.lock    3 systems, extra packages, kernel dev shell
+│  ├─ profile.json             the user's settings
+│  ├─ VERSION                  builder version (1.3.2)
+│  ├─ lib/
+│  │  ├─ profile.nix           defaults and checks for profile.json
+│  │  ├─ looks.json            fonts and cursors that can be chosen
+│  │  └─ outside-file.nix      files Nix knows by checksum only
+│  ├─ modules/                 12 NixOS modules (see the system tree)
+│  ├─ hosts/                   iso.nix, test.nix, installed.nix
+│  ├─ pkgs/
+│  │  ├─ nixdaw-tuning/        DAW mode, latency and DPC checker (Python)
+│  │  ├─ latency-tray/         tray icon (C++, Qt 6)
+│  │  ├─ plugin-installer/     window (C++, Qt 6) and nixdaw-plugins (Python)
+│  │  ├─ daw-os-install/       disk installer (Python)
+│  │  ├─ branding/             draws boot, splash, wallpaper and logo art
+│  │  ├─ win11-look/           Plasma global theme and taskbar layout
+│  │  ├─ icons/                daw-os.zip, daw-os-glass.zip
+│  │  ├─ kmod-nixdaw/          example kernel module (C)
+│  │  └─ selawik.nix, impossible-vm.nix
+│  ├─ tools/studio/            ISO DAW Builder: Python server, one HTML page
+│  ├─ installer/               installs the builder: linux/, windows/ (WSL)
+│  ├─ scripts/                 build, test, release, packaging
+│  ├─ tests/                   boot test, install test, ASIO probe
+│  ├─ branding/, payload/      your pictures and Windows programs
+│  ├─ patches/                 impossiblesdk-wine.patch (for the SDK)
+│  └─ docs/                    guides 01 to 08, hardware checklist
+├─ docs/                       design of a larger system (NT layer), not built
+├─ reference/                  Impossible OS and SDK PDFs, WSL guides
+├─ site/                       web page about DAW-OS
+├─ DAW OS icons/, logo/, backgrounds/   artwork
+├─ todo/, report.md            work log and open items
+├─ development-prompt*.md      briefs for an AI coding agent
+├─ README.md, ARCHITECTURE.md, CHANGELOG.md, features.md
+└─ .github/workflows/check.yml tests and system evaluation on GitHub</pre></details>
+    <details class="tree"><summary>Build pipeline</summary><pre>INPUTS
+flake.lock           nixpkgs 26.11, theme SDK, base16.nix, fromYaml
+profile.json         checked and completed by lib/profile.nix
+branding/, payload/  your pictures and Windows programs (tracked by git)
+plug-in installers   not in git: added to the Nix store by checksum
+
+EVALUATION (flake.nix)
+nixosSystem( ./modules + one host )
+├─ iso        hosts/iso.nix
+├─ iso-test   hosts/iso.nix + hosts/test.nix   (never publish)
+└─ installed  hosts/installed.nix
+
+EXPORT (tools/studio/pipeline.py export)
+ 1 preflight       Nix present, enough disk space, folder writable
+ 2 save            git add, so the flake can see new files
+ 3 check           evaluate the configuration
+ 4 store plug-ins  nix-store --add-fixed sha256
+ 5 build           packages from the binary cache; squashfs zstd
+                   (level 19 = release, level 3 = fast); ISO image
+ 6 boot test       tests/smoke.py in QEMU: full | quick | none
+                   a failure stops the export unless overridden
+ 7 publish         copy to .part, fsync, re-read the SHA-256, rename
+ 8 record          &lt;iso&gt;.sha256, &lt;iso&gt;.json, entry in .studio/history
+
+Without the builder:  scripts/build-iso.sh   (no boot test)</pre></details>
+    <details class="tree"><summary>Boot and install chain</summary><pre>LIVE ISO                                                    hosts/iso.nix
+firmware
+├─ UEFI -&gt; GRUB menu (brand theme)
+└─ BIOS -&gt; isolinux menu (brand picture)
+     └─ kernel + initrd -&gt; splash with your logo
+          └─ systemd (includes nixdaw-dawmode.service)
+               └─ Plasma Login Manager signs in user "nixos"
+                    └─ Plasma desktop
+                         ├─ tray: Latency Checker icon
+                         └─ first-start Windows installs, if chosen
+
+INSTALL                                            pkgs/daw-os-install/
+sudo daw-os-install
+├─ ask: disk, user, host name, password, time zone, keyboard
+├─ confirm: type the disk's name (at least 32 GiB, not in use)
+├─ 1 partition (GPT): UEFI 1 GiB "BOOT" | BIOS 1 MiB for GRUB; rest Btrfs
+├─ 2 copy the flake to /etc/nixos, write profile.json,
+│     hosts/hardware-configuration.nix and hosts/local.nix, git commit
+├─ 3 copy the nixpkgs source, run nixos-install --flake ...#installed
+├─ 4 set the password (yescrypt) in /etc/shadow
+└─ 5 check that the boot loader was written
+
+INSTALLED SYSTEM                                      hosts/installed.nix
+UEFI: systemd-boot, 10 versions, 3 boot attempts for a new one
+└─ start ends in emergency mode -&gt; forced restart after 20 s
+     └─ after 3 failures the earlier version starts
+BIOS: GRUB, 10 versions, no automatic return</pre></details>
+    <details class="tree"><summary>Kernel and low-latency tuning</summary><pre>profile.kernel
+├─ default   NixOS kernel (6.18 LTS)
+├─ latest    newest NixOS kernel (7.3), ZFS off
+└─ realtime  default kernel rebuilt with PREEMPT_RT, ZFS off
+out-of-tree: nixdaw.ko -&gt; /proc/nixdaw (example; nix develop .#kernel)
+in-tree:     ntsync -&gt; /dev/ntsync (used by Wine 11)
+
+FIFO 95  ceiling for group audio; cyclictest measures here
+FIFO 90  sound, USB and FireWire interrupt threads (DAW mode)
+FIFO 88  PipeWire
+FIFO 83  WineASIO audio thread</pre></details>
+    <details class="tree"><summary>Audio stack and DAW mode</summary><pre>PROGRAMS
+├─ Linux DAWs      profile.audio.daws (default: Ardour)
+├─ Linux plug-ins  default: LSP, Calf, Surge XT, x42, Dragonfly; host: Carla
+└─ Windows
+     ├─ DAW under Wine  -&gt;  WineASIO  -&gt;  JACK interface
+     └─ VST plug-in     -&gt;  yabridge  -&gt;  Linux DAW
+
+SOUND SERVER (profile.audio.server)
+├─ pipewire (default)
+│    offers JACK, ALSA (64 and 32 bit) and PulseAudio interfaces
+│    48000 Hz, 128 frames = 2.7 ms per buffer (allowed: 32 to 2048)
+└─ jack2
+     jackd -R -P80 -dalsa -dhw:0 -r48000 -p128 -n2
+     owns the card; ordinary desktop programs have no sound
+
+KERNEL
+└─ ALSA drivers -&gt; PCI, USB, FireWire cards   (FFADO for older FireWire)
+
+nixdaw-dawmode.service, checks every 2 s
+active = mode "on"
+         or mode "auto" and (tuning.power = maximum or a DAW is running)
+├─ active
+│   ├─ all cores: "performance" governor and energy preference
+│   ├─ NMI watchdog off
+│   ├─ /dev/cpu_dma_latency held at 10 µs (light sleep only)
+│   └─ sound, USB, FireWire interrupt threads -&gt; SCHED_FIFO 90
+└─ not active: every saved value is restored
+
+DAWs known by program name: REAPER, FL Studio, Ableton Live, Cubase,
+Nuendo, Ardour, plus tuning.extraDaws
+control: nixdaw-dawmode status | on | off | auto</pre></details>
+    <details class="tree"><summary>Latency tools and tray</summary><pre>MEASURE                                              pkgs/nixdaw-tuning/
+"Latency Checker" menu entry -&gt; nixdaw-latency-report (30 s)
+└─ sudo nixdaw-latency-check --json        only this step runs as root
+     ├─ /proc/interrupts, /proc/softirqs     rates per second
+     ├─ dpc.py: private ftrace instance      irq_handler_*, softirq_*
+     │    -&gt; DPCs per thread, cause (driver or thread), longest DPC
+     ├─ cyclictest, priority 95, all cores   wake-up times (runs after)
+     ├─ pw-metadata, pw-top                  buffer size, rate, dropouts
+     └─ /proc/asound hw_params               open sound card streams
+
+JUDGE      worst = longer of wake-up time and DPC time
+├─ too slow   any dropout, or worst &gt;= one buffer period
+├─ tight      worst &gt;= half a period
+└─ fine
+
+REPORT     ~/latency-reports/&lt;date&gt;.json and .html, with advice
+
+TRAY       pkgs/latency-tray (C++, Qt 6), if tray.latencyChecker
+├─ softirq and interrupt rates now
+├─ last verdict, thread and driver with the most DPCs
+└─ Check latency now | Open last report | Quit</pre></details>
+    <details class="tree"><summary>Desktop, branding and Windows programs</summary><pre>DESKTOP                                              modules/desktop.nix
+Plasma Login Manager -&gt; KDE Plasma 6 (no Qt 5 integration)
+├─ global theme org.nixdaw.win11                     pkgs/win11-look
+│    taskbar position, size, floating, centred, pinned apps
+│    Start button, tray, clock, show desktop, wallpaper
+├─ Task Manager on Ctrl+Shift+Esc
+└─ Plasma start timeout raised from 40 s to 300 s
+
+LOOK                                                 modules/theme.nix
+├─ colours: Breeze, or 16 of your own through nixos-theme-sdk
+├─ icons: daw-os-glass (default) | daw-os | fluent | imported zip
+└─ fonts (Inter, Cascadia Code by default), cursor, terminal opacity
+
+BRANDING                                             modules/branding.nix
+├─ name, version, os-release, About page
+└─ boot menu pictures, splash logo, wallpaper
+     drawn from your accent colour, or replaced by files in branding/
+
+WINDOWS PROGRAMS (windows.enable)                    modules/windows.nix
+├─ Wine 11 with NTSYNC, prefix ~/.wine; .exe files run directly
+├─ WineASIO -&gt; JACK interface; Selawik font
+├─ yabridge (windows.vstBridge) with its own Wine, prefix ~/.wine-vst
+├─ payload/*.exe -&gt; Start menu entries (profile.apps)
+└─ plug-in installers                                pkgs/plugin-installer
+     nixdaw-plugins list | install | sync | first-start
+     recognises MSI, Inno, NSIS, WiX Burn, Advanced, InstallShield
+     first sign-in: runs the chosen ones unattended, fetches Windows
+     parts (needs internet), logs to ~/.local/share/nixdaw/</pre></details>
+    <details class="tree"><summary>ISO builder (DAW-OS Studio)</summary><pre>BROWSER   tools/studio/static/index.html (one file, nothing from outside)
+Overview, Name and look, Icons and theme, Kernel and power, Audio,
+Desktop, Windows programs, Linux programs, Maintain, Export
+   │ HTTP on 127.0.0.1:8642, random token, Host and Origin checked
+   ▼
+SERVER    studio.py (Python standard library only)
+├─ Project   profile.json; uploads into payload/ and branding/
+│            rules.py repeats the rules of lib/profile.nix
+├─ Job       one build or check at a time, progress lines, cancel
+└─ API (main routes)
+     GET   /api/state  /api/job  /api/packages?q=  /api/settings.zip
+     PUT   /api/profile
+     POST  /api/payload  /api/plugins  /api/icons  /api/import
+     POST  /api/check  /api/preview  /api/export
+     POST  /api/update  /api/update/keep|discard  /api/restore  /api/clean
+   │ argument lists, never a shell string
+   ▼
+WORKERS
+├─ pipeline.py  check, preview, export, update, keep, discard, clean
+├─ packages.py  search in the package list of the pinned release
+├─ history.py   earlier builds: profile.json + flake.lock
+├─ share.py     settings zip (without plug-in installers)
+└─ icons.py     checks and tidies imported icon zips
+
+DELIVERY  scripts/package-builder.sh -&gt; iso-daw-builder-&lt;version&gt;.zip
+├─ installer/windows/  uses WSL and Nix, asks before installing them
+└─ installer/linux/</pre></details>
+    <details class="tree"><summary>Tests and verification status</summary><pre>TEST LAYERS
+├─ unit tests        builder, tuning, installer, plug-in tool, tray
+├─ evaluation        scripts/check-systems.sh, 10 configuration variants
+├─ boot test         tests/smoke.py in QEMU: full or --quick, UEFI or BIOS
+├─ install test      tests/install_test.py, empty virtual disk
+├─ first-start test  scripts/test-first-start.sh
+└─ release gate      scripts/release.sh: tests, boots, signature, software list
+CI  .github/workflows/check.yml
+    each push: unit, Windows installer script, evaluation
+    weekly and manual: boot test, first-start installs</pre></details>
+    <details class="tree"><summary>Extension points and research directions</summary><pre>NEW SETTING
+lib/profile.nix (default + rule)
+  -&gt; module that honours it
+  -&gt; tools/studio/rules.py (same rule)
+  -&gt; tools/studio/static/index.html (control)
+  -&gt; test -&gt; nixdaw/docs/04-iso-builder.md
+
+OTHER CHANGES
+├─ system feature     new file in modules/, listed in modules/default.nix
+├─ own program        pkgs/&lt;name&gt;/, called from a module or flake.nix
+├─ DAW to detect      tuning.extraDaws, or DAWS in dawmode.py
+├─ tray tool          modules/tray.nix, profile.tray, builder tick box
+├─ kernel code        pkgs/kmod-nixdaw as example; nix develop .#kernel
+└─ boot check         tests/smoke.py</pre></details>
   </section>
 
   <section id="tested">
@@ -297,9 +766,14 @@ Nix-DAW-OS/nixdaw/installer/linux/install.sh
 
   <footer>
     <p>DAW-OS is not affiliated with or endorsed by Microsoft, Image-Line, Ableton, Steinberg, Cockos or the NixOS Foundation. Product names belong to their owners. No commercial DAW and no Microsoft artwork or fonts are included.</p>
-    <p>Screenshots come from DAW-OS running in an emulator. Colour schemes are from tinted-theming (MIT), except the two by DAW-OS. Page set in Archivo, under the SIL Open Font License.</p>
+    <p>Desktop screenshots come from DAW-OS running in an emulator. Colour schemes are from tinted-theming (MIT), except the two by DAW-OS. Page set in Archivo, under the SIL Open Font License.</p>
   </footer>
 </main>
+
+<dialog id="zoom" aria-label="Screenshot at full size">
+  <img alt="">
+  <form method="dialog"><p></p><button>Close</button></form>
+</dialog>
 
 <script>
   "use strict";
@@ -327,8 +801,26 @@ Nix-DAW-OS/nixdaw/installer/linux/install.sh
   draw();
   document.fonts?.ready.then(draw);
 
-  for (const input of document.querySelectorAll("input[name=set]"))
-    input.onchange = () => { for (const image of document.querySelectorAll("[data-set]")) image.toggleAttribute("data-off", image.dataset.set !== input.value); };
+  // Both icon switches show the same pack.
+  const packs = document.querySelectorAll("input[data-pack]");
+  for (const input of packs)
+    input.onchange = () => {
+      for (const image of document.querySelectorAll("[data-set]")) image.toggleAttribute("data-off", image.dataset.set !== input.value);
+      for (const other of packs) if (other.value === input.value) other.checked = true;
+    };
+
+  for (const input of document.querySelectorAll("input[name=family]"))
+    input.onchange = () => { for (const grid of document.querySelectorAll("[data-family]")) grid.hidden = grid.dataset.family !== input.value; };
+
+  const zoom = document.getElementById("zoom");
+  for (const button of document.querySelectorAll(".shot"))
+    button.onclick = () => {
+      const small = button.querySelector("img"), big = zoom.querySelector("img");
+      big.src = small.src; big.alt = small.alt;
+      zoom.querySelector("p").textContent = button.parentElement.querySelector("figcaption").textContent.replace(" Select it to see the whole picture.", "");
+      zoom.showModal();
+    };
+  zoom.onclick = (event) => { if (event.target === zoom) zoom.close(); };
 
   const frames = document.getElementById("frames"), rate = document.getElementById("rate");
   frames.onchange = rate.onchange = () => { document.getElementById("ms").textContent = `${(1000 * frames.value / rate.value).toFixed(1)} ms`; };

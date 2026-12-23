@@ -84,7 +84,7 @@ Open **Icons and theme** in the builder to change how the desktop looks. The pre
 - **Your own icons:** import a `.zip`. A complete icon pack for Linux works, and so do loose `.svg` and `.png` pictures: `folder.svg` replaces the folder icon, and the rest stays DAW-OS.
 - **Colours:** pick one of 28 schemes, set all 16 colours yourself, take them from a picture, or open a base16 file. The page warns when text is hard to read.
 - **The rest:** fonts, mouse pointer, terminal, and the place, height and transparency of the taskbar.
-- **Glass effect:** the taskbar, Start menu, menus and notifications bend and blur what is behind them. Off, subtle, standard or strong; it needs a graphics driver.
+- **Glass effect:** the taskbar, Start menu, menus and notifications bend and blur what is behind them. Off, subtle, standard or strong, with sliders for optics and blur; it needs a graphics driver.
 
 ![The glass icons on the left and the dark icons on the right](site/img/icons.jpg)
 

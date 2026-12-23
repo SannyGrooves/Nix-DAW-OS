@@ -60,12 +60,15 @@ glass() { # name, changes to profile.json as Python, what is wanted
       names = map (p: p.pname or p.name) c.environment.systemPackages;
       has = n: if builtins.elem n names then "1" else "0";
     in
-    "effect=${has "liquid-glass-kwin"} style=${c.daw.plasmaTheme} source=${if (c.environment.etc."nixdaw/inputs".source.entries or { }) ? liquid-glass then "1" else "0"}"')
+    "effect=${has "liquid-glass-kwin"} style=${c.daw.plasmaTheme} source=${if (c.environment.etc."nixdaw/inputs".source.entries or { }) ? liquid-glass then "1" else "0"} ${
+      builtins.concatStringsSep " " (builtins.filter (l: builtins.isString l && builtins.match "(BlurStrength|Refraction)=.*" l != null)
+        (builtins.split "\n" (c.environment.etc."xdg/kwinrc".text or "")))}"')
   [ "$got" = "$3" ] || { echo "FAILED  $1: $got"; return 1; }
   echo "ok      $1: $got"
 }
-glass clear "pass" "effect=0 style=default source=0"
-glass glass "p['theme']['glassEffect'] = 'standard'" "effect=1 style=liquid-glass source=1"
+glass clear "pass" "effect=0 style=default source=0 "
+glass glass "p['theme']['glassEffect'] = 'standard'" "effect=1 style=liquid-glass source=1 BlurStrength=3 Refraction=160"
+glass glass-sliders "p['theme'].update(glassEffect='standard', glassOptics=70, glassBlur=9)" "effect=1 style=liquid-glass source=1 BlurStrength=9 Refraction=70"
 try glass-theme installed "p['theme'] = {'mode': 'light', 'accent': '#89B4FA', 'colors': $colours, 'glassEffect': 'strong'}"
 try old-profile installed "del p['fileManager']; p['taskbar']['pinned'][0] = 'org.kde.dolphin'"
 try dutch installed "p['locale'].update(language='nl_NL', keyboard='us:intl')"

@@ -25,7 +25,7 @@ DEFAULTS = {
     "theme": {
         "mode": "dark", "accent": "#0078D4", "colors": [], "font": "Inter", "fontSize": 10, "mono": "Cascadia Code", "monoSize": 10,
         "cursor": "breeze_cursors", "cursorSize": 24, "terminalOpacity": 100,
-        "panelPosition": "bottom", "panelSize": "normal", "panelFloating": False, "panelCentred": True, "panelOpacity": "adaptive", "glassEffect": "off",
+        "panelPosition": "bottom", "panelSize": "normal", "panelFloating": False, "panelCentred": True, "panelOpacity": "adaptive", "glassEffect": "off", "glassOptics": None, "glassBlur": None,
     },
     "icons": {"set": "daw-os-glass", "theme": "", "sha256": ""},
     "locale": {"timeZone": "Europe/Amsterdam", "language": "en_US", "keyboard": "us"},
@@ -69,6 +69,10 @@ def switch(value):
 def number(low, high):
     ok = lambda value: type(value) is int and low <= value <= high
     return lambda value: None if ok(value) else f"a whole number from {low} to {high}"
+
+
+def optional(rule):
+    return lambda value: None if value is None else rule(value)
 
 
 def names(pattern, message, most=200):
@@ -161,6 +165,8 @@ RULES = {
     "theme.panelCentred": switch,
     "theme.panelOpacity": one_of("adaptive", "opaque", "translucent"),
     "theme.glassEffect": one_of("off", "subtle", "standard", "strong"),
+    "theme.glassOptics": optional(number(0, 300)),
+    "theme.glassBlur": optional(number(1, 15)),
     "icons.set": one_of("daw-os", "daw-os-glass", "fluent", "import"),
     "icons.theme": text(r"([A-Za-z0-9][A-Za-z0-9._-]{0,63})?", "import the icons instead"),
     "icons.sha256": text(r"([0-9a-f]{64})?", "import the icons instead"),

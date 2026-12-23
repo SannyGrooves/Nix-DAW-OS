@@ -181,7 +181,9 @@ in
       programs.liquid-glass = {
         enable = true;
         strength = t.glassEffect;
-      };
+      }
+      // lib.optionalAttrs (t.glassOptics != null) { refraction = t.glassOptics; }
+      // lib.optionalAttrs (t.glassBlur != null) { blur = t.glassBlur; };
     }
   ];
 

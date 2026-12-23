@@ -24,6 +24,12 @@
     flake = false;
   };
 
+  # The RustyFiles file manager. Fetched only when profile.json chooses it.
+  inputs.rustyfiles = {
+    url = "https://github.com/SannyGrooves/NixOS-rustyfiles/archive/df25452068a19d81294b2480a917ba537474613b.tar.gz";
+    flake = false;
+  };
+
   outputs =
     { self, nixpkgs, ... }:
     let
@@ -71,11 +77,7 @@
         kmod-nixdaw = installed.boot.kernelPackages.callPackage ./pkgs/kmod-nixdaw { };
         impossible-vm = pkgs.callPackage ./pkgs/impossible-vm.nix { };
         latency-tray = pkgs.callPackage ./pkgs/latency-tray { };
-        rustyfiles = pkgs.callPackage ./pkgs/rustyfiles { };
-        rustyfiles-bridge = pkgs.callPackage ./pkgs/rustyfiles/bridge.nix {
-          rustyfiles = pkgs.callPackage ./pkgs/rustyfiles { };
-          inherit (pkgs.kdePackages) dolphin;
-        };
+        rustyfiles = pkgs.callPackage "${self.inputs.rustyfiles}/nix/package.nix" { };
         ovmf = pkgs.OVMF.fd;
         qemu = pkgs.qemu_kvm;
       };

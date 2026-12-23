@@ -5,8 +5,8 @@
 - KDE Plasma 6 with a centred Start button and taskbar, your logo on the Start button, and your wallpaper.
 - Dark or light mode and an accent colour.
 - Fluent icons, Inter and Cascadia Code fonts.
-- rustyfiles 1.3.3 is the default file manager: taskbar, folders, `Meta+E` and **Show in folder**. The builder can choose Dolphin instead.
 - `Meta+E`, `Meta+I`, `Meta+Shift+S` and `Ctrl+Shift+Esc` open the Windows 11 equivalents (checked in the emulator).
+- RustyFiles or Dolphin opens folders, chosen in the builder. Dolphin is always installed.
 - No Microsoft artwork, icons, logos or fonts.
 
 ## How it is built
@@ -14,9 +14,9 @@
 | Part | File |
 | --- | --- |
 | Plasma, fonts, colours, shortcuts | `nixdaw/modules/desktop.nix` |
+| File manager, its key and its defaults | `nixdaw/modules/file-manager.nix` |
 | Panel layout and global theme | `nixdaw/pkgs/win11-look/default.nix` |
 | Wallpaper and logo | `nixdaw/pkgs/branding/default.nix` |
-| File manager | `nixdaw/modules/files.nix`, `nixdaw/pkgs/rustyfiles/` |
 
 These are system defaults, so a user's own settings win. Details and the key table: [guide 06](../nixdaw/docs/06-desktop.md).
 

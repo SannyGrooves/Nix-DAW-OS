@@ -60,7 +60,7 @@ Both DAW-OS sets have a theme for light and for dark desktops, and both are alwa
 | Windows 11 | Here | Keys | Checked |
 |---|---|---|---|
 | Start menu and search | Application menu with search | `Meta` | emulator |
-| File Explorer | rustyfiles, or [Dolphin](#file-manager) | `Meta+E` | emulator |
+| File Explorer | RustyFiles, or Dolphin: [your choice](#file-manager) | `Meta+E` | emulator |
 | Task Manager | System Monitor | `Ctrl+Shift+Esc` | emulator |
 | Settings | System Settings | `Meta+I` | emulator |
 | Snipping Tool | Spectacle | `Meta+Shift+S` | emulator |
@@ -79,32 +79,34 @@ The menu also lists **Discover**, KDE's software store. It does not install Nix 
 
 ## File manager
 
-`fileManager` in `profile.json`, or **Desktop, File manager** in the builder.
+Folders open in [RustyFiles](https://github.com/SannyGrooves/NixOS-rustyfiles), set to look like Windows Explorer. KDE's Dolphin is always installed as well. Choose between them in the builder, under "File manager", or with `"fileManager": "rustyfiles"` or `"dolphin"` in `profile.json`. With `"dolphin"`, RustyFiles is not on the image.
 
-- **`rustyfiles`** (default): [rustyfiles](https://github.com/gelenmedya/rustyfiles) 1.3.3, MIT licence. It is on the taskbar and opens folders, `Meta+E`, and **Show in folder** from the browser and other programs. Dolphin stays in the menu, and still opens places that are not on this computer (`trash:/`, `smb://`) when a program asks to show them.
-- **`dolphin`**: Plasma as it comes. rustyfiles is not built.
+The choice decides what `xdg-open` and other programs open folders with, what `Meta+E` starts, and which of the two is on the taskbar. If you took the file manager off the taskbar in the builder, it stays off. A `profile.json` from before this setting gets RustyFiles and keeps its own taskbar.
 
-What to know about rustyfiles on DAW-OS:
+**Switch on a running system**, for your own account only:
 
-- Its makers call the Linux version experimental, and it is written for Windows first. Some of its Windows features are missing on Linux.
-- **It cannot drag files on Linux.** Its code for that is written for Windows and does nothing here, so you cannot drag a file onto a folder or a sample into a DAW. For that, use Dolphin from the menu, or the DAW's own file browser.
-- NixOS has no package of it, so it is **compiled on the computer that builds the ISO** (`pkgs/rustyfiles`). That happens once; later builds reuse it until NixOS or the version changes.
-- It does not update itself. A new version comes with a new ISO, after changing `version`, `rev` and the two hashes in `pkgs/rustyfiles/default.nix`.
-- Three of its libraries need two features of Rust 1.100. NixOS 26.11 has Rust 1.99, where these are switched off; the package switches them on for those three libraries. This stops by itself once NixOS has 1.100.
-- Network shares inside rustyfiles need GVfs, which DAW-OS does not run. Open them with Dolphin.
-- It uses no audio library. Sitting idle it took about 0.5% of one processor core and 180 MB of memory, measured on a virtual screen.
+1. Folders: run `xdg-mime default org.kde.dolphin.desktop inode/directory`, or choose Dolphin in System Settings, Default Applications, File manager. For RustyFiles the name is `com.rustyfiles.linux.desktop`. "Show in folder" in other programs follows this choice.
+2. `Meta+E`: in System Settings, Keyboard, Shortcuts, remove it from one program and give it to the other.
+3. Taskbar: right-click the icon to unpin it, then pin the other one from the application menu.
+
+To go back to what the system came with, remove the `inode/directory` lines from `~/.config/mimeapps.list`.
+
+DAW-OS sets the Explorer look, the desktop's own icons, and that nothing keeps running after the last window closes, in `/etc/xdg/rustyfiles/settings.toml`. RustyFiles only reads that file. What you change yourself is kept in `~/.config/rustyfiles/settings.toml` and wins.
+
+What to know about RustyFiles:
+
+- Its makers call the Linux version experimental, and it is written for Windows first.
+- **It cannot drag files on Linux yet**, so you cannot drag a sample into a DAW. Files that you copy in it cannot be pasted in other programs. Use Dolphin for both.
+- NixOS has no package of it, so it is **compiled on the computer that builds the ISO**. That took 16 minutes on four processor cores with 8 GB of memory. Later builds reuse it until NixOS or RustyFiles changes.
+- A new version comes with a new ISO, after changing the address of `rustyfiles` in `nixdaw/flake.nix` and running `nix flake update rustyfiles`.
+- Network shares inside RustyFiles need GVfs, which DAW-OS does not run. Open them with Dolphin.
 - The taskbar pin is set at a user's first sign-in. On a system that is already installed, pin it yourself.
-- The Start menu's **Favorites** still lists Dolphin. Right-click rustyfiles under All Applications to add it there.
-
-How far it is tested:
-
-- In an emulator without graphics acceleration only, **not on real hardware**. There a rustyfiles window took 30 to 50 seconds to open, and a Dolphin window 15 to 35.
-- The boot test there opens a folder, uses **Show in folder** and presses `Meta+E`. All three opened rustyfiles.
-- KWin, the window manager, crashed once in the emulator while rustyfiles opened a folder. It did not happen again in later tries, and the cause is not known.
+- The Start menu's **Favorites** still lists Dolphin. Right-click RustyFiles under All Applications to add it there.
+- It was tested in an emulator, **not on real hardware**.
 
 ## Change it
 
-- **Pinned apps, language, keyboard, time zone:** pages in the builder, or `taskbar` and `locale` in `profile.json`.
+- **File manager, pinned apps, language, keyboard, time zone:** pages in the builder, or `fileManager`, `taskbar` and `locale` in `profile.json`.
 - **Shortcuts:** Plasma ignores a system-wide shortcut file in `/etc/xdg`. Add keys to the application's `.desktop` entry, as `taskManagerKey` in `modules/desktop.nix` does, or set them per user in System Settings.
 - **Wallpaper, logo and Start button:** use the ISO DAW Builder (`scripts/studio.sh`) or put the files in `branding/` ([guide 04](04-iso-builder.md#branding)). Use pictures you have the right to share.
 

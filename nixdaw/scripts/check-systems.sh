@@ -36,13 +36,13 @@ files() { # name, changes to profile.json as Python, what is wanted
       names = map (p: p.pname or p.name) c.environment.systemPackages;
       has = n: if builtins.elem n names then "1" else "0";
     in
-    "${toString (c.xdg.mime.defaultApplications."inode/directory" or "plasma")} program=${has "rustyfiles"} bridge=${has "nixdaw-rustyfiles-bridge"} keys=${has "nixdaw-file-manager-key"} pin=${builtins.head c.daw.taskbarPins}"')
+    "${toString (c.xdg.mime.defaultApplications."inode/directory" or "plasma")} program=${has "rustyfiles"} keys=${has "nixdaw-file-manager-keys"} pin=${builtins.head c.daw.taskbarPins}"')
   [ "$got" = "$3" ] || { echo "FAILED  $1: $got"; return 1; }
   echo "ok      $1: $got"
 }
 
-files rustyfiles "pass" "com.rustyfiles.linux.desktop program=1 bridge=1 keys=1 pin=com.rustyfiles.linux"
-files dolphin "p['fileManager'] = 'dolphin'" "plasma program=0 bridge=0 keys=0 pin=org.kde.dolphin"
+files rustyfiles "pass" "com.rustyfiles.linux.desktop program=1 keys=1 pin=com.rustyfiles.linux"
+files dolphin "p['fileManager'] = 'dolphin'" "org.kde.dolphin.desktop program=0 keys=0 pin=org.kde.dolphin"
 try live iso "pass"
 try test iso-test "pass"
 try installed installed "pass"
@@ -60,13 +60,14 @@ glass() { # name, changes to profile.json as Python, what is wanted
       names = map (p: p.pname or p.name) c.environment.systemPackages;
       has = n: if builtins.elem n names then "1" else "0";
     in
-    "effect=${has "liquid-glass-kwin"} style=${c.daw.plasmaTheme} source=${if c.environment.etc ? "nixdaw/inputs" then "1" else "0"}"')
+    "effect=${has "liquid-glass-kwin"} style=${c.daw.plasmaTheme} source=${if (c.environment.etc."nixdaw/inputs".source.entries or { }) ? liquid-glass then "1" else "0"}"')
   [ "$got" = "$3" ] || { echo "FAILED  $1: $got"; return 1; }
   echo "ok      $1: $got"
 }
 glass clear "pass" "effect=0 style=default source=0"
 glass glass "p['theme']['glassEffect'] = 'standard'" "effect=1 style=liquid-glass source=1"
 try glass-theme installed "p['theme'] = {'mode': 'light', 'accent': '#89B4FA', 'colors': $colours, 'glassEffect': 'strong'}"
+try old-profile installed "del p['fileManager']; p['taskbar']['pinned'][0] = 'org.kde.dolphin'"
 try dutch installed "p['locale'].update(language='nl_NL', keyboard='us:intl')"
 try latest installed "p['kernel'] = 'latest'"
 try realtime installed "p['kernel'] = 'realtime'"

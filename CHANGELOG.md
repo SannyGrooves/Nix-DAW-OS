@@ -12,11 +12,11 @@ Not released yet. The first version that is meant for other people.
 - A choice between PipeWire and the JACK server `jack2`; more audio tools and plug-ins; FFmpeg with the usual codecs.
 - Firmware, processor microcode, Bluetooth, 32-bit graphics, firmware updates and automatic clean-up on an installed system.
 - Time zone, language, keyboard and pinned programs are settings.
-- rustyfiles is the file manager, with `Meta+E`, folders and **Show in folder**; Dolphin is a choice in the builder. rustyfiles cannot drag files on Linux, so Dolphin stays installed.
 - `scripts/release.sh` makes a signed release with a list of all software and licences.
 - Windows plug-ins in bulk: add many `.exe` and `.msi` installers to the ISO at once, and install them one after another on DAW-OS (builder 1.1.0).
 - Icons and theme editor: DAW-OS glass icons (standard) or dark icons, your own icons from a `.zip`, 28 colour schemes, all 16 colours, fonts, mouse pointer, terminal and taskbar, with a preview (builder 1.3.0).
 - Glass effect: the taskbar, menus and popups can look like glass, in three strengths. Off unless you choose it (builder 1.4.0).
+- Folders open in RustyFiles, with the look of Windows Explorer. Choose KDE's Dolphin instead in the builder; it is always installed, so you can also switch later. RustyFiles cannot drag files on Linux yet.
 - Wallpapers, logos and both icon packs are in the repository.
 - Windows programs that install by themselves: choose installers in the builder, and DAW-OS runs them without questions at the first sign-in. It recognises six kinds of installer, takes your own switches for others, and can fetch Windows parts such as Visual C++ (builder 1.2.0).
 

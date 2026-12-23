@@ -470,8 +470,9 @@
     </div>
     <div class="card">
       <h3>File manager</h3>
-      <label>Opens folders, Win+E and “Show in folder”<select data-key="fileManager"><option value="rustyfiles">rustyfiles</option><option value="dolphin">Dolphin, which comes with Plasma</option></select></label>
-      <p class="hint" data-when="fileManager=rustyfiles">NixOS has no ready-made rustyfiles, so the first build compiles it, which can take half an hour or more. Its makers call the Linux version experimental. Dolphin stays in the menu.</p>
+      <label>Folders open in<select data-key="fileManager"><option value="rustyfiles">RustyFiles: looks like Windows Explorer</option><option value="dolphin">Dolphin: KDE's own</option></select></label>
+      <p class="hint">Meta+E starts it too. Dolphin is always installed.</p>
+      <p class="hint" data-when="fileManager=rustyfiles">The first build compiles RustyFiles, which can take half an hour or more. Its makers call the Linux version experimental, and it cannot drag files yet.</p>
     </div>
     <div class="card">
       <h3>Pinned to the taskbar</h3>
@@ -1447,17 +1448,17 @@ tabs.forEach((tab, i) => {
   };
 });
 
-$("settings").addEventListener("input", (event) => { if (event.target.dataset.key || event.target.closest("[data-set]")) touched(); });
-// Another file manager takes the old one's place on the taskbar.
-const FILE_MANAGER_PINS = { rustyfiles: "com.rustyfiles.linux", dolphin: "org.kde.dolphin" };
+/* The file manager's place on the taskbar follows the choice. Taken off the taskbar, or both on it: nothing changes. */
+const FOLDERS = { rustyfiles: "com.rustyfiles.linux", dolphin: "org.kde.dolphin" };
 key("fileManager").addEventListener("change", (event) => {
-  const list = lists["taskbar.pinned"], wanted = FILE_MANAGER_PINS[event.target.value];
-  const at = list.indexOf(Object.values(FILE_MANAGER_PINS).find((pin) => pin !== wanted));
-  if (at < 0) return;
-  if (list.includes(wanted)) list.splice(at, 1); else list[at] = wanted;
+  const list = lists["taskbar.pinned"], now = FOLDERS[event.target.value];
+  const at = list.findIndex((name) => name !== now && Object.values(FOLDERS).includes(name));
+  if (at < 0 || list.includes(now)) return;
+  list[at] = now;
   drawList(document.querySelector('[data-list="taskbar.pinned"]'));
   touched();
 });
+$("settings").addEventListener("input", (event) => { if (event.target.dataset.key || event.target.closest("[data-set]")) touched(); });
 window.addEventListener("beforeunload", (event) => { if (dirty() || sending) event.preventDefault(); });
 
 (async function () {

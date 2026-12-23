@@ -3,7 +3,8 @@
 let
   installer = pkgs.callPackage ../pkgs/daw-os-install { inherit (config.system.build) nixos-install nixos-generate-config; };
   inputs =
-    lib.optionals (profile.theme.colors != [ ]) [ "theme-sdk" "base16" "from-yaml" ]
+    lib.optional (profile.fileManager == "rustyfiles") "rustyfiles"
+    ++ lib.optionals (profile.theme.colors != [ ]) [ "theme-sdk" "base16" "from-yaml" ]
     ++ lib.optional (profile.theme.glassEffect != "off") "liquid-glass";
 in
 {
@@ -93,7 +94,7 @@ in
   environment.etc."nixdaw/flake".source = flakeSelf;
   # The NixOS source it was built from, so that the installer does not download it again.
   environment.etc."nixdaw/nixpkgs".source = flakeSelf.inputs.nixpkgs.outPath;
-  # The same for the theme SDK and the glass effect, when the theme needs them.
+  # The same for RustyFiles, the theme SDK and the glass effect, when this system uses them.
   environment.etc."nixdaw/inputs" = lib.mkIf (inputs != [ ]) {
     source = pkgs.linkFarm "nixdaw-inputs" (
       map (name: {

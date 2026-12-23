@@ -9,7 +9,7 @@
     ./tray.nix
     ./windows.nix
     ./desktop.nix
-    ./files.nix
+    ./file-manager.nix
     ./theme.nix
     ./impossible.nix
   ];

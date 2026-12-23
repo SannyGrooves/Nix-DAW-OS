@@ -547,6 +547,9 @@ def main():
         check("the Plasma desktop is on the screen", status == 0 and drawn >= 0.5, f"{drawn:.0%} drawn")
         time.sleep(5 * slow)
         qmp.screenshot(os.path.join(args.out, "desktop.png"))
+        # What the taskbar starts gets its PATH from here.
+        status, out = sh("tr '\\0' '\\n' < /proc/$(pgrep -of 'bin/plasmashell')/environ | grep ^PATH=")
+        check("programs started from the taskbar find the others", "/run/current-system/sw/bin" in out, out[-160:])
 
         pipewire = profile["audio"]["server"] == "pipewire"
         if pipewire:

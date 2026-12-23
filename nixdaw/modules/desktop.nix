@@ -1,6 +1,7 @@
 # Windows 11 style on KDE Plasma 6.
 { config, lib, pkgs, profile, ... }:
 let
+  qtFont = size: "${profile.theme.font},${toString size},-1,5,400,0,0,0,0,0,0,0,0,0,0,1";
   look = pkgs.callPackage ../pkgs/win11-look {
     inherit (config.daw) iconTheme colorScheme;
     inherit (profile.theme) panelPosition panelSize panelFloating panelCentred panelOpacity;
@@ -42,6 +43,7 @@ in
   # computer that is too short: the whole session stops, and the screen stays black.
   systemd.user.services = lib.genAttrs [ "plasma-plasmashell" "plasma-ksplash" ] (_: {
     overrideStrategy = "asDropin";
+    enableDefaultPath = false; # else NixOS replaces the PATH, and programs started from the taskbar find nothing
     serviceConfig.TimeoutStartSec = 300;
   });
 
@@ -61,8 +63,14 @@ in
             [General]
             AccentColor=${accent}
             ColorScheme=${config.daw.colorScheme}
-            font=${profile.theme.font},${toString profile.theme.fontSize},-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+            font=${qtFont profile.theme.fontSize}
+            menuFont=${qtFont profile.theme.fontSize}
+            toolBarFont=${qtFont profile.theme.fontSize}
+            smallestReadableFont=${qtFont (lib.max 7 (profile.theme.fontSize - 2))}
             fixed=${profile.theme.mono},${toString profile.theme.monoSize},-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+
+            [WM]
+            activeFont=${qtFont profile.theme.fontSize}
 
             [KDE]
             LookAndFeelPackage=org.nixdaw.win11

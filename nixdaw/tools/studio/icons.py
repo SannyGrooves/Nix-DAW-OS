@@ -27,7 +27,7 @@ SHOWN = ["folder", "user-home", "user-trash", "drive-harddisk", "computer", "aud
          "preferences-system", "edit-copy", "edit-delete", "document-save", "document-open", "network-wireless", "battery",
          "system-search", "applications-multimedia"]
 SAME = {  # other names for the same thing, for packs that lack the first
-    "system-file-manager": ["org.kde.dolphin"], "utilities-terminal": ["org.kde.konsole", "konsole"], "preferences-system": ["systemsettings"],
+    "system-file-manager": ["org.kde.dolphin", "rustyfiles"], "utilities-terminal": ["org.kde.konsole", "konsole"], "preferences-system": ["systemsettings"],
     "firefox": ["internet-web-browser"], "network-wireless": ["network-wireless-signal-excellent", "network-wireless-100"],
     "battery": ["battery-100", "battery-full"], "system-search": ["plasma-search", "edit-find"], "folder": ["inode-directory"],
 }

@@ -5,6 +5,7 @@ let
     schema = 1;
     name = "daw-os"; # computer name
     kernel = "default"; # default (6.18 LTS) | latest (7.3) | realtime (6.18 + PREEMPT_RT)
+    fileManager = "rustyfiles"; # rustyfiles (built from source) | dolphin (comes with Plasma)
     theme = {
       mode = "dark"; # dark | light
       accent = "#0078D4";
@@ -33,7 +34,7 @@ let
       keyboard = "us"; # an XKB layout, with an optional variant: "us:intl"
     };
     taskbar.pinned = [ # .desktop names, left to right
-      "org.kde.dolphin"
+      "com.rustyfiles.linux"
       "firefox"
       "org.kde.konsole"
       "systemsettings"
@@ -143,6 +144,7 @@ assert check (unknown "" defaults user == [ ]) "unknown key(s): ${toString (unkn
 assert check (p.schema == 1) "schema must be 1";
 assert check (safe p.name && builtins.stringLength p.name <= 16) "name: letters, digits, . _ - only, at most 16";
 assert check (lib.elem p.kernel [ "default" "latest" "realtime" ]) "kernel must be default, latest or realtime";
+assert check (lib.elem p.fileManager [ "rustyfiles" "dolphin" ]) "fileManager must be rustyfiles or dolphin";
 assert check (lib.elem p.theme.mode [ "dark" "light" ]) "theme.mode must be dark or light";
 assert check (builtins.match "#[0-9A-Fa-f]{6}" p.theme.accent != null) "theme.accent must look like #0078D4";
 assert check (builtins.isList p.theme.colors && lib.elem (builtins.length p.theme.colors) [ 0 16 ]

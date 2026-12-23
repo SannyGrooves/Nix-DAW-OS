@@ -21,6 +21,7 @@ DEFAULTS = {
     "schema": 1,
     "name": "daw-os",
     "kernel": "default",
+    "fileManager": "rustyfiles",
     "theme": {
         "mode": "dark", "accent": "#0078D4", "colors": [], "font": "Inter", "fontSize": 10, "mono": "Cascadia Code", "monoSize": 10,
         "cursor": "breeze_cursors", "cursorSize": 24, "terminalOpacity": 100,
@@ -28,7 +29,7 @@ DEFAULTS = {
     },
     "icons": {"set": "daw-os-glass", "theme": "", "sha256": ""},
     "locale": {"timeZone": "Europe/Amsterdam", "language": "en_US", "keyboard": "us"},
-    "taskbar": {"pinned": ["org.kde.dolphin", "firefox", "org.kde.konsole", "systemsettings"]},
+    "taskbar": {"pinned": ["com.rustyfiles.linux", "firefox", "org.kde.konsole", "systemsettings"]},
     "audio": {
         "server": "pipewire", "jackDevice": "hw:0", "rate": 48000, "quantum": 128, "daws": ["ardour"],
         "plugins": ["lsp-plugins", "calf", "surge-xt", "x42-plugins", "dragonfly-reverb"],
@@ -165,6 +166,7 @@ RULES = {
     "schema": one_of(1),
     "name": text(r"[A-Za-z0-9]([A-Za-z0-9-]{0,14}[A-Za-z0-9])?", "letters, digits and - only, at most 16"),
     "kernel": one_of("default", "latest", "realtime"),
+    "fileManager": one_of("rustyfiles", "dolphin"),
     "theme.mode": one_of("dark", "light"),
     "theme.accent": text(r"#[0-9A-Fa-f]{6}", "a colour such as #0078D4"),
     "locale.timeZone": text(r"[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+){0,2}", "a name such as Europe/Amsterdam"),

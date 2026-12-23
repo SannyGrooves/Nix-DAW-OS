@@ -63,6 +63,7 @@ A flake inside a git repository **only sees files that git tracks**. After addin
 | `schema` | `1` | must be `1` |
 | `name` | `"daw-os"` | up to 16 of `A-Z a-z 0-9 . _ -`; used as host name and ISO name |
 | `kernel` | `"default"` | `default` (6.18 LTS), `latest` (7.3), `realtime` (6.18 + PREEMPT_RT, compiled locally) |
+| `fileManager` | `"rustyfiles"` | `rustyfiles` (compiled on your computer), `dolphin` (comes with Plasma): [guide 06](06-desktop.md#file-manager) |
 | `theme.mode` | `"dark"` | `dark`, `light` |
 | `theme.accent` | `"#0078D4"` | `#RRGGBB` |
 | `theme.*`, `icons.*` | | colours, fonts, taskbar and icons: [guide 06](06-desktop.md#icons-and-theme) |

@@ -100,6 +100,14 @@ class Qmp:
         sample = pixels[::97]
         return sum(value > 8 for value in sample) / max(1, len(sample))
 
+    def picture(self, path):
+        """The screen's pixels, three bytes each."""
+        self.cmd("screendump", filename=os.path.abspath(path))
+        with open(path, "rb") as f:
+            pixels = f.read().split(b"\n", 3)[3]
+        os.unlink(path)
+        return pixels
+
     def keys(self, *names):
         self.cmd("send-key", keys=[{"type": "qcode", "data": n} for n in names])
 
@@ -322,7 +330,50 @@ def check_branding(sh, check, brand):
     check("the About page is branded", status == 0)
 
 
-def check_desktop(sh, check, qmp, out_dir, slow):
+def differs(a, b):
+    """The share of the screen that changed between two pictures, from 0 to 1."""
+    spots = range(0, min(len(a), len(b)) - 2, 3 * 211)
+    return sum(a[i:i + 3] != b[i:i + 3] for i in spots) / max(1, len(spots))
+
+
+def window_appears(qmp, out_dir, before, seconds):
+    """Wait until much of the screen is no longer what it was. A running program need not have a window."""
+    scratch = os.path.join(out_dir, "screen.ppm")
+    end = time.time() + seconds
+    while differs(before, qmp.picture(scratch)) < 0.3:
+        if time.time() >= end:
+            return False
+        qmp.keys("shift")  # a screen that locks itself while we wait would hide the window
+        time.sleep(3)
+    return True
+
+
+def check_file_manager(sh, check, qmp, out_dir, slow):
+    """rustyfiles opens folders, and answers "Show in folder"."""
+    _, out = sh("xdg-mime query default inode/directory", 60)
+    check("rustyfiles is the program for folders", "com.rustyfiles.linux.desktop" in out, out.strip())
+    sh("mkdir -p ~/Music/Takes && : > ~/Music/Takes/take1.wav")
+    bus = "org.freedesktop.FileManager1 /org/freedesktop/FileManager1 org.freedesktop.FileManager1"
+    for shot, what, command, argument in (
+        ("files-show-in-folder", "Show in folder", f"busctl --user call {bus} ShowItems ass 1 file://$HOME/Music/Takes/take1.wav ''",
+         "--select /home/nixos/Music/Takes/take1.wav"),
+        ("files-open-folder", "opening a folder", "systemd-run --user --collect --unit=open-folder /run/current-system/sw/bin/xdg-open $HOME/Music",
+         "/home/nixos/Music"),
+    ):
+        check(f"rustyfiles is closed before {what}", sh("pgrep rustyfiles")[0] != 0)
+        time.sleep(3 * slow)  # for the last window to leave the screen
+        bare = qmp.picture(os.path.join(out_dir, "screen.ppm"))
+        sh(command, 120)
+        status, out = sh("for i in $(seq 1 30); do pgrep rustyfiles >/dev/null && break; sleep 2; done; pgrep -a rustyfiles", 100)
+        check(f"{what} starts rustyfiles", status == 0 and argument in out, out.strip())
+        check(f"{what} shows a window", window_appears(qmp, out_dir, bare, 120 * slow))
+        time.sleep(5 * slow)  # for the window to fill
+        qmp.screenshot(os.path.join(out_dir, f"{shot}.png"))
+        check(f"rustyfiles is still open after {what}", sh("pgrep rustyfiles")[0] == 0)
+        sh("pkill rustyfiles; systemctl --user stop open-folder 2>/dev/null; sleep 2; true")
+
+
+def check_desktop(sh, check, qmp, out_dir, slow, file_manager):
     """The About page and the Windows-style shortcuts."""
     sh("systemd-run --user --collect --unit=about /run/current-system/sw/bin/kcmshell6 kcm_about-distro", 60)
     status, _ = sh("for i in $(seq 1 30); do pgrep -f '[k]cm_about-distro' >/dev/null && break; sleep 2; done; pgrep -f '[k]cm_about-distro'", 100)
@@ -333,24 +384,27 @@ def check_desktop(sh, check, qmp, out_dir, slow):
 
     # Windows-style shortcuts, pressed on the virtual keyboard.
     for shot, keys, process in (
-        ("shortcut-explorer", ("meta_l", "e"), "dolphin"),
+        ("shortcut-explorer", ("meta_l", "e"), file_manager),
         ("shortcut-taskmanager", ("ctrl", "shift", "esc"), "plasma-systemmonitor"),
         ("shortcut-settings", ("meta_l", "i"), "systemsettings"),
         ("shortcut-snip", ("meta_l", "shift", "s"), "spectacle"),
     ):
         # A program that is already running would make this check pass without the shortcut.
-        check(f"{process} is closed before its shortcut", sh(f"pgrep -f {process}")[0] != 0)
+        # A file manager is looked up by its own name: the bridge's command line names both.
+        match = process if process == file_manager else f"-f {process}"
+        check(f"{process} is closed before its shortcut", sh(f"pgrep {match}")[0] != 0)
         qmp.keys(*keys)
-        status, _ = sh(f"for i in $(seq 1 30); do pgrep -f {process} >/dev/null && break; sleep 2; done; pgrep -f {process}", 100)
+        status, _ = sh(f"for i in $(seq 1 30); do pgrep {match} >/dev/null && break; sleep 2; done; pgrep {match}", 100)
         check(f"shortcut {'+'.join(keys)} opens {process}", status == 0)
         time.sleep(10 * slow)
         qmp.screenshot(os.path.join(out_dir, f"{shot}.png"))
-        sh(f"pkill -f {process}; true")
+        sh(f"pkill {match}; true")
 
     time.sleep(3 * slow)
     qmp.keys("meta_l")
     time.sleep(10 * slow)
     qmp.screenshot(os.path.join(out_dir, "start-menu.png"))
+    qmp.keys("esc")
 
 
 def check_programs(sh, check, profile):
@@ -435,7 +489,7 @@ DEFAULTS = {
     "windows": {"enable": True, "vstBridge": True, "parts": [], "installLive": True},
     "audio": {"server": "pipewire"},
     "locale": {"timeZone": "Europe/Amsterdam", "language": "en_US", "keyboard": "us"},
-    "taskbar": {"pinned": ["org.kde.dolphin", "firefox", "org.kde.konsole", "systemsettings"]},
+    "taskbar": {"pinned": ["com.rustyfiles.linux", "firefox", "org.kde.konsole", "systemsettings"]},
 }
 
 
@@ -444,6 +498,10 @@ def load_profile(path=None):
     with open(path) as f:
         given = json.load(f)
     merged = {key: {**value, **given.get(key, {})} for key, value in DEFAULTS.items()}
+    merged["fileManager"] = given.get("fileManager", "rustyfiles")
+    if merged["fileManager"] == "dolphin":  # as modules/files.nix does
+        pins = ["org.kde.dolphin" if pin == "com.rustyfiles.linux" else pin for pin in merged["taskbar"]["pinned"]]
+        merged["taskbar"] = {"pinned": list(dict.fromkeys(pins))}
     return {**merged, "apps": given.get("apps", []), "packages": given.get("packages", []), "plugins": given.get("plugins", [])}
 
 
@@ -610,7 +668,9 @@ def main():
             if pipewire:
                 check_latency_checker(sh, check, qmp, args.out, slow)
                 check_latency_tray(sh, check, qmp, args.out, slow, profile["tray"]["latencyChecker"])
-            check_desktop(sh, check, qmp, args.out, slow)
+            check_desktop(sh, check, qmp, args.out, slow, profile["fileManager"])
+            if profile["fileManager"] == "rustyfiles":
+                check_file_manager(sh, check, qmp, args.out, slow)
 
         if profile["windows"]["enable"] and profile["windows"]["installLive"]:
             check_first_start(sh, check, qmp, args.out, slow, profile)
@@ -623,6 +683,9 @@ def main():
             if splash:
                 print("[note] ignoring plasma-ksplash start timeout (emulation is slow)")
                 failed = [line for line in failed if line not in splash]
+        _, out = sh("sudo coredumpctl list --no-legend --no-pager 2>/dev/null | grep -o '/nix/store/[^ ]*'")
+        crashed = [line.rsplit("/", 1)[-1] for line in out.split() if line.startswith("/nix/store/")]
+        check("no program crashed, the desktop included", not crashed, " ".join(crashed))
         check("no failed services", not failed, " ".join(" ".join(failed).split()))
 
         if args.keep:

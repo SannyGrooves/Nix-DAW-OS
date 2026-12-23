@@ -5,7 +5,7 @@ Date: 22 December 2026. What is still open is listed in [todo/](todo/README.md).
 ## Summary
 
 - **There is a working first version** in [`nixdaw/`](nixdaw/): a NixOS 26.11 live ISO with a low-latency setup, a KDE desktop laid out like Windows 11, Wine for Windows programs, your own branding, and a local tool that exports a bootable ISO.
-- **It builds and boots in an emulator.** The last full boot test gave 57 passed, 0 failed.
+- **It builds and boots in an emulator.** The last full boot test, on 23 December, gave 76 passed, 1 failed.
 - **It has not run on a real PC.** No real audio hardware, commercial DAW, disk install or USB stick has been tried.
 - **The larger design is mostly not built.** The documents in [`docs/`](docs/) describe a Windows NT layer in the kernel and more. The working version does not include it.
 
@@ -70,6 +70,17 @@ Added after the first push, and pushed in a later commit.
 
 Fixed during testing: the tray and the report page could call an ordinary kernel thread a "driver", and with a large buffer the advice suggested a smaller one. The second fix was made after the last boot test; unit tests cover it.
 
+### 8. rustyfiles as the file manager
+
+Added on 23 December.
+
+- [rustyfiles](https://github.com/gelenmedya/rustyfiles) 1.3.3 is built from source and is the default file manager: taskbar, folders, `Meta+E` and **Show in folder**.
+- The builder has a choice between it and Dolphin (`fileManager` in `profile.json`).
+- A small D-Bus service answers **Show in folder**, which rustyfiles does not do on Linux.
+- Its Linux version cannot drag files, and this is left as it is. Dolphin stays in the menu for dragging.
+
+What to know before relying on it is in [guide 06](nixdaw/docs/06-desktop.md#file-manager).
+
 ## What is in the repository
 
 | Path | Holds |
@@ -103,6 +114,8 @@ Fixed during testing: the tray and the report page could call an ordinary kernel
 | Export through the tool's page, then booting that ISO | worked | 22 December |
 | Fresh clone, then `scripts/build-iso.sh` (fast compression) | ISO and checksum made | 22 December |
 | SDK console and window samples on an earlier image | passed | 22 December |
+| Unit tests, all seven suites, with rustyfiles added | 185 run, 0 failed, 1 skipped here | 23 December |
+| Boot test of the test ISO with rustyfiles | 76 passed, 1 failed (KDE's crash pickup service, probably stopped by its 30-minute limit) | 23 December |
 
 The boot test covers: the kernel and its boot settings, DAW mode on and off, WineASIO with a small stand-in program (4,212 audio buffers of about 4,219 expected), branding, the Latency Checker and its tray icon, four Windows-style shortcuts, and no failed services.
 
@@ -136,3 +149,5 @@ These are not fixed. They are in the todo files.
 3. Some lines in `nixdaw/docs/` are out of date ([list](todo/10-repository-and-release.md#guide-lines-that-are-out-of-date)).
 4. There are two different specifications for the builder tool: `features.md` and `nixdaw/features.md`.
 5. The repository is public and has no licence file.
+6. Some emulator boots gave a black screen, or a desktop where KDE programs kept crashing. The cause is not found, and it is not known whether the file manager change plays a part.
+7. KWin crashed once in the emulator while rustyfiles opened a folder. It did not happen again.

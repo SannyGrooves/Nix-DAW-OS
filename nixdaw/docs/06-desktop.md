@@ -51,7 +51,7 @@ Both DAW-OS sets have a theme for light and for dark desktops, and both are alwa
 | Windows 11 | Here | Keys | Checked |
 |---|---|---|---|
 | Start menu and search | Application menu with search | `Meta` | emulator |
-| File Explorer | Dolphin | `Meta+E` | emulator |
+| File Explorer | rustyfiles, or [Dolphin](#file-manager) | `Meta+E` | emulator |
 | Task Manager | System Monitor | `Ctrl+Shift+Esc` | emulator |
 | Settings | System Settings | `Meta+I` | emulator |
 | Snipping Tool | Spectacle | `Meta+Shift+S` | emulator |
@@ -67,6 +67,31 @@ Both DAW-OS sets have a theme for light and for dark desktops, and both are alwa
 | Windows Hello, OneDrive, Microsoft Store, Copilot | none | – | not included |
 
 The menu also lists **Discover**, KDE's software store. It does not install Nix packages; add those to `profile.json` instead.
+
+## File manager
+
+`fileManager` in `profile.json`, or **Desktop, File manager** in the builder.
+
+- **`rustyfiles`** (default): [rustyfiles](https://github.com/gelenmedya/rustyfiles) 1.3.3, MIT licence. It is on the taskbar and opens folders, `Meta+E`, and **Show in folder** from the browser and other programs. Dolphin stays in the menu, and still opens places that are not on this computer (`trash:/`, `smb://`) when a program asks to show them.
+- **`dolphin`**: Plasma as it comes. rustyfiles is not built.
+
+What to know about rustyfiles on DAW-OS:
+
+- Its makers call the Linux version experimental, and it is written for Windows first. Some of its Windows features are missing on Linux.
+- **It cannot drag files on Linux.** Its code for that is written for Windows and does nothing here, so you cannot drag a file onto a folder or a sample into a DAW. For that, use Dolphin from the menu, or the DAW's own file browser.
+- NixOS has no package of it, so it is **compiled on the computer that builds the ISO** (`pkgs/rustyfiles`). That happens once; later builds reuse it until NixOS or the version changes.
+- It does not update itself. A new version comes with a new ISO, after changing `version`, `rev` and the two hashes in `pkgs/rustyfiles/default.nix`.
+- Three of its libraries need two features of Rust 1.100. NixOS 26.11 has Rust 1.99, where these are switched off; the package switches them on for those three libraries. This stops by itself once NixOS has 1.100.
+- Network shares inside rustyfiles need GVfs, which DAW-OS does not run. Open them with Dolphin.
+- It uses no audio library. Sitting idle it took about 0.5% of one processor core and 180 MB of memory, measured on a virtual screen.
+- The taskbar pin is set at a user's first sign-in. On a system that is already installed, pin it yourself.
+- The Start menu's **Favorites** still lists Dolphin. Right-click rustyfiles under All Applications to add it there.
+
+How far it is tested:
+
+- In an emulator without graphics acceleration only, **not on real hardware**. There a rustyfiles window took 30 to 50 seconds to open, and a Dolphin window 15 to 35.
+- The boot test there opens a folder, uses **Show in folder** and presses `Meta+E`. All three opened rustyfiles.
+- KWin, the window manager, crashed once in the emulator while rustyfiles opened a folder. It did not happen again in later tries, and the cause is not known.
 
 ## Change it
 

@@ -455,7 +455,6 @@ These are suggestions, drawn from gaps in the code and in the project’s test l
 ### Before others use it
 
 - **The repository has no licence**, so others have no permission to reuse the code. There is also no release yet.
-- `ARCHITECTURE.md` is behind the code. For example, it calls `impossible.nix` a virtual machine runner; the module only sets logging, panic, watchdog and out-of-memory handling.
 - `todo/` and two guides are partly out of date: `docs/02` still says the builder is not built, and `docs/06` still mentions the NixOS snowflake. Both are in `nixdaw/docs/`.
 - The names differ: folder `nixdaw`, system DAW-OS, repository Nix-DAW-OS.
 - The repository’s brief notes that NixOS 26.11 support ends on 30 June 2027; the builder warns about it.

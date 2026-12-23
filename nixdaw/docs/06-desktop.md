@@ -94,7 +94,7 @@ The choice decides what `xdg-open` and other programs open folders with, what `M
 
 To go back to what the system came with, remove the `inode/directory` lines from `~/.config/mimeapps.list`.
 
-DAW-OS sets the Explorer look, the desktop's own icons, and that nothing keeps running after the last window closes, in `/etc/xdg/rustyfiles/settings.toml`. RustyFiles only reads that file. What you change yourself is kept in `~/.config/rustyfiles/settings.toml` and wins.
+DAW-OS sets the Explorer look, the desktop's own icons, all colours of your [theme](#icons-and-theme), and that nothing keeps running after the last window closes, in `/etc/xdg/rustyfiles/settings.toml`. RustyFiles only reads that file. What you change yourself is kept in `~/.config/rustyfiles/settings.toml` and wins.
 
 What to know about RustyFiles:
 
@@ -102,6 +102,9 @@ What to know about RustyFiles:
 - You can drag, copy and paste files between it and Dolphin. **Dragging a sample into a DAW was not tried.**
 - NixOS has no package of it, so it is **compiled on the computer that builds the ISO**. That took 16 minutes on four processor cores with 8 GB of memory. Later builds reuse it until NixOS or RustyFiles changes.
 - A new version comes with a new ISO, after changing the address of `rustyfiles` in `nixdaw/flake.nix` and running `nix flake update rustyfiles`.
+- `Meta+Space` opens its quick search from any program, **while a RustyFiles window is open**. To have it always, turn on "Keep running in the background when the window is closed" in its settings, under Advanced; a tray icon then shows that it runs.
+- Converting video and M4A uses the FFmpeg that DAW-OS already has.
+- FTP has no encryption: files and passwords can be read by others in the network. Use `sftp://` where you can.
 - Type `smb://server/share` in the address bar to open a network share. DAW-OS runs GVfs for this, and has the programs that make pictures of videos, PDF and office files (`modules/file-manager-extras.nix`).
 - The taskbar pin is set at a user's first sign-in. On a system that is already installed, pin it yourself.
 - The Start menu's **Favorites** still lists Dolphin. Right-click RustyFiles under All Applications to add it there.

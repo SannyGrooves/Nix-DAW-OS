@@ -3,7 +3,9 @@
 { lib, pkgs, profile, flakeSelf, ... }:
 let
   useRustyfiles = profile.fileManager == "rustyfiles";
-  rustyfiles = pkgs.callPackage "${flakeSelf.inputs.rustyfiles}/nix/package.nix" { };
+  rustyfiles = pkgs.callPackage "${flakeSelf.inputs.rustyfiles}/nix/package.nix" {
+    ffmpeg-headless = pkgs.ffmpeg-full; # the one that audio.nix installs, not a second one
+  };
 
   # Meta+E for RustyFiles, and not for Dolphin as well. The shortcut has to come from the .desktop
   # entry, as in desktop.nix. "Show in folder" of other programs goes to RustyFiles' service, which
@@ -57,6 +59,8 @@ in
         windows_file_explorer_theme = true
         icon_theme = "freedesktop"
         icon_theme_pack = "desktop"
+        # All colours of the theme editor, not only its accent colour.
+        desktop_colors = true
         # Nothing keeps running after the last window closes: no processor time next to your music.
         run_in_background = false
       '';

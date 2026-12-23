@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DAW-OS: a studio system you build yourself</title>
-<meta name="description" content="A NixOS image tuned for recording, with a tool that puts your name on it and exports a bootable ISO.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect x='8' y='8' width='240' height='240' rx='56' fill='%230078d4'/%3E%3Cpath d='M52 112v32M90 84v88M128 52v152M166 96v64M204 116v24' stroke='%23fff' stroke-width='18' stroke-linecap='round'/%3E%3C/svg%3E">
+<title>DAW-OS: build your own studio system</title>
+<meta name="description" content="A Linux system for music production. Choose the sound settings, plug-ins, icons and colours on a page, and get a bootable ISO made to match.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230a1536'/%3E%3Cpath d='M42 14v38' stroke='%23f2463c' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M34 12h16l-8 10z' fill='%23f2463c'/%3E%3Cg fill='%23f4f6fb'%3E%3Ccircle cx='32' cy='30' r='3.4'/%3E%3Ccircle cx='32' cy='41' r='3.4'/%3E%3Ccircle cx='23' cy='35' r='2.6'/%3E%3Ccircle cx='23' cy='46' r='2.2'/%3E%3Ccircle cx='15' cy='41' r='1.8'/%3E%3C/g%3E%3C/svg%3E">
 <style>
   @font-face {
     font-family: "Archivo";
@@ -15,240 +15,323 @@
     font-display: swap;
   }
   :root {
-    --paper: #f3f5f9;
-    --ink: #141b2c;
-    --quiet: #4f5a70;
-    --line: #cdd4e0;
-    --blue: #0078d4;
-    --blue-deep: #005a9e;
-    --deep: #0e1730;
-    --on-deep: #e6ebf5;
-    --yes: #13744a;
-    --no: #8a5300;
-    color-scheme: light;
+    --night: #040716;
+    --navy: #0a1536;
+    --panel: #0e1c46;
+    --line: #24356b;
+    --white: #f4f6fb;
+    --quiet: #a9b6d6;
+    --red: #f2463c;
+    --yes: #7fdcae;
+    --no: #ffb68a;
+    color-scheme: dark;
   }
   * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
-  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
-  body { margin: 0; background: var(--paper); color: var(--ink); font: 400 17px/1.6 "Archivo", "Segoe UI", system-ui, sans-serif; }
-  img { display: block; max-width: 100%; height: auto; }
-  a { color: var(--blue-deep); }
-  :focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
-  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+  html { scroll-behavior: smooth; background: var(--night); }
+  body { margin: 0; color: var(--white); background: var(--night); font: 400 17px/1.6 "Archivo", "Segoe UI", system-ui, sans-serif; overflow-x: hidden; }
+  img, svg { display: block; max-width: 100%; }
+  img { height: auto; }
+  a { color: var(--white); text-underline-offset: 3px; text-decoration-color: var(--red); }
+  :focus-visible { outline: 3px solid var(--red); outline-offset: 3px; }
+  .wrap { max-width: 1160px; margin: 0 auto; padding: 0 24px; }
+  h1, h2, h3 { margin: 0; text-wrap: balance; font-stretch: 118%; }
+  h1 { font-weight: 300; font-size: clamp(36px, 5.6vw, 68px); line-height: 1.06; letter-spacing: -.01em; }
+  h2 { font-weight: 350; font-size: clamp(28px, 3.7vw, 44px); line-height: 1.12; margin-bottom: 16px; }
+  h3 { font-weight: 650; font-size: 18px; margin: 26px 0 4px; }
+  p { margin: 0 0 14px; max-width: 62ch; color: var(--quiet); }
+  p strong, li strong { color: var(--white); font-weight: 650; }
 
-  nav { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; padding: 18px 0; }
-  nav .brand { display: flex; align-items: center; gap: 10px; font-weight: 750; font-stretch: 120%; color: var(--ink); text-decoration: none; margin-right: auto; }
-  nav a { color: var(--quiet); text-decoration: none; font-size: 15px; }
-  nav a:hover { color: var(--ink); text-decoration: underline; }
+  nav { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 26px; padding: 22px 0; position: relative; z-index: 2; }
+  nav .brand { margin-right: auto; }
+  nav .brand svg { height: 34px; width: auto; }
+  nav a { font-size: 15px; color: var(--quiet); text-decoration: none; }
+  nav a:hover { color: var(--white); text-decoration: underline; text-decoration-color: var(--red); }
 
-  h1, h2, h3 { font-stretch: 122%; line-height: 1.08; margin: 0; text-wrap: balance; }
-  h1 { font-size: clamp(38px, 6.4vw, 76px); font-weight: 750; letter-spacing: -.015em; max-width: 17ch; }
-  h2 { font-size: clamp(27px, 3.6vw, 42px); font-weight: 700; margin-bottom: 14px; }
-  h3 { font-size: 19px; font-weight: 700; margin: 26px 0 6px; }
-  p { margin: 0 0 14px; max-width: 66ch; }
-  .lead { font-size: 20px; color: var(--quiet); max-width: 56ch; margin-top: 22px; }
+  /* The hero is the DAW OS wallpaper: sound to the left of the playhead, silence to the right. */
+  .hero { position: relative; background: radial-gradient(1100px 620px at 66% 32%, #17306f 0, #0b1a45 45%, transparent 75%); }
+  #dots { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .hero .text { position: relative; margin-left: 42%; padding: 74px 0 60px 44px; border-left: 2px solid var(--red); }
+  .hero .text::before { content: ""; position: absolute; left: -13px; top: 0; border: 12px solid transparent; border-top: 16px solid var(--red); border-bottom: 0; }
+  .lead { font-size: 20px; margin: 22px 0 28px; max-width: 46ch; color: #c9d3ec; }
+  .button { display: inline-block; background: var(--red); color: #1a0402; font-weight: 700; text-decoration: none; padding: 13px 22px; border-radius: 8px; }
+  .button:hover { background: #ff6a5f; }
+  .status { display: block; margin-top: 16px; font-size: 15px; color: var(--no); }
+  .screen { position: relative; border: 1px solid #33477f; border-radius: 12px; overflow: hidden; background: #000; box-shadow: 0 40px 90px -40px #000; }
+  @media (max-width: 760px) { .hero .text { margin-left: 8px; padding: 44px 0 44px 24px; } #dots { opacity: .28; } }
 
-  .hero { padding-top: 44px; }
-  .actions { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin: 26px 0 12px; }
-  .button { display: inline-block; background: var(--blue); color: #fff; text-decoration: none; font-weight: 650; padding: 12px 22px; border-radius: 8px; }
-  .button:hover { background: var(--blue-deep); }
-  .status { color: var(--no); font-weight: 600; font-size: 15px; }
-  .screen { border: 7px solid #1d2536; border-radius: 14px; overflow: hidden; background: #000; box-shadow: 0 30px 60px -30px rgba(14, 23, 48, .55); }
-  .hero .screen { margin-top: 34px; }
+  section { padding: 104px 0 0; }
+  .split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: 52px; align-items: start; }
+  .split.flip { grid-template-columns: minmax(0, 8fr) minmax(0, 5fr); }
+  @media (max-width: 900px) { .split, .split.flip { grid-template-columns: minmax(0, 1fr); gap: 30px; } .split.flip > :first-child { order: 2; } }
+  figure { margin: 0; }
+  figcaption { font-size: 14px; color: var(--quiet); margin-top: 10px; }
+  ol, ul { margin: 0; padding-left: 21px; color: var(--quiet); }
+  li { margin-bottom: 9px; }
+  li::marker { color: var(--red); font-weight: 700; }
 
-  section { padding: 92px 0 0; }
+  .choice { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; margin: 12px 0 22px; }
+  .choice label { cursor: pointer; padding: 10px 20px; color: var(--quiet); }
+  .choice input { position: absolute; opacity: 0; }
+  .choice label:has(:checked) { background: var(--white); color: #0a1536; font-weight: 650; }
+  .choice label:has(:focus-visible) { outline: 3px solid var(--red); outline-offset: -3px; }
+  .icons { background: linear-gradient(160deg, #1a2647, #10182f); border: 1px solid var(--line); border-radius: 14px; padding: clamp(6px, 2vw, 26px); display: grid; }
+  .icons img { grid-area: 1 / 1; width: 100%; transition: opacity .25s; }
+  .icons img[data-off] { opacity: 0; visibility: hidden; }
+  .icons.files { padding: 0; margin-top: 16px; overflow: hidden; background: none; }
 
-  /* Screenshots laid out like clips on an arrangement timeline. */
-  .deep { background: var(--deep); color: var(--on-deep); margin-top: 92px; padding: 76px 0 70px; }
-  .deep p { color: #b7c1d8; }
-  .deep .screen { border-color: #000; max-width: 940px; margin: 26px auto 0; aspect-ratio: 16 / 10; }
-  .deep .screen img { width: 100%; height: 100%; object-fit: cover; }
-  .timeline { max-width: 954px; margin: 22px auto 0; }
-  .ruler { height: 14px; background: repeating-linear-gradient(90deg, #5d6b8c 0 1px, transparent 1px 25%), repeating-linear-gradient(90deg, #354262 0 1px, transparent 1px 6.25%); border-bottom: 1px solid #354262; }
-  .clips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; margin-top: 6px; }
-  .clips button { font: inherit; font-size: 14px; text-align: left; cursor: pointer; color: #c5cee2; background: #1b2747; border: 0; border-top: 4px solid #41537f; border-radius: 3px 3px 6px 6px; padding: 8px 10px 10px; }
-  .clips button b { display: block; color: #fff; font-weight: 650; }
-  .clips button[aria-selected=true] { background: #15436f; border-top-color: #4db1ff; }
-  @media (max-width: 640px) { .clips { grid-template-columns: 1fr 1fr; } .ruler { display: none; } .clips button span { display: none; } }
+  .schemes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-top: 34px; }
+  .schemes div { font-size: 13px; color: var(--quiet); }
+  .schemes span { display: flex; height: 34px; border-radius: 6px; overflow: hidden; margin-bottom: 5px; border: 1px solid #ffffff22; }
+  .schemes i { flex: 1; }
+  .schemes i:first-child { flex: 4; }
 
-  .split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 46px; align-items: start; }
-  @media (max-width: 860px) { .split { grid-template-columns: minmax(0, 1fr); } }
-  .shot { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; box-shadow: 0 20px 40px -28px rgba(14, 23, 48, .45); }
-  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
-  .pair figure { margin: 0; }
-  figcaption { font-size: 14px; color: var(--quiet); margin-top: 6px; }
-  ol.steps { padding-left: 22px; margin: 0; }
-  ol.steps li { margin-bottom: 8px; }
+  .walls { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 26px; }
+  .walls img { border-radius: 8px; border: 1px solid #ffffff1f; }
+  .walls .wide { grid-column: span 2; grid-row: span 2; }
+  @media (max-width: 700px) { .walls { grid-template-columns: 1fr 1fr; } }
 
-  .meter { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 24px; }
-  .meter label { display: block; font-size: 14px; color: var(--quiet); margin-bottom: 12px; }
-  .meter select { display: block; width: 100%; font: inherit; margin-top: 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; background: #fff; color: var(--ink); }
-  output { display: block; font-size: 62px; font-weight: 750; font-stretch: 122%; line-height: 1.05; font-variant-numeric: tabular-nums; }
-  .meter small { display: block; color: var(--quiet); font-size: 14px; }
+  .logos { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 22px; margin-top: 30px; padding: 26px 30px; background: var(--navy); border: 1px solid var(--line); border-radius: 12px; }
+  .logos img { width: 72px; height: 72px; object-fit: contain; }
 
-  table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-  th, td { text-align: left; vertical-align: top; padding: 12px 16px; border-bottom: 1px solid var(--line); }
-  th { font-weight: 450; }
-  td:last-child { font-weight: 650; white-space: nowrap; }
+  .meter { background: var(--navy); border: 1px solid var(--line); border-radius: 14px; padding: 28px; }
+  .meter .row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .meter label { font-size: 14px; color: var(--quiet); }
+  .meter select { display: block; width: 100%; font: inherit; color: var(--white); background: #13245a; border: 1px solid #3a4f8f; border-radius: 7px; padding: 9px 10px; margin-top: 4px; }
+  .meter output { display: block; margin: 22px 0 8px; font-size: clamp(54px, 8vw, 92px); line-height: 1; font-weight: 250; font-stretch: 120%; font-variant-numeric: tabular-nums; }
+  .meter small { display: block; font-size: 14px; color: var(--quiet); }
+
+  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 4px 44px; margin-top: 18px; }
+  .facts p { font-size: 16px; }
+
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+  th, td { text-align: left; vertical-align: top; padding: 13px 14px 13px 0; border-bottom: 1px solid #1c2a57; }
+  th { font-weight: 400; }
+  td { font-weight: 650; width: 34%; }
   .yes { color: var(--yes); }
   .no { color: var(--no); }
-  @media (max-width: 560px) { td:last-child { white-space: normal; } th, td { padding: 10px; font-size: 15px; } }
 
-  pre { background: var(--deep); color: #dce4f5; padding: 20px 22px; border-radius: 10px; overflow-x: auto; font: 14px/1.7 "Cascadia Code", Consolas, ui-monospace, monospace; }
-
-  footer { margin-top: 96px; border-top: 1px solid var(--line); padding: 26px 0 46px; color: var(--quiet); font-size: 14px; }
-  footer p { max-width: 90ch; }
+  pre { background: #02040d; border: 1px solid var(--line); padding: 20px 22px; border-radius: 10px; overflow-x: auto; font: 14px/1.7 "Cascadia Code", Consolas, ui-monospace, monospace; }
+  footer { margin-top: 110px; border-top: 1px solid var(--line); padding: 28px 0 56px; font-size: 14px; }
+  footer p { max-width: 95ch; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
 </style>
 </head>
 <body>
 
-<div class="wrap">
-  <nav aria-label="Main">
-    <a class="brand" href="#top">
-      <svg width="30" height="30" viewBox="0 0 256 256" aria-hidden="true"><rect x="8" y="8" width="240" height="240" rx="56" fill="#0078d4"/><path d="M52 112v32M90 84v88M128 52v152M166 96v64M204 116v24" stroke="#fff" stroke-width="18" stroke-linecap="round"/></svg>
-      DAW-OS
-    </a>
-    <a href="#screens">Screens</a>
-    <a href="#brand-it">Brand it</a>
-    <a href="#audio">Audio</a>
-    <a href="#tested">What is tested</a>
-    <a href="https://github.com/SannyGrooves/Nix-DAW-OS">GitHub</a>
-  </nav>
-
-  <header class="hero" id="top">
-    <h1>A studio system with your name on it</h1>
-    <p class="lead">DAW-OS is a NixOS image tuned for recording, with a centred taskbar desktop and Wine for Windows programs. Change its name and pictures, then export your own bootable ISO.</p>
-    <div class="actions">
-      <a class="button" href="#build">Build the ISO</a>
-      <span class="status">Early project: tested in an emulator, not yet on a real PC.</span>
-    </div>
-    <div class="screen"><img src="img/desktop.jpg" width="1280" height="800" alt="The DAW-OS desktop with its Start menu open above a centred taskbar"></div>
-  </header>
-</div>
-
-<div class="deep" id="screens">
+<div class="hero" id="top">
+  <canvas id="dots" aria-hidden="true"></canvas>
   <div class="wrap">
-    <h2>From power button to desktop</h2>
-    <p>Screenshots of the built image running in an emulator. The name, logo and pictures on every one of them come from the settings file.</p>
-    <div class="screen"><img id="big" src="img/boot-menu.jpg" alt="Boot menu showing the DAW-OS logo and the entry DAW-OS 1.0 Live"></div>
-    <div class="timeline">
-      <div class="ruler" aria-hidden="true"></div>
-      <div class="clips" role="tablist" aria-label="Screenshots in the order you meet them">
-        <button type="button" role="tab" aria-selected="true" data-src="img/boot-menu.jpg" data-alt="Boot menu showing the DAW-OS logo and the entry DAW-OS 1.0 Live"><b>Boot menu</b><span>Your logo and name</span></button>
-        <button type="button" role="tab" aria-selected="false" data-src="img/desktop.jpg" data-alt="Desktop with the Start menu open"><b>Start menu</b><span>Your logo on the button</span></button>
-        <button type="button" role="tab" aria-selected="false" data-src="img/files.jpg" data-alt="File manager open on the desktop, listing the disc DAWOS"><b>Files</b><span>Opens with Win + E</span></button>
-        <button type="button" role="tab" aria-selected="false" data-src="img/about.jpg" data-alt="About this System window reading DAW-OS 1.0"><b>About page</b><span>Name, version, website</span></button>
-      </div>
-    </div>
+    <nav aria-label="Main">
+      <a class="brand" href="#top" aria-label="DAW OS"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1851.8 512" aria-hidden="true"><rect x="343" y="56" width="34" height="408" rx="17" fill="#F2463C"/><path d="M298 56 L422 56 L360 140 Z" fill="#F2463C" stroke="#F2463C" stroke-width="16" stroke-linejoin="round"/><circle cx="288" cy="170" r="16.6" fill="#F4F6FB"/><circle cx="230" cy="170" r="12.9" fill="#F4F6FB"/><circle cx="172" cy="170" r="10" fill="#F4F6FB"/><circle cx="114" cy="170" r="7.8" fill="#F4F6FB"/><circle cx="259" cy="226" r="18.1" fill="#F4F6FB"/><circle cx="201" cy="226" r="14.1" fill="#F4F6FB"/><circle cx="143" cy="226" r="11" fill="#F4F6FB"/><circle cx="85" cy="226" r="8.5" fill="#F4F6FB"/><circle cx="288" cy="282" r="22.7" fill="#F4F6FB"/><circle cx="230" cy="282" r="17.6" fill="#F4F6FB"/><circle cx="172" cy="282" r="13.7" fill="#F4F6FB"/><circle cx="114" cy="282" r="10.6" fill="#F4F6FB"/><circle cx="56" cy="282" r="8.3" fill="#F4F6FB"/><circle cx="259" cy="338" r="19.6" fill="#F4F6FB"/><circle cx="201" cy="338" r="15.2" fill="#F4F6FB"/><circle cx="143" cy="338" r="11.8" fill="#F4F6FB"/><circle cx="85" cy="338" r="9.2" fill="#F4F6FB"/><circle cx="27" cy="338" r="7.1" fill="#F4F6FB"/><circle cx="288" cy="394" r="19.3" fill="#F4F6FB"/><circle cx="230" cy="394" r="15" fill="#F4F6FB"/><circle cx="172" cy="394" r="11.7" fill="#F4F6FB"/><circle cx="114" cy="394" r="9.1" fill="#F4F6FB"/><circle cx="56" cy="394" r="7" fill="#F4F6FB"/><circle cx="259" cy="450" r="13.2" fill="#F4F6FB"/><circle cx="201" cy="450" r="10.2" fill="#F4F6FB"/><circle cx="143" cy="450" r="7.9" fill="#F4F6FB"/><path d="M600 182 L644.4 182 A74 74 0 0 1 644.4 330 L600 330 Z M810.2 330 L878.2 182 L946.3 330 M830.6 285.6 L925.9 285.6 M1038.1 182 L1085.4 330 L1132.8 182 L1180.2 330 L1227.5 182 M1449.5 256 a74 74 0 1 0 148 0 a74 74 0 1 0 -148 0 Z M1790.5 207.2 C1776.7 186.4 1761.7 182 1742.6 182 C1710.6 182 1692.5 196.8 1692.5 220.5 C1692.5 244.2 1712.7 250.1 1742.6 256 C1774.5 262.7 1794.8 270.8 1794.8 293 C1794.8 315.2 1772.4 330 1742.6 330 C1721.2 330 1704.2 324.1 1691.4 304.8" fill="none" stroke="#F4F6FB" stroke-width="16.3" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+      <a href="#builder">Builder</a>
+      <a href="#icons">Icons</a>
+      <a href="#theme">Theme</a>
+      <a href="#audio">Audio</a>
+      <a href="#windows">Windows programs</a>
+      <a href="#tested">What is tested</a>
+      <a href="https://github.com/SannyGrooves/Nix-DAW-OS">GitHub</a>
+    </nav>
+    <header class="text">
+      <h1>Build your own studio system</h1>
+      <p class="lead">DAW-OS is a Linux system for music production. Choose the sound settings, plug-ins, icons and colours on a page, and get a bootable ISO made to match.</p>
+      <a class="button" href="#start">Make your ISO</a>
+      <span class="status">Early version. Tested in virtual machines, not yet on a real PC.</span>
+    </header>
+    <figure><div class="screen"><img src="img/desktop.jpg" width="1600" height="1000" alt="The DAW-OS desktop: Surge XT, the file manager with blue glass folders, and a taskbar in the middle"></div><figcaption>DAW-OS with the glass icons and the synthesizer Surge XT. The wallpaper and logo were added in the builder.</figcaption></figure>
   </div>
 </div>
 
 <main class="wrap">
-  <section id="brand-it">
+  <section id="builder">
     <div class="split">
       <div>
-        <h2>Brand it, then export it</h2>
-        <p>A small web page runs on your own computer and edits the settings file for you. Nothing is uploaded anywhere.</p>
-        <ol class="steps">
-          <li>Double-click the installer on Windows 11, or start the tool with <code>scripts/studio.sh</code> on Linux.</li>
-          <li>Choose sound settings, kernel, programs, language and look. Add your logo and pictures.</li>
-          <li>Press <strong>Check settings</strong> to catch mistakes before a long build.</li>
-          <li>Press <strong>Export bootable ISO</strong>. A bar shows how far it is. The tool starts the finished image once in an emulator, then gives you the image, its checksum and a record.</li>
+        <h2>A page of choices becomes an ISO</h2>
+        <p>The ISO DAW Builder runs on your own computer, on Windows 11 or Linux, and publishes nothing.</p>
+        <ol>
+          <li><strong>Choose.</strong> Sound, kernel, programs, language, name, logo and look.</li>
+          <li><strong>Export.</strong> A progress bar shows each step, and wrong values are refused before the build starts.</li>
+          <li><strong>Get a tested image.</strong> The builder starts the finished ISO once in a virtual machine and checks it before you get it.</li>
         </ol>
       </div>
+      <figure><div class="screen"><img src="img/builder-theme.jpg" width="2040" height="1200" loading="lazy" alt="The builder in a browser: icon set, colours and a live preview of the desktop"></div><figcaption>The page Icons and theme, with its live preview.</figcaption></figure>
+    </div>
+  </section>
+
+  <section id="icons">
+    <div class="split flip">
       <div>
-        <div class="shot"><img src="img/studio.jpg" alt="The ISO DAW Builder: an export with its steps and a progress bar"></div>
-        <div class="pair">
-          <figure class="shot-figure"><div class="shot"><img src="img/custom-boot.jpg" alt="Boot menu of a second build named Night Shift with an orange logo"></div><figcaption>A second brand exported with the tool: boot menu.</figcaption></figure>
-          <figure class="shot-figure"><div class="shot"><img src="img/custom-desktop.jpg" alt="Desktop of the Night Shift build with its own logo on the Start button"></div><figcaption>The same build at the desktop.</figcaption></figure>
+        <div class="icons">
+          <img data-set="glass" src="img/icons-glass.webp" width="1920" height="720" alt="24 glass icons: bright blue folders, silver round devices and white documents">
+          <img data-set="dark" data-off src="img/icons-dark.webp" width="1920" height="720" alt="24 dark icons: navy folders and devices with a small red playhead">
+        </div>
+        <div class="icons files">
+          <img data-set="glass" src="img/files-glass.jpg" width="761" height="579" alt="The file manager with glass icons">
+          <img data-set="dark" data-off src="img/files-dark.jpg" width="761" height="579" alt="The file manager with dark icons">
         </div>
       </div>
+      <div>
+        <h2>Two icon packs, drawn for DAW-OS</h2>
+        <p>More than 3,000 icons in each theme, for folders, files, devices, toolbars and settings. Both packs are on every system, for dark and light desktops.</p>
+        <div class="choice" role="radiogroup" aria-label="Icon pack">
+          <label><input type="radio" name="set" value="glass" checked>Glass</label>
+          <label><input type="radio" name="set" value="dark">Dark</label>
+        </div>
+        <p><strong>Have your own?</strong> Import a <code>.zip</code>. A complete Linux icon pack works, and so do loose pictures: <code>folder.svg</code> replaces the folder.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="theme">
+    <h2>A theme that reaches the whole desktop</h2>
+    <p>Your colours go into the windows, the taskbar, the terminal and the text console. Pick a scheme, set all 16 colours yourself, take them from a picture, or open a base16 file. Fonts, mouse pointer and the taskbar's place, height and transparency are yours too.</p>
+    <figure><div class="screen" style="margin-top:26px"><img src="img/theme.jpg" width="1600" height="1000" loading="lazy" alt="The file manager and terminal in dark purple tones, above a floating taskbar"></div><figcaption>DAW-OS running with the scheme Catppuccin Mocha, glass icons, and a taskbar that is large and floating.</figcaption></figure>
+    <div class="schemes" aria-label="Colour schemes in the builder">
+      <div><span><i style="background:#0b1120"></i><i style="background:#1d2a45"></i><i style="background:#dbe4f3"></i><i style="background:#f2667a"></i><i style="background:#f59e5b"></i><i style="background:#f2c94c"></i><i style="background:#5bd39b"></i><i style="background:#4fc6d8"></i><i style="background:#3d9bff"></i><i style="background:#b18cff"></i></span>DAW-OS Night</div>
+      <div><span><i style="background:#f6f8fc"></i><i style="background:#d3dceb"></i><i style="background:#1b2536"></i><i style="background:#c62f45"></i><i style="background:#b75a12"></i><i style="background:#8a6400"></i><i style="background:#1d7f4e"></i><i style="background:#0b7285"></i><i style="background:#0067c0"></i><i style="background:#7a45c9"></i></span>DAW-OS Day</div>
+      <div><span><i style="background:#1e1e2e"></i><i style="background:#45475a"></i><i style="background:#cdd6f4"></i><i style="background:#f38ba8"></i><i style="background:#fab387"></i><i style="background:#f9e2af"></i><i style="background:#a6e3a1"></i><i style="background:#94e2d5"></i><i style="background:#89b4fa"></i><i style="background:#cba6f7"></i></span>Catppuccin Mocha</div>
+      <div><span><i style="background:#eff1f5"></i><i style="background:#bcc0cc"></i><i style="background:#4c4f69"></i><i style="background:#d20f39"></i><i style="background:#fe640b"></i><i style="background:#df8e1d"></i><i style="background:#40a02b"></i><i style="background:#179299"></i><i style="background:#1e66f5"></i><i style="background:#8839ef"></i></span>Catppuccin Latte</div>
+      <div><span><i style="background:#1a1b26"></i><i style="background:#2f3549"></i><i style="background:#a9b1d6"></i><i style="background:#c0caf5"></i><i style="background:#a9b1d6"></i><i style="background:#0db9d7"></i><i style="background:#9ece6a"></i><i style="background:#b4f9f8"></i><i style="background:#2ac3de"></i><i style="background:#bb9af7"></i></span>Tokyo Night Dark</div>
+      <div><span><i style="background:#d5d6db"></i><i style="background:#dfe0e5"></i><i style="background:#343b59"></i><i style="background:#343b58"></i><i style="background:#965027"></i><i style="background:#166775"></i><i style="background:#485e30"></i><i style="background:#3e6968"></i><i style="background:#34548a"></i><i style="background:#5a4a78"></i></span>Tokyo Night Light</div>
+      <div><span><i style="background:#2e3440"></i><i style="background:#434c5e"></i><i style="background:#e5e9f0"></i><i style="background:#bf616a"></i><i style="background:#d08770"></i><i style="background:#ebcb8b"></i><i style="background:#a3be8c"></i><i style="background:#88c0d0"></i><i style="background:#81a1c1"></i><i style="background:#b48ead"></i></span>Nord</div>
+      <div><span><i style="background:#e5e9f0"></i><i style="background:#b8c5db"></i><i style="background:#2e3440"></i><i style="background:#99324b"></i><i style="background:#ac4426"></i><i style="background:#9a7500"></i><i style="background:#4f894c"></i><i style="background:#398eac"></i><i style="background:#3b6ea8"></i><i style="background:#97365b"></i></span>Nord Light</div>
+      <div><span><i style="background:#282828"></i><i style="background:#504945"></i><i style="background:#d5c4a1"></i><i style="background:#fb4934"></i><i style="background:#fe8019"></i><i style="background:#fabd2f"></i><i style="background:#b8bb26"></i><i style="background:#8ec07c"></i><i style="background:#83a598"></i><i style="background:#d3869b"></i></span>Gruvbox dark, medium</div>
+      <div><span><i style="background:#fbf1c7"></i><i style="background:#d5c4a1"></i><i style="background:#504945"></i><i style="background:#9d0006"></i><i style="background:#af3a03"></i><i style="background:#b57614"></i><i style="background:#79740e"></i><i style="background:#427b58"></i><i style="background:#076678"></i><i style="background:#8f3f71"></i></span>Gruvbox light, medium</div>
+      <div><span><i style="background:#282a36"></i><i style="background:#44475a"></i><i style="background:#f8f8f2"></i><i style="background:#ff5555"></i><i style="background:#ffb86c"></i><i style="background:#f1fa8c"></i><i style="background:#50fa7b"></i><i style="background:#8be9fd"></i><i style="background:#80bfff"></i><i style="background:#ff79c6"></i></span>Dracula</div>
+      <div><span><i style="background:#282c34"></i><i style="background:#3e4451"></i><i style="background:#abb2bf"></i><i style="background:#e06c75"></i><i style="background:#d19a66"></i><i style="background:#e5c07b"></i><i style="background:#98c379"></i><i style="background:#56b6c2"></i><i style="background:#61afef"></i><i style="background:#c678dd"></i></span>OneDark</div>
+      <div><span><i style="background:#fafafa"></i><i style="background:#e5e5e6"></i><i style="background:#383a42"></i><i style="background:#ca1243"></i><i style="background:#d75f00"></i><i style="background:#c18401"></i><i style="background:#50a14f"></i><i style="background:#0184bc"></i><i style="background:#4078f2"></i><i style="background:#a626a4"></i></span>One Light</div>
+      <div><span><i style="background:#191724"></i><i style="background:#26233a"></i><i style="background:#e0def4"></i><i style="background:#eb6f92"></i><i style="background:#f6c177"></i><i style="background:#ebbcba"></i><i style="background:#31748f"></i><i style="background:#9ccfd8"></i><i style="background:#c4a7e7"></i><i style="background:#f6c177"></i></span>Rosé Pine</div>
+      <div><span><i style="background:#faf4ed"></i><i style="background:#f2e9de"></i><i style="background:#575279"></i><i style="background:#b4637a"></i><i style="background:#ea9d34"></i><i style="background:#d7827e"></i><i style="background:#286983"></i><i style="background:#56949f"></i><i style="background:#907aa9"></i><i style="background:#ea9d34"></i></span>Rosé Pine Dawn</div>
+      <div><span><i style="background:#1f1f28"></i><i style="background:#223249"></i><i style="background:#dcd7ba"></i><i style="background:#c34043"></i><i style="background:#ffa066"></i><i style="background:#c0a36e"></i><i style="background:#76946a"></i><i style="background:#6a9589"></i><i style="background:#7e9cd8"></i><i style="background:#957fb8"></i></span>Kanagawa</div>
+      <div><span><i style="background:#2d353b"></i><i style="background:#475258"></i><i style="background:#d3c6aa"></i><i style="background:#e67e80"></i><i style="background:#e69875"></i><i style="background:#dbbc7f"></i><i style="background:#a7c080"></i><i style="background:#83c092"></i><i style="background:#7fbbb3"></i><i style="background:#d699b6"></i></span>Everforest</div>
+      <div><span><i style="background:#272e33"></i><i style="background:#414b50"></i><i style="background:#d3c6aa"></i><i style="background:#e67e80"></i><i style="background:#e69875"></i><i style="background:#dbbc7f"></i><i style="background:#a7c080"></i><i style="background:#83c092"></i><i style="background:#7fbbb3"></i><i style="background:#d699b6"></i></span>Everforest Dark Hard</div>
+      <div><span><i style="background:#002b36"></i><i style="background:#586e75"></i><i style="background:#93a1a1"></i><i style="background:#dc322f"></i><i style="background:#cb4b16"></i><i style="background:#b58900"></i><i style="background:#859900"></i><i style="background:#2aa198"></i><i style="background:#268bd2"></i><i style="background:#6c71c4"></i></span>Solarized Dark</div>
+      <div><span><i style="background:#fdf6e3"></i><i style="background:#93a1a1"></i><i style="background:#586e75"></i><i style="background:#dc322f"></i><i style="background:#cb4b16"></i><i style="background:#b58900"></i><i style="background:#859900"></i><i style="background:#2aa198"></i><i style="background:#268bd2"></i><i style="background:#6c71c4"></i></span>Solarized Light</div>
+      <div><span><i style="background:#0b0e14"></i><i style="background:#202229"></i><i style="background:#e6e1cf"></i><i style="background:#f07178"></i><i style="background:#ff8f40"></i><i style="background:#ffb454"></i><i style="background:#aad94c"></i><i style="background:#95e6cb"></i><i style="background:#59c2ff"></i><i style="background:#d2a6ff"></i></span>Ayu Dark</div>
+      <div><span><i style="background:#272822"></i><i style="background:#49483e"></i><i style="background:#f8f8f2"></i><i style="background:#f92672"></i><i style="background:#fd971f"></i><i style="background:#f4bf75"></i><i style="background:#a6e22e"></i><i style="background:#a1efe4"></i><i style="background:#66d9ef"></i><i style="background:#ae81ff"></i></span>Monokai</div>
+      <div><span><i style="background:#eaeef2"></i><i style="background:#afb8c1"></i><i style="background:#424a53"></i><i style="background:#fa4549"></i><i style="background:#e16f24"></i><i style="background:#bf8700"></i><i style="background:#2da44e"></i><i style="background:#339d9b"></i><i style="background:#218bff"></i><i style="background:#a475f9"></i></span>Github</div>
+      <div><span><i style="background:#161b22"></i><i style="background:#484f58"></i><i style="background:#c9d1d9"></i><i style="background:#f85149"></i><i style="background:#db6d28"></i><i style="background:#bb8009"></i><i style="background:#2ea043"></i><i style="background:#2a9d9a"></i><i style="background:#388bfd"></i><i style="background:#a371f7"></i></span>Github Dark</div>
+      <div><span><i style="background:#212121"></i><i style="background:#353535"></i><i style="background:#eeffff"></i><i style="background:#f07178"></i><i style="background:#f78c6c"></i><i style="background:#ffcb6b"></i><i style="background:#c3e88d"></i><i style="background:#89ddff"></i><i style="background:#82aaff"></i><i style="background:#c792ea"></i></span>Material Darker</div>
+      <div><span><i style="background:#2b303b"></i><i style="background:#4f5b66"></i><i style="background:#c0c5ce"></i><i style="background:#bf616a"></i><i style="background:#d08770"></i><i style="background:#ebcb8b"></i><i style="background:#a3be8c"></i><i style="background:#96b5b4"></i><i style="background:#8fa1b3"></i><i style="background:#b48ead"></i></span>Ocean</div>
+      <div><span><i style="background:#161616"></i><i style="background:#393939"></i><i style="background:#f2f4f8"></i><i style="background:#ee5396"></i><i style="background:#ff7eb6"></i><i style="background:#ff6f00"></i><i style="background:#42be65"></i><i style="background:#3ddbd9"></i><i style="background:#33b1ff"></i><i style="background:#be95ff"></i></span>Oxocarbon Dark</div>
+      <div><span><i style="background:#1c1e26"></i><i style="background:#2e303e"></i><i style="background:#cbced0"></i><i style="background:#e93c58"></i><i style="background:#e58d7d"></i><i style="background:#efb993"></i><i style="background:#efaf8e"></i><i style="background:#24a8b4"></i><i style="background:#df5273"></i><i style="background:#b072d1"></i></span>Horizon Dark</div>
     </div>
   </section>
 
   <section id="audio">
     <div class="split">
       <div>
-        <h2>Tuned for recording</h2>
-        <p>The kernel boots with full preemption and threaded interrupts. PipeWire starts with a buffer of 128 frames.</p>
-        <p>When REAPER, FL Studio, Ableton Live, Cubase, Nuendo or Ardour starts, DAW mode raises the priority of the sound card's interrupts, keeps the processor out of deep sleep and selects its performance setting. When you close the program, your earlier settings come back.</p>
-        <p>Ardour, Carla, a patch bay and the LSP, Calf and Surge XT plugins are included.</p>
-        <h3>Windows programs</h3>
-        <p>Wine 11 and the WineASIO driver are set up, so a Windows music program can reach the sound system through ASIO. Commercial DAWs are not included, their makers do not support Linux, and some need patched Wine or will not run.</p>
+        <h2>Low latency from the first start</h2>
+        <p>PipeWire serves ALSA, PulseAudio and JACK programs with a buffer of 128 frames. You can choose the JACK 2 server instead.</p>
+        <p>The kernel gives way to audio quickly, sound interrupts go first, and the processor stays at full speed without deep sleep or USB suspend.</p>
+        <p><strong>DAW mode</strong> notices when REAPER, FL Studio, Ableton Live, Cubase, Nuendo or Ardour starts, tunes the computer for it, and puts everything back when you close it.</p>
       </div>
       <div class="meter">
-        <label>Buffer size
-          <select id="frames"><option>32</option><option>64</option><option selected>128</option><option>256</option><option>512</option><option>1024</option></select>
-        </label>
-        <label>Sample rate
-          <select id="rate"><option value="44100">44.1 kHz</option><option value="48000" selected>48 kHz</option><option value="96000">96 kHz</option></select>
-        </label>
+        <div class="row">
+          <label>Buffer size
+            <select id="frames"><option>32</option><option>64</option><option selected>128</option><option>256</option><option>512</option><option>1024</option></select>
+          </label>
+          <label>Sample rate
+            <select id="rate"><option value="44100">44.1 kHz</option><option value="48000" selected>48 kHz</option><option value="96000">96 kHz</option></select>
+          </label>
+        </div>
         <output id="ms" for="frames rate">2.7 ms</output>
-        <small>The length of one buffer, worked out from the two numbers above. The delay from microphone to headphones is longer and depends on your audio interface. It has not been measured.</small>
+        <small>The length of one buffer, worked out from these two numbers. The delay from microphone to headphones is longer, depends on your audio interface, and has not been measured.</small>
+      </div>
+    </div>
+    <div class="facts">
+      <div><h3>Music software included</h3><p>Ardour, Surge XT, LSP, Calf, x42 and Dragonfly Reverb, with a patch bay and the usual FFmpeg codecs. Add any other package from NixOS.</p></div>
+      <div><h3>Latency Checker</h3><p>Shows which driver or program holds up your sound, in a report you can read. An icon next to the clock shows the current rates.</p></div>
+      <div><h3>Older hardware</h3><p>Extra firmware and processor updates, and a start through UEFI or the older BIOS.</p></div>
+    </div>
+  </section>
+
+  <section id="windows">
+    <div class="split flip">
+      <figure><div class="screen"><img src="img/builder-plugins.jpg" loading="lazy" alt="The builder with a list of Windows installers, marked to install by themselves"></div><figcaption>Choosing installers in the builder.</figcaption></figure>
+      <div>
+        <h2>Bring your Windows plug-ins, all at once</h2>
+        <p>Add as many <code>.exe</code> and <code>.msi</code> installers as you like. Mark the ones that should <strong>install by themselves</strong>, and DAW-OS runs them without questions the first time you sign in.</p>
+        <p>The builder recognises the usual kinds of installer, takes your own switches for others, and can add Windows parts such as Visual C++.</p>
+        <p>Wine 11, an ASIO driver and yabridge are set up, so Linux programs can load Windows VST2, VST3 and CLAP plug-ins. Commercial DAWs are not included, and some plug-ins and copy protection will not work.</p>
       </div>
     </div>
   </section>
 
+  <section id="walls">
+    <h2>Pictures to start with</h2>
+    <p>The repository has wallpapers and nine logos. Use them, or add your own: the boot menu, start screen, wallpaper and Start button all follow your choice.</p>
+    <div class="walls"><img class=wide src="img/wall-1.jpg" width="960" height="540" loading="lazy" alt="Dots that grow towards a white playhead"><img class=wide src="img/wall-2.jpg" width="960" height="540" loading="lazy" alt="A red waveform that ends at a playhead"><img src="img/wall-3.jpg" width="960" height="540" loading="lazy" alt="A green phase scope figure"><img src="img/wall-4.jpg" width="960" height="540" loading="lazy" alt="A record on dark red"><img src="img/wall-5.jpg" width="960" height="540" loading="lazy" alt="A waveform drawn on old paper"><img src="img/wall-6.jpg" width="960" height="540" loading="lazy" alt="A blue string with its harmonics"></div>
+    <div class="logos"><img src="img/logo-playhead.svg" width="72" height="72" loading="lazy" alt="Logo: Playhead" title="Playhead"><img src="img/logo-wave.svg" width="72" height="72" loading="lazy" alt="Logo: Waveform" title="Waveform"><img src="img/logo-transient.svg" width="72" height="72" loading="lazy" alt="Logo: Transient" title="Transient"><img src="img/logo-rings.svg" width="72" height="72" loading="lazy" alt="Logo: Rings" title="Rings"><img src="img/logo-notes.svg" width="72" height="72" loading="lazy" alt="Logo: Piano roll" title="Piano roll"><img src="img/logo-equaliser.svg" width="72" height="72" loading="lazy" alt="Logo: Equaliser" title="Equaliser"><img src="img/logo-loop.svg" width="72" height="72" loading="lazy" alt="Logo: Loop" title="Loop"><img src="img/logo-scope.svg" width="72" height="72" loading="lazy" alt="Logo: Phase scope" title="Phase scope"><img src="img/logo-plate.svg" width="72" height="72" loading="lazy" alt="Logo: Plate" title="Plate"></div>
+  </section>
+
   <section id="tested">
     <h2>What is tested, and what is not</h2>
-    <p>Every check ran on a Linux machine inside an emulator without hardware virtualisation.</p>
     <table>
       <tbody>
-        <tr><th scope="row">The ISO builds and boots through UEFI to the desktop</th><td class="yes">Passed</td></tr>
-        <tr><th scope="row">Name, disc label, boot menu, wallpaper, Start button and About page follow the settings</th><td class="yes">Passed</td></tr>
-        <tr><th scope="row">DAW mode switches on and off with a stand-in program</th><td class="yes">Passed</td></tr>
-        <tr><th scope="row">A Windows test program plays through WineASIO</th><td class="yes">Passed</td></tr>
-        <tr><th scope="row">The legacy BIOS boot menu appears</th><td class="yes">Seen, menu only</td></tr>
-        <tr><th scope="row">A real PC, a real audio interface, measured latency</th><td class="no">Not tested</td></tr>
+        <tr><th scope="row">The ISO starts to the desktop, with sound, Wine, ASIO, DAW mode and the Latency Checker, in a virtual machine</th><td class="yes">67 of 67 checks passed</td></tr>
+        <tr><th scope="row">An ISO with its own colours, font, taskbar and glass icons, in an emulator</th><td class="yes">24 of 24 checks passed</td></tr>
+        <tr><th scope="row">Export through the builder, with its start test</th><td class="yes">23 of 23 checks passed</td></tr>
+        <tr><th scope="row">The ISO on a BIOS computer, emulated</th><td class="yes">23 of 23 checks passed</td></tr>
+        <tr><th scope="row">Two test installers install by themselves at the first sign-in, and only once</th><td class="yes">Passed</td></tr>
+        <tr><th scope="row">Installing on a virtual disk, and going back after a failed update (UEFI)</th><td class="yes">Passed</td></tr>
+        <tr><th scope="row">Real plug-in installers: Surge XT and ChowMatrix</th><td class="yes">Installed, not played in a music program</td></tr>
+        <tr><th scope="row">Real PCs, audio interfaces and measured round-trip latency</th><td class="no">Not tested</td></tr>
         <tr><th scope="row">FL Studio, Ableton Live, Cubase, REAPER themselves</th><td class="no">Not tested</td></tr>
-        <tr><th scope="row">Building on Windows 11 with WSL, installing to disk, Secure Boot</th><td class="no">Not tested</td></tr>
+        <tr><th scope="row">A complete installation of the builder on Windows 11</th><td class="no">Not tested</td></tr>
       </tbody>
     </table>
   </section>
 
-  <section id="build">
-    <h2>Build it</h2>
-    <p>You need Nix with flakes on Linux, or in Ubuntu on Windows 11 through WSL, and plenty of free disk space. The first build downloads several gigabytes.</p>
+  <section id="start">
+    <h2>Make your ISO</h2>
+    <p>You need a 64-bit Intel or AMD PC, 30 GB of free disk space and 8 GB of memory. The first build downloads about 4 GB.</p>
+    <div class="facts">
+      <div><h3>Windows 11</h3><p><a href="https://github.com/SannyGrooves/Nix-DAW-OS/archive/refs/heads/main.zip">Download the project</a>, extract it, and double-click <strong>Install.cmd</strong> in <code>nixdaw\installer\windows</code>. Then start ISO DAW Builder from the Start menu.</p></div>
+      <div><h3>Linux</h3><p>Run the three lines below. The builder opens in your browser.</p></div>
+    </div>
 <pre>git clone https://github.com/SannyGrooves/Nix-DAW-OS
-cd Nix-DAW-OS/nixdaw
-scripts/studio.sh        # brand it in your browser, then export
-scripts/build-iso.sh     # or build straight away into ./dist</pre>
-    <p>Write the ISO to a USB stick with Rufus (DD Image mode) or balenaEtcher and turn Secure Boot off. The <a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/nixdaw/docs/01-setup-windows11.md">setup guide</a> explains each step, including what to do about BitLocker first.</p>
+Nix-DAW-OS/nixdaw/installer/linux/install.sh
+~/.local/bin/iso-daw-builder --open</pre>
+    <p>Then write the ISO to a USB stick and turn Secure Boot off. The <a href="https://github.com/SannyGrooves/Nix-DAW-OS#readme">README</a> explains each step. DAW-OS runs from the stick and leaves your disks alone until you install it.</p>
   </section>
 
   <footer>
     <p>DAW-OS is not affiliated with or endorsed by Microsoft, Image-Line, Ableton, Steinberg, Cockos or the NixOS Foundation. Product names belong to their owners. No commercial DAW and no Microsoft artwork or fonts are included.</p>
-    <p>Page set in Archivo, used under the SIL Open Font License.</p>
+    <p>Screenshots come from DAW-OS running in an emulator. Colour schemes are from tinted-theming (MIT), except the two by DAW-OS. Page set in Archivo, under the SIL Open Font License.</p>
   </footer>
 </main>
 
 <script>
   "use strict";
-  const big = document.getElementById("big");
-  const clips = [...document.querySelectorAll(".clips button")];
-  function show(clip) {
-    clips.forEach((c) => { c.setAttribute("aria-selected", String(c === clip)); c.tabIndex = c === clip ? 0 : -1; });
-    big.src = clip.dataset.src;
-    big.alt = clip.dataset.alt;
+  // Halftone sound that ends at the playhead, as on the DAW OS wallpaper.
+  const canvas = document.getElementById("dots"), text = document.querySelector(".hero .text");
+  function draw() {
+    const box = canvas.getBoundingClientRect(), line = text.getBoundingClientRect(), scale = Math.min(devicePixelRatio || 1, 2);
+    canvas.width = box.width * scale; canvas.height = box.height * scale;
+    const c = canvas.getContext("2d");
+    c.scale(scale, scale);
+    c.fillStyle = "#f4f6fb";
+    const right = line.left - box.left, middle = line.top - box.top + line.height / 2, step = 11, reach = Math.max(260, right * .95), high = line.height * .62;
+    for (let column = 1; column * step < reach; column++) {
+      const x = right - column * step, near = 1 - column * step / reach;
+      for (let row = -Math.ceil(high / step); row <= high / step; row++) {
+        const y = middle + (row + (column % 2) / 2) * step, away = Math.abs(y - middle) / high;
+        const size = 4.6 * near ** 1.5 * Math.max(0, 1 - away ** 2);
+        if (size < .35) continue;
+        c.globalAlpha = .25 + .7 * near;
+        c.beginPath(); c.arc(x, y, size, 0, 7); c.fill();
+      }
+    }
   }
-  clips.forEach((clip, i) => {
-    clip.tabIndex = i ? -1 : 0;
-    clip.onclick = () => show(clip);
-    clip.onkeydown = (event) => {
-      const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
-      if (!step) return;
-      const next = clips[(i + step + clips.length) % clips.length];
-      show(next);
-      next.focus();
-    };
-  });
-  const frames = document.getElementById("frames");
-  const rate = document.getElementById("rate");
-  function latency() {
-    document.getElementById("ms").textContent = `${(1000 * frames.value / rate.value).toFixed(1)} ms`;
-  }
-  frames.onchange = rate.onchange = latency;
-  latency();
+  addEventListener("resize", draw);
+  draw();
+  document.fonts?.ready.then(draw);
+
+  for (const input of document.querySelectorAll("input[name=set]"))
+    input.onchange = () => { for (const image of document.querySelectorAll("[data-set]")) image.toggleAttribute("data-off", image.dataset.set !== input.value); };
+
+  const frames = document.getElementById("frames"), rate = document.getElementById("rate");
+  frames.onchange = rate.onchange = () => { document.getElementById("ms").textContent = `${(1000 * frames.value / rate.value).toFixed(1)} ms`; };
 </script>
 </body>
 </html>

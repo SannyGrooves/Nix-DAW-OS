@@ -4,7 +4,9 @@
 
 [![Check](https://github.com/SannyGrooves/Nix-DAW-OS/actions/workflows/check.yml/badge.svg)](https://github.com/SannyGrooves/Nix-DAW-OS/actions/workflows/check.yml)
 
-![The DAW-OS desktop with its Start menu open](site/img/desktop.jpg)
+![The DAW-OS desktop with the glass icons and the synthesizer Surge XT](site/img/desktop.jpg)
+
+*The wallpaper and logo in this picture were added in the builder. Both are in this repository.*
 
 DAW-OS is built on NixOS 26.11. The audio settings are tuned for low latency from the first start, Windows programs run through Wine, and the desktop will feel familiar if you come from Windows 11.
 
@@ -83,6 +85,10 @@ Open **Icons and theme** in the builder to change how the desktop looks. The pre
 - **Colours:** pick one of 28 schemes, set all 16 colours yourself, take them from a picture, or open a base16 file. The page warns when text is hard to read.
 - **The rest:** fonts, mouse pointer, terminal, and the place, height and transparency of the taskbar.
 
+![The glass icons on the left and the dark icons on the right](site/img/icons.jpg)
+
+![DAW-OS with the scheme Catppuccin Mocha and a floating taskbar](site/img/theme.jpg)
+
 Your colours are put into the desktop with [nixos-theme-sdk](https://github.com/SannyGrooves/nixos-theme-sdk). [Every setting is in guide 06](nixdaw/docs/06-desktop.md#icons-and-theme).
 
 ## Windows plug-ins, many at once
@@ -141,7 +147,7 @@ The kernel is the ready-made one from NixOS, with low-latency settings at start-
 | [`nixdaw/`](nixdaw/) | The system, the builder and the installers. Start here to change the code |
 | [`nixdaw/docs/`](nixdaw/docs/) | The guides below |
 | [`docs/`](docs/README.md) | The design of a larger system with a Windows NT layer in the kernel. **That part is not built** |
-| [`site/`](site/) | A web page about DAW-OS |
+| [`site/`](site/) | The web page about DAW-OS. `daw-os-marketing.html` is the same page in one file |
 | [`DAW OS icons/`](DAW%20OS%20icons/) | The two icon packs as `.zip`, for other Linux systems too |
 | [`backgrounds/`](backgrounds/), [`logo/`](logo/) | Wallpapers and logos to use in the builder, under **Name and look** |
 
@@ -154,11 +160,13 @@ scripts/build-iso.sh        # the ISO and its checksum go to ./dist
 
 ## What was tested
 
-Last updated on 22 December 2026.
+Last updated on 23 December 2026.
 
 | Test | Result |
 | --- | --- |
-| Full start test in a virtual machine [on GitHub](https://github.com/SannyGrooves/Nix-DAW-OS/actions/runs/51190585802): desktop, sound, Wine, ASIO, DAW mode, Latency Checker, shortcuts | 66 of 66 checks passed |
+| Full start test in a virtual machine [on GitHub](https://github.com/SannyGrooves/Nix-DAW-OS/actions/runs/51206645002): desktop, sound, Wine, ASIO, DAW mode, Latency Checker, shortcuts | 67 of 67 checks passed |
+| An ISO with its own colours, font, taskbar and glass icons, in an emulator | 24 of 24 passed |
+| Two test installers that install by themselves at the first sign-in, in an emulator | Both installed, and nothing was installed twice |
 | Export through the builder, with its quick start test | 23 of 23 passed |
 | The ISO on a BIOS computer (emulated), quick test | 23 of 23 passed |
 | Installed on a virtual disk, UEFI and BIOS: starts, signs in | Passed. The installer's copying step was run outside the live ISO |

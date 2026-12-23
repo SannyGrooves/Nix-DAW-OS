@@ -26,6 +26,7 @@ Not released yet. The first version that is meant for other people.
 ### Repaired
 
 - On a slow computer or emulator the desktop could stay black, because Plasma stopped its taskbar when that took longer than 40 seconds to start. It now gets 5 minutes.
+- The terminal in the taskbar had no icon and did not start in builder 1.3.0. Window titles and toolbars now follow the chosen font (builder 1.3.1).
 
 ### Known limits
 

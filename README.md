@@ -344,6 +344,7 @@ Last updated on 23 December 2026.
 | --- | --- |
 | Full start test in a virtual machine [on GitHub](https://github.com/SannyGrooves/Nix-DAW-OS/actions/runs/51218413583): desktop, sound, Wine, ASIO, DAW mode, Latency Checker, shortcuts | 67 of 67 checks passed |
 | An ISO with its own colours, font, taskbar and glass icons, in an emulator | 24 of 24 passed |
+| The same start test with RustyFiles and the glass effect option (off) in the image, in an emulator | 80 of 80 checks passed |
 | RustyFiles by hand in an emulator: sound, video, large photos and PDF, dragging, copy and paste with Dolphin, converting WAV to MP3, a network share with and without a password | All worked. WebDAV, NFS and pictures of office files were not tried |
 | Programs that install by themselves at the first sign-in, in a virtual machine [on GitHub](https://github.com/SannyGrooves/Nix-DAW-OS/actions/runs/51218413583): two test installers, Visual C++ 2010, 2013 and 2015-2022, Microsoft fonts, the Direct3D compiler and DXVK | 35 of 35 passed, and nothing was installed twice |
 | Export through the builder, with its quick start test | 23 of 23 passed |

@@ -401,7 +401,7 @@ The [architecture folder](architecture/) has the full schematic trees and a PDF.
 
 ## What was tested
 
-Last updated on 23 December 2026.
+Last updated on 24 December 2026.
 
 | Test | Result |
 | --- | --- |
@@ -418,7 +418,8 @@ Last updated on 23 December 2026.
 | Plug-in installers: Surge XT, ChowMatrix and two test installers | All installed. Not played in a music program |
 | The builder on Linux, in clean containers without systemd. Ubuntu 24.04 (1.5.0): install, `--check`, start, `--update`, `--remove`. Ubuntu 26.04 (1.5.1): recovering a half-finished installation, `--check`, start | All worked. No ISO was built in that test |
 | The builder's Windows installer | Its script passed on a Windows machine at GitHub, with a stand-in for WSL. A complete installation, and opening the Windows browser from Ubuntu, were not tried |
-| MacOS WhiteSur and MacOS Tahoe on GNOME, in an emulator, without Wine and RustyFiles: signs in by itself, with the theme, icons, mouse pointer, dock and blur active | WhiteSur: 31 of 31 passed in the quick test. Tahoe: the same checks and those for sound and DAW mode passed |
+| The full start test on GNOME, in virtual machines [on GitHub](https://github.com/SannyGrooves/Nix-DAW-OS/actions/runs/51468630933): plain GNOME, MacOS WhiteSur (dark) and MacOS Tahoe (light), with RustyFiles and Wine. Theme, icons, mouse pointer, dock and blur are active at the first sign-in | GNOME 79 of 79, WhiteSur 82 of 82, Tahoe 82 of 82 |
+| Programs that install by themselves, on GNOME, in the same run | 41 of 41 passed. In an earlier run everything installed too, but a Windows program crashed (40 of 41); the cause is not known |
 | Real PCs, audio interfaces, measured round-trip latency, commercial DAWs, the realtime kernel | **Not tested** |
 
 ### Known problems

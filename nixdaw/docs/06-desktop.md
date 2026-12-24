@@ -15,7 +15,7 @@ A `profile.json` without `desktop` gets Plasma, so an older project or an instal
 
 | | MacOS WhiteSur (`"whitesur"`) | MacOS Tahoe (`"tahoe"`) |
 |---|---|---|
-| Windows, top bar, menus | [WhiteSur](https://github.com/vinceliuice/WhiteSur-gtk-theme) 2026-09-10 | [MacTahoe](https://github.com/vinceliuice/MacTahoe-gtk-theme) 2026-09-10 |
+| Windows, top bar, menus | [WhiteSur](https://github.com/vinceliuice/WhiteSur-gtk-theme) of 11 September 2026 | [MacTahoe](https://github.com/vinceliuice/MacTahoe-gtk-theme) of 28 September 2026 |
 | Icons | [NixOS-MacTahoe-icon-theme](https://github.com/SannyGrooves/NixOS-MacTahoe-icon-theme) | the same |
 | Mouse pointer | [MacTahoe cursors](https://github.com/vinceliuice/MacTahoe-icon-theme/tree/main/cursors) | the same |
 | GNOME extensions | User Themes, Dash to Dock, Blur my Shell | the same |

@@ -147,7 +147,7 @@ What to know about RustyFiles:
 - NixOS has no package of it, so it is **compiled on the computer that builds the ISO**. That took 16 minutes on four processor cores with 8 GB of memory. Later builds reuse it until NixOS or RustyFiles changes.
 - A new version comes with a new ISO, after changing the address of `rustyfiles` in `nixdaw/flake.nix` and running `nix flake update rustyfiles`.
 - On Plasma, `Meta+Space` opens its quick search from any program, **while a RustyFiles window is open**. To have it always, turn on "Keep running in the background when the window is closed" in its settings, under Advanced; a tray icon then shows that it runs.
-- On GNOME, copied files can only be pasted inside RustyFiles. It follows the accent colour and icons there, not all colours of the theme. Quick search from other programs, the tray icon and progress on the dock were not tried on GNOME.
+- On GNOME, copied files can only be pasted inside RustyFiles. It follows light, dark, the accent colour and the icons there, not all colours of the theme. `Meta+Space` does not open quick search on GNOME. The tray icon and progress on the dock were not tried there.
 - Converting video and M4A uses the FFmpeg that DAW-OS already has.
 - FTP has no encryption: files and passwords can be read by others in the network. Use `sftp://` where you can.
 - Type `smb://server/share` in the address bar to open a network share. DAW-OS runs GVfs for this, and has the programs that make pictures of videos, PDF and office files (`modules/file-manager-extras.nix`).

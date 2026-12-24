@@ -40,6 +40,7 @@ Not released yet. The first version that is meant for other people.
 - On a slow computer or emulator the desktop could stay black, because Plasma stopped its taskbar when that took longer than 40 seconds to start. It now gets 5 minutes.
 - The terminal in the taskbar had no icon and did not start in builder 1.3.0. Window titles and toolbars now follow the chosen font (builder 1.3.1).
 - Programs that install by themselves could stop halfway, because Wine showed a "Successfully registered" box for the ASIO driver and waited for a click. DXVK now always comes in a fixed, checked version (builder 1.3.2).
+- Building an ISO could stop on a busy computer, because a test of the Latency Checker's icon expected the program to start within 0.4 seconds. It now waits for the program (builder 1.6.1).
 
 ### Known limits
 

@@ -4,7 +4,6 @@ import os
 import subprocess
 import tempfile
 import threading
-import time
 import unittest
 
 TRAY = os.environ["TRAY"]
@@ -86,15 +85,22 @@ class Status(unittest.TestCase):
         self.assertNotIn("Most DPCs", out)
 
     def test_the_rate_is_what_happened_while_the_menu_was_open(self):
-        def later():
-            time.sleep(0.4)
-            write(self.proc, "softirqs", SOFTIRQS.format(a=2100))
-            write(self.proc, "interrupts", INTERRUPTS.format(a=510))
+        # The program reads softirqs first and then interrupts. A pipe in the place of interrupts lets the
+        # test wait for that first reading, however long the program needs to start on a busy computer.
+        interrupts = os.path.join(self.proc, "interrupts")
+        os.remove(interrupts)
+        os.mkfifo(interrupts)
 
-        writer = threading.Thread(target=later)
+        def later():
+            with open(interrupts, "w") as first:  # waits until the program opens it
+                write(self.proc, "softirqs", SOFTIRQS.format(a=2100))
+                write(self.proc, "interrupts", INTERRUPTS.format(a=510))
+                first.write(INTERRUPTS.format(a=10))
+
+        writer = threading.Thread(target=later, daemon=True)
         writer.start()
         out = self.status(interval=1000)
-        writer.join()
+        writer.join(10)
         self.assertIn("Softirqs: 2000 per second, interrupts 500 per second", out)
 
 

@@ -18,7 +18,8 @@ Not released yet. The first version that is meant for other people.
 - Glass effect: the taskbar, menus and popups can look like glass, in three strengths, with sliders for optics and blur. Off unless you choose it (builder 1.4.0).
 - Folders open in RustyFiles, with the look of Windows Explorer. Choose the desktop's own file manager instead in the builder; it is always installed, so you can also switch later. RustyFiles plays sound and video in its preview, converts sound and video, opens Windows, FTP and SFTP servers, and searches all drives with an index. On KDE Plasma it also wears the colours of your theme.
 - GNOME is a second desktop and the standard choice for new ISOs. KDE Plasma stays available. A `profile.json` without the new `desktop` setting keeps Plasma (builder 1.6.0).
-- MacOSStyle theme, in two variants: MacOS WhiteSur and MacOS Tahoe. Both have the MacTahoe icons and mouse pointer, a dock and blur. They need GNOME, so choosing one sets the desktop to GNOME (builder 1.6.0).
+- MacOSStyle theme, in two variants: MacOS WhiteSur and MacOS Tahoe. Both have the MacTahoe icons and mouse pointer, a dock and blur. They need GNOME, so choosing one sets the desktop to GNOME (builder 1.6.0). The newest corrections of both themes are in, such as even window shadows in Tahoe (builder 1.6.1).
+- GitHub starts GNOME and both macOS variants in a virtual machine every week.
 - Wallpapers, logos and both icon packs are in the repository.
 - Windows programs that install by themselves: choose installers in the builder, and DAW-OS runs them without questions at the first sign-in. It recognises six kinds of installer, takes your own switches for others, and can fetch Windows parts such as Visual C++ (builder 1.2.0).
 - One command for the builder on Linux and in WSL: `iso-daw-builder --check` says what is wrong with the computer and how to repair it, `--update` gets the newest version from GitHub, `--remove` takes it away. In WSL, `--open` opens your Windows browser (builder 1.5.0).
@@ -39,6 +40,7 @@ Not released yet. The first version that is meant for other people.
 - On a slow computer or emulator the desktop could stay black, because Plasma stopped its taskbar when that took longer than 40 seconds to start. It now gets 5 minutes.
 - The terminal in the taskbar had no icon and did not start in builder 1.3.0. Window titles and toolbars now follow the chosen font (builder 1.3.1).
 - Programs that install by themselves could stop halfway, because Wine showed a "Successfully registered" box for the ASIO driver and waited for a click. DXVK now always comes in a fixed, checked version (builder 1.3.2).
+- Building an ISO could stop on a busy computer, because a test of the Latency Checker's icon expected the program to start within 0.4 seconds. It now waits for the program (builder 1.6.1).
 
 ### Known limits
 

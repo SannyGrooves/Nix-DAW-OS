@@ -24,21 +24,23 @@ let
       whitesur = {
         name = "WhiteSur";
         license = "WhiteSur-gtk-theme";
-        rev = "99247ecd219bdc1c7409baff062b4aafcf1102a7"; # tag 2026-09-10
-        hash = "sha256-yr22QbqoZFp/Kwx1jVMO78SMBRumtdWEOpO/YXijQZU=";
+        version = "2026-09-10-unstable-2026-09-11";
+        rev = "d5782652d412137e26fb8ff55b55a5572e4c6995";
+        hash = "sha256-EXbM+Ke3GIlQ3YhxlyJiQqK0KrXPjwQOQXIgDz5r6QQ=";
       };
       tahoe = {
         name = "MacTahoe";
         license = "MacTahoe-gtk-theme";
-        rev = "0aa2a2ba1e07277a49dae9a3b90881c899d2afbe"; # tag 2026-09-10
-        hash = "sha256-P4zevOTHd7KKLj3a9wkaY96tMFMg7iZEpz3NkbdyTwM=";
+        version = "2026-09-10-unstable-2026-09-28";
+        rev = "1e45e19f510edb8cde18fa84d6cd5319f60b086b";
+        hash = "sha256-6a42HU49N4ChSm4AyW7i6FYAIENZzDogpZzM51muCbg=";
       };
     }
     .${variant};
 in
 stdenvNoCC.mkDerivation {
   pname = "${lib.toLower source.name}-gtk-theme";
-  version = "2026-09-10";
+  inherit (source) version;
 
   src = fetchFromGitHub {
     owner = "vinceliuice";

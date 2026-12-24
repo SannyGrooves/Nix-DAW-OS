@@ -159,6 +159,8 @@ Without `/dev/kvm` it emulates the CPU and takes many times longer. Two things d
 
 `tests/smoke.py` also takes the release ISO, `--firmware bios`, `--quick` and `--profile`. It checks what that profile asks for.
 
+Every Monday, and when you start the workflow **Check** by hand, GitHub runs this test for GNOME, MacOS WhiteSur (dark) and MacOS Tahoe (light), with KVM. The screenshots are with the run.
+
 `tests/install_test.py ISO --ovmf DIR` installs on a virtual disk, starts from it, installs an update that cannot start, and waits for the old version to come back. It downloads packages, and without `/dev/kvm` it takes many hours.
 
 The test expects SDK sample names `hello-console.exe` and `gallery.exe`. Without them those checks are skipped.

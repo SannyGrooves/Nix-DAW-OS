@@ -53,12 +53,27 @@ jobs:
         working-directory: nixdaw
 
   boot:
-    name: The image starts
+    name: The image starts (${{ matrix.look }})
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.boot)
     runs-on: ubuntu-latest
     timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { look: GNOME, style: "off", mode: dark }
+          - { look: MacOS WhiteSur, style: whitesur, mode: dark }
+          - { look: MacOS Tahoe, style: tahoe, mode: light }
     steps:
       - uses: actions/checkout@v7
+      - name: Choose the look
+        run: |
+          jq '.theme += {macStyle: $style, mode: $mode}' --arg style "$STYLE" --arg mode "$MODE" profile.json >new.json
+          mv new.json profile.json
+        working-directory: nixdaw
+        env:
+          STYLE: ${{ matrix.style }}
+          MODE: ${{ matrix.mode }}
       - uses: cachix/install-nix-action@v32
         with:
           enable_kvm: true
@@ -69,7 +84,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.style }}
           path: nixdaw/test-output/
 
   first-start:

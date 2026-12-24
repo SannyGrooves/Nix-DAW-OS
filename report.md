@@ -119,6 +119,7 @@ What to know before relying on it is in [guide 06](nixdaw/docs/06-desktop.md#fil
 | Boot test of the test ISO with the NixOS version of RustyFiles | 79 passed, 0 failed | 23 December |
 | Boot test after the update of RustyFiles, with the glass effect option in the image | 80 passed, 0 failed | 23 December |
 | Boot test after the second update of RustyFiles (video, FTP, index, tray icon) | 80 passed, 0 failed | 24 December |
+| Boot test of the test ISO with GNOME and RustyFiles | 79 passed, 0 failed | 24 December |
 | Boot test of the test ISO with Dolphin | 79 passed, 0 failed | 23 December |
 | Installed to a virtual disk: starts, and `Meta+E` and `xdg-open` open RustyFiles | worked | 23 December |
 

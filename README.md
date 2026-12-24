@@ -410,6 +410,8 @@ Last updated on 24 December 2026.
 | The same start test with RustyFiles (update of 24 December) and the glass effect option (off) in the image, on KDE Plasma in an emulator | 80 of 80 checks passed |
 | RustyFiles by hand in an emulator: sound, video, large photos and PDF, dragging, copy and paste with Dolphin, converting WAV to MP3, a network share with and without a password | All worked. WebDAV, NFS and pictures of office files were not tried |
 | The same for the update of 24 December, on KDE Plasma: converting video and sound to M4A, rotating, columns, FTP in both directions, quick search with `Meta+Space`, progress on the taskbar, commands of KDE programs, the colours of the desktop, a terminal as administrator | All worked, after repairs. SFTP was not tried with a server |
+| The start test with GNOME and RustyFiles, in an emulator | 79 of 79 checks passed |
+| RustyFiles by hand on GNOME in an emulator: preview, menus, copy, trash, opening files, terminal, WAV to M4A, following light, dark and accent colour | All worked, after two repairs |
 | Programs that install by themselves at the first sign-in, in a virtual machine [on GitHub](https://github.com/SannyGrooves/Nix-DAW-OS/actions/runs/51218413583): two test installers, Visual C++ 2010, 2013 and 2015-2022, Microsoft fonts, the Direct3D compiler and DXVK | 35 of 35 passed, and nothing was installed twice |
 | Export through the builder, with its quick start test | 23 of 23 passed |
 | The ISO on a BIOS computer (emulated), quick test | 23 of 23 passed |

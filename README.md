@@ -420,14 +420,16 @@ Last updated on 24 December 2026.
 | Plug-in installers: Surge XT, ChowMatrix and two test installers | All installed. Not played in a music program |
 | The builder on Linux, in clean containers without systemd. Ubuntu 24.04 (1.5.0): install, `--check`, start, `--update`, `--remove`. Ubuntu 26.04 (1.5.1): recovering a half-finished installation, `--check`, start | All worked. No ISO was built in that test |
 | The builder's Windows installer | Its script passed on a Windows machine at GitHub, with a stand-in for WSL. A complete installation, and opening the Windows browser from Ubuntu, were not tried |
-| The full start test on GNOME, in virtual machines [on GitHub](https://github.com/SannyGrooves/Nix-DAW-OS/actions/runs/51468630933): plain GNOME, MacOS WhiteSur (dark) and MacOS Tahoe (light), with RustyFiles and Wine. Theme, icons, mouse pointer, dock and blur are active at the first sign-in | GNOME 79 of 79, WhiteSur 82 of 82, Tahoe 82 of 82 |
-| Programs that install by themselves, on GNOME, in the same run | 41 of 41 passed. In an earlier run everything installed too, but a Windows program crashed (40 of 41); the cause is not known |
+| The full start test on GNOME, in virtual machines [on GitHub](https://github.com/SannyGrooves/Nix-DAW-OS/actions/runs/51485095470): plain GNOME, MacOS WhiteSur (dark) and MacOS Tahoe (light), with RustyFiles and Wine. Theme, icons, mouse pointer, dock and blur are active at the first sign-in | GNOME 79 of 79, WhiteSur 82 of 82, Tahoe 82 of 82 |
+| Programs that install by themselves, on GNOME, four runs on GitHub | Everything installed each time (40 of 41 checks, once 41 of 41). In three runs a part of Wine crashed in the background |
+| RustyFiles with MacOS WhiteSur (light) and MacOS Tahoe (dark), looked at in an emulator | Right colours and icons, with the window buttons on the left. The buttons keep the shape of Windows |
 | Real PCs, audio interfaces, measured round-trip latency, commercial DAWs, the realtime kernel | **Not tested** |
 
 ### Known problems
 
 - On BIOS computers a failed update does not go back by itself. Choose the older version in the start menu.
 - Secure Boot has to be off.
+- While Windows programs install by themselves, a part of Wine (`winedevice.exe` or `services.exe`) can crash. In the tests everything was installed all the same.
 
 **Can you test on a real PC?** The [hardware checklist](nixdaw/docs/hardware-checklist.md) says what to look at. Please [open an issue](https://github.com/SannyGrooves/Nix-DAW-OS/issues) with what you find.
 

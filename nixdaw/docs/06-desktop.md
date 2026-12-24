@@ -31,6 +31,7 @@ Limits:
 - **GNOME 51:** the newest style sheets in both themes are for GNOME 48 and later. They work on 51, but a part that GNOME changed since can look slightly different.
 - **GTK 4 programs** (Files, Settings, the terminal) ignore the normal theme setting. They get the theme through `~/.config/gtk-4.0/gtk.css`, a link that is made at sign-in when there is no such file yet. It follows the mode chosen in the builder, not the Dark Style switch in the top bar.
 - **Flatpaks, Firefox, Qt and Windows programs, and most DAWs** draw their own windows and do not follow the theme.
+- **RustyFiles** follows light, dark, the accent colour, the icons and the side of the window buttons. The buttons keep the shape of Windows. For round ones, choose Files under **Folders open in**.
 - **Blur** needs a graphics driver to be quick. Turn it off in the program Extensions if a slow computer lags.
 - The themes' wallpapers and Apple's logo are not included. The wallpaper stays the one from the builder.
 

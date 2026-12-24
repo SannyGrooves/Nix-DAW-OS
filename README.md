@@ -8,6 +8,10 @@
 
 *The wallpaper and logo in this picture were added in the builder. Both are in this repository.*
 
+| MacOS WhiteSur | MacOS Tahoe |
+| --- | --- |
+| [![MacOS WhiteSur in light mode, with a file window and the dock](site/img/macos-whitesur.jpg)](#icons-and-theme) | [![MacOS Tahoe in dark mode, with a file window and the dock](site/img/macos-tahoe.jpg)](#icons-and-theme) |
+
 DAW-OS is built on NixOS 26.11. The audio settings are tuned for low latency from the first start, Windows programs run through Wine, and you choose the desktop: GNOME, if you like with a macOS look, or KDE Plasma with a Windows 11 look.
 
 > [!IMPORTANT]
@@ -119,13 +123,20 @@ DAW-OS now runs from the stick and leaves your disks alone. What you change is g
 | **MacOS WhiteSur** | [WhiteSur](https://github.com/vinceliuice/WhiteSur-gtk-theme), like macOS Big Sur | [MacTahoe](https://github.com/SannyGrooves/NixOS-MacTahoe-icon-theme) |
 | **MacOS Tahoe** | [MacTahoe](https://github.com/vinceliuice/MacTahoe-gtk-theme), like macOS Tahoe | [MacTahoe](https://github.com/SannyGrooves/NixOS-MacTahoe-icon-theme) |
 
-![MacOS Tahoe on DAW-OS: a file window with round buttons on the left, blue folders and a floating dock](site/img/macos-tahoe.jpg)
+![MacOS Tahoe in dark mode: a file window with round buttons on the left, blue folders and a floating dock](site/img/macos-tahoe.jpg)
 
-*MacOS Tahoe*
+*MacOS Tahoe, dark*
 
-![MacOS WhiteSur on DAW-OS, with the same icons and dock](site/img/macos-whitesur.jpg)
+![MacOS WhiteSur in light mode, with the same icons and dock](site/img/macos-whitesur.jpg)
 
-*MacOS WhiteSur*
+*MacOS WhiteSur, light*
+
+| | MacOS WhiteSur, light | MacOS Tahoe, dark |
+| --- | --- | --- |
+| **All programs** | ![All programs in WhiteSur, on a blurred background](site/img/macos-whitesur-programs.jpg) | ![All programs in Tahoe, on a blurred background](site/img/macos-tahoe-programs.jpg) |
+| **Quick settings** | ![The quick settings menu in WhiteSur](site/img/macos-whitesur-menu.jpg) | ![The quick settings menu in Tahoe](site/img/macos-tahoe-menu.jpg) |
+
+Both variants can be light or dark. You choose that in the builder.
 
 ![The builder with MacOS Tahoe chosen: the desktop is set to GNOME, and a note says why](site/img/builder-macos.jpg)
 

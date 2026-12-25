@@ -23,19 +23,23 @@ if ! $yes; then
   [[ $answer == [yYjJ]* ]] || { echo "Nothing was removed."; exit 0; }
 fi
 cd /
+# First another name, in one step. When something stops the rest, no half builder is left behind that
+# still starts, but without your settings.
+going=$(mktemp -d "$target.removing.XXXXXX")
+mv -T "$target" "$going"
 if ! $everything; then
   keep="$target-settings"
   [ ! -e "$keep" ] || keep="$keep-$(date +%Y%m%d-%H%M%S)"
   mkdir -p "$keep"
   for item in profile.json flake.lock payload branding .studio/history dist; do
-    if [ -e "$target/$item" ]; then
+    if [ -e "$going/$item" ]; then
       mkdir -p "$keep/$(dirname "$item")"
-      mv "$target/$item" "$keep/$item"
+      mv "$going/$item" "$keep/$item"
     fi
   done
   echo "Your settings are in $keep."
 fi
-find "$target" -type d ! -w -exec chmod u+w {} + 2>/dev/null || true # otherwise their files cannot go
-rm -rf "$target"
+find "$going" -type d ! -w -exec chmod u+w {} + 2>/dev/null || true # otherwise their files cannot go
+rm -rf "$going" || echo "Note: a part of $going could not be deleted. You can delete that folder yourself." >&2
 rm -f "$HOME/.local/bin/iso-daw-builder" "$HOME/.local/share/applications/iso-daw-builder.desktop"
 echo "Removed. To free the disk space of old builds, run: nix store gc"

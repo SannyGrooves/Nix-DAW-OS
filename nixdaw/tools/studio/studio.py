@@ -31,6 +31,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.append(str(HERE.parents[1] / "pkgs" / "plugin-installer"))
 import kinds  # noqa: E402  the same look at installers as on DAW-OS itself
 sys.path.insert(0, str(HERE))
+import builder  # noqa: E402
 import history  # noqa: E402
 import icons  # noqa: E402
 import packages  # noqa: E402
@@ -536,6 +537,7 @@ class Handler(BaseHTTPRequestHandler):
         project_history = history.entries(project.root)
         candidate = project.root / ".studio" / "candidate" / "candidate.json"
         return {
+            "builder": builder.version(project.root),
             "profile": profile,
             # Older names for the first settings the page had.
             "branding": profile["branding"], "theme": profile["theme"], "name": profile["name"], "tray": profile["tray"],
@@ -582,6 +584,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.answer(200, (HERE / "static" / "index.html").read_bytes(), "text/html; charset=utf-8")
             if method == "GET" and path == "/api/state":
                 return self.answer(200, self.state())
+            if method == "GET" and path == "/api/newer":
+                return self.answer(200, {"version": self.server.newest.newer()})
             if method == "GET" and path.startswith("/asset/"):
                 found = project.asset(path.removeprefix("/asset/"))
                 if not found:
@@ -643,6 +647,10 @@ class Handler(BaseHTTPRequestHandler):
                 out = str(wanted.get("out", ""))
                 if not os.path.isabs(out):
                     raise Refused({"out": "give a full folder path, such as /home/you/isos"})
+                there = Path(out) / pipeline.iso_name(project.root)
+                if not job.running() and wanted.get("replace") is not True and there.exists():
+                    # Ask now, and not when the build is done and nobody looks any more.
+                    return self.answer(409, {"exists": str(there), "errors": {"out": f"{pipeline.earlier(there)}. Replace it, or give a new version number"}})
                 return self.begin("export", self.server.export_command(out, *self.export_options(wanted)), out)
             if method == "POST" and path == "/api/update":
                 return self.begin("update", self.server.job_command("update", *self.test_option(json.loads(data))), None)
@@ -712,6 +720,7 @@ def make_server(root, token, port=8642, check_command=None, export_command=None,
     server.token = token
     server.project = Project(root)
     server.index = packages.Index(root)
+    server.newest = builder.Newest(root)
     server.job = Job(Path(root))
     server.job_command = job_commands or (lambda *arguments: job_command(root, *arguments))
     server.check_command = check_command or server.job_command("check")

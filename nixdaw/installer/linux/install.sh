@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
 # Install or update ISO DAW Builder on Linux, or inside WSL on Windows.
-#   install.sh [--target FOLDER] [--yes]
-# Run it again to update: your settings, pictures, programs and history stay.
+#   install.sh [--target FOLDER] [--yes] [--older]
+# Run it again to update: your settings, pictures, programs and history stay. It asks before it puts
+# an older version over a newer one; with --yes it stops there, unless you add --older.
 set -euo pipefail
 
 target="$HOME/iso-daw-builder"
 yes=false
+older=false
 while [ $# -gt 0 ]; do
   case "$1" in
     --target) target=${2%/}; shift 2 ;;
     --yes) yes=true; shift ;;
+    --older) older=true; shift ;;
     --source) source_dir=$2; shift 2 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
@@ -31,6 +34,18 @@ case "$target" in
   /mnt/[a-z]/*) stop "choose a folder in the Linux file system, such as ~/iso-daw-builder. Under /mnt a build is slow and fails." ;;
 esac
 [ "$(id -u)" != 0 ] || [ -n "${IDB_ALLOW_ROOT:-}" ] || stop "run this as your own user, not as root."
+
+# An old download is easily started again by mistake. Its ISOs lack everything that came later.
+have=$(cat "$target/VERSION" 2>/dev/null || true)
+new=$(cat "$source_dir/VERSION" 2>/dev/null || true)
+have=${have%$'\r'} new=${new%$'\r'}
+if [ -f "$target/tools/studio/studio.py" ] && [ -n "$have" ] && [ -n "$new" ] && [ "$have" != "$new" ] \
+  && [ "$(printf '%s\n%s\n' "$have" "$new" | sort -V | tail -1)" = "$have" ] && ! $older; then
+  say "Version $have is installed. This is the older version $new, which lacks what came later."
+  say "The newest version is one command away: ~/.local/bin/iso-daw-builder --update"
+  ! $yes || stop "nothing was changed. Add --older to install $new anyway."
+  agree "Replace $have by the older $new?" || stop "nothing was changed."
+fi
 
 # 1. Tools
 missing=()
@@ -88,9 +103,24 @@ commit() {
 
 # First a complete copy next to the target, so that a failure here leaves the old builder whole.
 mkdir -p "$(dirname "$target")"
-kept=$(mktemp -d)
+# Your own files wait in a folder next to it, so that moving them is one step each and copies no
+# gigabytes of plug-ins. Whatever stops the installer, they are put back or stay there; never deleted.
+put_back() {
+  local item
+  for item in "$1"/*; do
+    [ -e "$item" ] || continue
+    mkdir -p "$target"
+    rm -rf "${target:?}/$(basename "$item")"
+    mv "$item" "$target/"
+  done
+  rmdir "$1"
+}
+for earlier in "$target".kept.*; do # an installation that was cut off
+  [ ! -d "$earlier" ] || put_back "$earlier"
+done
+kept=$(mktemp -d "$target.kept.XXXXXX")
 fresh=$(mktemp -d "$target.new.XXXXXX")
-trap 'rm -rf "$kept" "$fresh"' EXIT
+trap 'rm -rf "$fresh"; [ ! -d "$kept" ] || put_back "$kept"' EXIT
 (cd "$source_dir" && tar -cf - --exclude=./.git --exclude=./.studio --exclude='./result*' --exclude=./dist \
   --exclude=./test-output --exclude=__pycache__ .) | tar -xf - -C "$fresh" --no-same-owner --no-same-permissions
 
@@ -133,25 +163,51 @@ if [ -e "$target" ]; then
   [ "$(cd "$target" && pwd -P)" != "$(cd "$source_dir" && pwd -P)" ] || stop "that is the folder this installer runs from."
   say "Updating $target. Your settings, pictures, programs and history stay."
   [ -d "$target/.git" ] || git -C "$target" init -q
+  # The settings are gone, for example after a removal that stopped halfway. Git still has them.
+  if [ ! -f "$target/profile.json" ]; then
+    last=$(git -C "$target" log -1 --format=%H --diff-filter=AM -- profile.json 2>/dev/null) || last=""
+    for place in "" ${last:+"$last"}; do # first what the last export added, then the last commit
+      if git -C "$target" show "$place:./profile.json" >"$fresh.found" 2>/dev/null && python3 -m json.tool "$fresh.found" >/dev/null 2>&1; then
+        mv "$fresh.found" "$target/profile.json"
+        break
+      fi
+    done
+    rm -f "$fresh.found"
+    if [ -f "$target/profile.json" ]; then
+      say "The file with your settings was missing. The last one was found in the history and is used again."
+    else
+      say "Note: the file with your settings, profile.json, is missing. The standard settings are used."
+    fi
+  fi
   commit "Before the update of $(date +%F)" # everything can be found back in git
   for item in "${mine[@]}"; do
-    [ ! -e "$target/$item" ] || cp -a "$target/$item" "$kept/"
+    [ ! -e "$target/$item" ] || mv "$target/$item" "$kept/"
   done
   ! newer_lock "$target/flake.lock" "$source_dir/flake.lock" || cp "$target/flake.lock" "$kept/"
   # Files of the earlier version that the new one no longer has must go.
   git -C "$target" ls-files -z | (cd "$target" && xargs -0 rm -f --)
 else
+  # What an earlier removal kept. The newest, when there are more.
+  saved=$(ls -1dt "$target-settings" "$target-settings-"* 2>/dev/null | head -1) || true
+  if [ -z "$(ls -A "$kept")" ] && [ -n "$saved" ] && python3 -m json.tool "$saved/profile.json" >/dev/null 2>&1 \
+    && agree "Your settings of an earlier installation are in $saved. Use them again?"; then
+    for item in "${mine[@]}"; do
+      [ ! -e "$saved/$item" ] || cp -a "$saved/$item" "$kept/"
+    done
+    ! newer_lock "$saved/flake.lock" "$source_dir/flake.lock" || cp "$saved/flake.lock" "$kept/"
+    if [ -d "$saved/.studio/history" ]; then
+      mkdir -p "$fresh/.studio"
+      cp -a "$saved/.studio/history" "$fresh/.studio/"
+    fi
+    say "Your settings from $saved are used again. That folder stays as it is."
+  fi
   say "Installing in $target."
   mkdir -p "$target"
   git -C "$target" init -q
 fi
 cp -a "$fresh/." "$target/"
 chmod 755 "$target"
-for item in "$kept"/*; do
-  [ -e "$item" ] || continue
-  rm -rf "${target:?}/$(basename "$item")"
-  cp -a "$item" "$target/"
-done
+put_back "$kept"
 # A copy that came through Windows has lost the Linux file rights, perhaps also the line endings.
 git -C "$target" add -A
 git -C "$target" ls-files -z | (cd "$target" && xargs -0 chmod 644 --)

@@ -5,11 +5,13 @@ import tempfile
 import threading
 import time
 import unittest
+import unittest.mock
 import urllib.error
 import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import builder  # noqa: E402
 import studio  # noqa: E402
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\0" * 24
@@ -207,6 +209,19 @@ class Server(unittest.TestCase):
         status, body = self.request("GET", "/api/state")
         self.assertEqual(json.loads(body)["tray"], {"latencyChecker": True})
 
+    def test_the_page_hears_of_a_newer_builder(self):
+        (self.root / "VERSION").write_text("1.6.9\n")
+        self.assertEqual(json.loads(self.request("GET", "/api/state")[1])["builder"], "1.6.9")
+        for there, wanted in (("1.6.10", "1.6.10"), ("1.6.9", None), ("1.5.1", None), ("<b>9.9</b>", None)):
+            self.server.newest = builder.Newest(self.root, lambda there=there: there)
+            self.assertEqual(json.loads(self.request("GET", "/api/newer")[1]), {"version": wanted}, there)
+
+    def test_without_internet_there_is_no_newer_builder(self):
+        (self.root / "VERSION").write_text("1.0.0")
+        self.server.newest = builder.Newest(self.root, unittest.mock.Mock(side_effect=[OSError("no internet"), "1.0.1"]))
+        self.assertEqual(json.loads(self.request("GET", "/api/newer")[1]), {"version": None})
+        self.assertEqual(json.loads(self.request("GET", "/api/newer")[1]), {"version": "1.0.1"})
+
     def test_saving_over_http(self):
         body = json.dumps({"branding": brand(name="Night Shift")}).encode()
         self.assertEqual(self.request("PUT", "/api/profile", body)[0], 200)
@@ -224,6 +239,15 @@ class Server(unittest.TestCase):
         state = self.wait_for_job()
         self.assertEqual(state["code"], 0)
         self.assertIn(f"building {out}", state["log"])
+
+    def test_export_asks_before_the_build_when_the_iso_is_there(self):
+        old = self.root / "daw-os-1.0-x86_64.iso"
+        old.write_bytes(b"old")
+        status, body = self.request("POST", "/api/export", json.dumps({"out": str(self.root)}).encode())
+        self.assertEqual((status, json.loads(body)["exists"]), (409, str(old)))
+        self.assertIn("an earlier one, of", json.loads(body)["errors"]["out"])
+        self.assertFalse(json.loads(self.request("GET", "/api/job")[1])["running"])
+        self.assertEqual(self.request("POST", "/api/export", json.dumps({"out": str(self.root), "replace": True}).encode())[0], 202)
 
     def test_export_folder_must_be_absolute(self):
         self.assertEqual(self.request("POST", "/api/export", b'{"out": "relative/dir"}')[0], 400)

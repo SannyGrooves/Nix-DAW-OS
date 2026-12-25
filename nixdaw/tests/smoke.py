@@ -559,11 +559,16 @@ def load_profile(path=None):
     gnome = merged["desktop"] == "gnome"
     # as modules/file-manager.nix does
     if merged["fileManager"] != "rustyfiles":
-        merged["fileManager"] = "nautilus" if gnome else "dolphin"
+        merged["fileManager"] = "nautilus" if gnome and merged["fileManager"] != "dolphin" else "dolphin"
     with open(os.path.join(here, "..", "lib", "looks.json")) as f:
         twins = dict(pair if gnome else pair[::-1] for pair in json.load(f)["twins"])
+    chosen, pins = FOLDERS[merged["fileManager"]], merged["taskbar"]["pinned"]
+    if chosen in pins:
+        twins.pop(chosen, None)
+    else:
+        twins.update(dict.fromkeys(FOLDERS.values(), chosen))
     if merged["fileManager"] != "rustyfiles":
-        twins[FOLDERS["rustyfiles"]] = FOLDERS[merged["fileManager"]]
+        twins[FOLDERS["rustyfiles"]] = chosen
     merged["taskbar"] = {"pinned": list(dict.fromkeys(twins.get(pin, pin) for pin in merged["taskbar"]["pinned"]))}
     return {**merged, "apps": given.get("apps", []), "packages": given.get("packages", []), "plugins": given.get("plugins", [])}
 

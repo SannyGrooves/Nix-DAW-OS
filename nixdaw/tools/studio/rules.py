@@ -258,8 +258,12 @@ def complete(profile):
     done = merge(DEFAULTS, profile)
     # The pinned file manager is the chosen one: settings from before RustyFiles still pin Dolphin.
     # modules/file-manager.nix does the same for the ISO.
-    pins, ours = done["taskbar"]["pinned"], "com.rustyfiles.linux"
-    if done["fileManager"] == "rustyfiles" and ours not in pins:
-        named = [ours if pin in ("org.kde.dolphin", "org.gnome.Nautilus") else pin for pin in pins]
+    names = {"rustyfiles": "com.rustyfiles.linux", "dolphin": "org.kde.dolphin", "nautilus": "org.gnome.Nautilus"}
+    pins = done["taskbar"]["pinned"]
+    if done["fileManager"] == "nautilus" and done["desktop"] == "plasma":
+        done["fileManager"] = "dolphin"  # GNOME's Files is not on Plasma
+    chosen = names.get(str(done["fileManager"]))
+    if chosen and chosen not in pins:
+        named = [chosen if pin in names.values() else pin for pin in pins]
         done["taskbar"]["pinned"] = list(dict.fromkeys(named))
     return done

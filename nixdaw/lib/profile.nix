@@ -39,8 +39,8 @@ let
       language = "en_US"; # en_US, nl_NL, de_DE and so on; always UTF-8
       keyboard = "us"; # an XKB layout, with an optional variant: "us:intl"
     };
-    # rustyfiles | dolphin | nautilus: what opens folders. The last two both mean the desktop's own,
-    # Dolphin on Plasma and Files (Nautilus) on GNOME, and that one is always installed.
+    # rustyfiles | dolphin | nautilus: what opens folders. nautilus is GNOME's Files; on Plasma it
+    # means Dolphin. The desktop's own is always installed too.
     fileManager = "rustyfiles";
     taskbar.pinned = [ # .desktop names, left to right
       "com.rustyfiles.linux"

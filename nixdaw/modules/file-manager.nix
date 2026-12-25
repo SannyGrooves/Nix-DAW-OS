@@ -1,11 +1,20 @@
-# The program that opens folders: RustyFiles, or the desktop's own: Dolphin on Plasma, Files
-# (Nautilus) on GNOME. The desktop's own is always installed, so the choice can also be changed
-# later on a running system (docs/06-desktop.md).
+# The program that opens folders: RustyFiles, Dolphin, or GNOME's Files (Nautilus). The desktop's own
+# (Dolphin on Plasma, Files on GNOME) is always installed, so the choice can also be changed later on
+# a running system (docs/06-desktop.md).
 { lib, pkgs, profile, flakeSelf, ... }:
 let
   useRustyfiles = profile.fileManager == "rustyfiles";
   plasma = profile.desktop == "plasma";
-  own = if plasma then "org.kde.dolphin" else "org.gnome.Nautilus";
+  # GNOME does not come with Dolphin.
+  addDolphin = profile.fileManager == "dolphin" && !plasma;
+  names = [ "com.rustyfiles.linux" "org.kde.dolphin" "org.gnome.Nautilus" ];
+  chosen =
+    if useRustyfiles then
+      "com.rustyfiles.linux"
+    else if plasma || addDolphin then
+      "org.kde.dolphin"
+    else
+      "org.gnome.Nautilus";
   rustyfiles = pkgs.callPackage "${flakeSelf.inputs.rustyfiles}/nix/package.nix" {
     ffmpeg-headless = pkgs.ffmpeg-full; # the one that audio.nix installs, not a second one
   };
@@ -43,6 +52,19 @@ let
       + showInFolder
     )
   );
+  # On GNOME, "Show in folder" goes to Dolphin instead of Files. Both programs offer the same service,
+  # so both files have to say the same. Dolphin's own file names a unit that only Plasma starts.
+  dolphinService = lib.hiPrio (
+    pkgs.runCommand "nixdaw-dolphin-service" { } ''
+      for name in org.freedesktop org.kde.dolphin; do
+        install -D -m 444 ${pkgs.writeText "FileManager1.service" ''
+          [D-BUS Service]
+          Name=org.freedesktop.FileManager1
+          Exec=${pkgs.kdePackages.dolphin}/bin/dolphin --daemon
+        ''} $out/share/dbus-1/services/$name.FileManager1.service
+      done
+    ''
+  );
 in
 {
   options.daw.taskbarPins = lib.mkOption {
@@ -53,20 +75,17 @@ in
 
   config = {
     # The pinned file manager is the chosen one. Settings from before RustyFiles still pin Dolphin.
-    # Whoever pins RustyFiles as well as the desktop's own keeps both. tools/studio/rules.py does the same.
+    # Whoever pins the chosen one and another keeps both. tools/studio/rules.py does the same.
     daw.taskbarPins =
       let
-        ours = "com.rustyfiles.linux";
         pins = profile.taskbar.pinned;
-        only = useRustyfiles && !(lib.elem ours pins);
+        missing = !(lib.elem chosen pins);
       in
       lib.unique (
         map (
           pin:
-          if pin == ours && !useRustyfiles then
-            own
-          else if only && lib.elem pin [ "org.kde.dolphin" "org.gnome.Nautilus" ] then
-            ours
+          if pin == chosen || pin == "com.rustyfiles.linux" || (missing && lib.elem pin names) then
+            chosen
           else
             twins.${pin} or pin
         ) pins
@@ -77,11 +96,19 @@ in
       keys
       # RustyFiles asks for a file or folder with it
       (if plasma then pkgs.kdePackages.kdialog else pkgs.zenity)
+    ]
+    ++ lib.optionals addDolphin [
+      pkgs.kdePackages.dolphin
+      dolphinService
+      # what Plasma adds to it: network folders, and pictures of videos and PDF files
+      pkgs.kdePackages.kio-extras
+      pkgs.kdePackages.ffmpegthumbs
+      pkgs.kdePackages.kdegraphics-thumbnailers
     ];
+    qt.enable = lib.mkIf addDolphin true; # Dolphin finds those parts through QT_PLUGIN_PATH
 
     # System-wide defaults. A user's own choice still wins.
-    xdg.mime.defaultApplications."inode/directory" =
-      if useRustyfiles then "com.rustyfiles.linux.desktop" else "${own}.desktop";
+    xdg.mime.defaultApplications."inode/directory" = "${chosen}.desktop";
 
     environment.etc."xdg/rustyfiles/settings.toml" = lib.mkIf useRustyfiles {
       text = ''

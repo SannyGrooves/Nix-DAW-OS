@@ -181,7 +181,7 @@ Folders open in [RustyFiles](https://github.com/SannyGrooves/NixOS-rustyfiles), 
 
 ![The right-click menu of a video, with nine formats under Convert](site/img/rustyfiles-convert.jpg)
 
-**Prefer Dolphin?** It is always installed. Choose it in the builder under **File manager**, or [switch later on a running system](nixdaw/docs/06-desktop.md#file-manager).
+**Prefer Dolphin?** Choose it in the builder on the page **File manager**, under "Search file manager to use". It works on GNOME and on KDE Plasma. The desktop's own file manager is always installed, so you can also [switch later on a running system](nixdaw/docs/06-desktop.md#file-manager).
 
 The makers of RustyFiles call its Linux version experimental. Dragging a sample into a DAW was not tried yet. Building an ISO with it compiles it on your computer the first time, which took about 15 minutes on four processor cores.
 

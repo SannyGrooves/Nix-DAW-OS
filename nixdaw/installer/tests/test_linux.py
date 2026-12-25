@@ -218,6 +218,18 @@ class Installer(unittest.TestCase):
         self.run_script(self.source / "installer/linux/install.sh")
         self.assertNotIn("macStyle", (self.target / "profile.json").read_text())
 
+    def test_a_removal_keeps_the_copies_of_the_settings_unless_asked(self):
+        self.install()
+        copies = self.home / ".local/share/iso-daw-builder/settings"
+        self.install()  # makes a copy
+        (self.target / "profile.json").unlink()
+        self.assertEqual(self.run_script(self.target / "installer/linux/uninstall.sh", "--yes").returncode, 0)
+        self.assertEqual(len(list(copies.glob("*.json"))), 1)
+        self.assertEqual([p.name for p in copies.parent.iterdir()], ["settings"])
+        self.assertIn("copy of your settings is used", self.install())
+        self.run_script(self.target / "installer/linux/uninstall.sh", "--yes", "--everything")
+        self.assertFalse(copies.parent.exists())
+
     def test_uninstall_keeps_the_settings_unless_asked(self):
         self.install()
         done = self.run_script(self.target / "installer/linux/uninstall.sh", "--yes")

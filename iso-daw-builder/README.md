@@ -2,7 +2,7 @@
 
 [Download iso-daw-builder.zip](https://github.com/SannyGrooves/Nix-DAW-OS/raw/main/iso-daw-builder/iso-daw-builder.zip)
 
-**Windows 11:** extract all of it and double-click **Install ISO DAW Builder.cmd**.
+**Windows 11:** extract all of it and double-click **Install ISO DAW Builder.cmd**. Choose **1** to install or repair, **2** to update, **3** to delete temporary files.
 
 **Linux:**
 

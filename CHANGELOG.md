@@ -27,6 +27,7 @@ Not released yet. The first version that is meant for other people.
 - One command installs or updates the builder on Linux and in WSL, without a clone: `nixdaw/installer/linux/get.sh` (builder 1.5.1).
 - One installation guide for Windows 11, Ubuntu in WSL, and Linux.
 - The builder is in the repository as one small zip, ready to install: `iso-daw-builder/iso-daw-builder.zip`.
+- A maintenance menu for the builder: install or repair, update from GitHub, and delete temporary files and installers from earlier ISOs that you no longer use. It also works when the builder does not start. On Windows it is in the Start menu and in the download, on Linux it is `iso-daw-builder --menu` (builder 1.6.4).
 
 ### Changed
 

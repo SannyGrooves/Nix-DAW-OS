@@ -50,7 +50,7 @@ This installs the ISO DAW Builder, the program that makes your ISO.
 ### A. Windows installer
 
 1. **[Download iso-daw-builder.zip](https://github.com/SannyGrooves/Nix-DAW-OS/raw/main/iso-daw-builder/iso-daw-builder.zip)** (3 MB) and extract all of it.
-2. Double-click **Install ISO DAW Builder.cmd**. It sets up Linux inside Windows (WSL) and Nix, and asks before each step. Windows may warn about an unknown publisher, because the installer is not signed.
+2. Double-click **Install ISO DAW Builder.cmd** and choose **1**. It sets up Linux inside Windows (WSL) and Nix, and asks before each step. Windows may warn about an unknown publisher, because the installer is not signed.
 3. Only if WSL was new: restart the PC, open **Ubuntu** once to choose a user name and password, and double-click the installer again.
 4. Start **ISO DAW Builder** from the Start menu.
 
@@ -85,7 +85,8 @@ processors=4
 | | Windows installer (A) | Ubuntu or Linux (B and C) |
 | --- | --- | --- |
 | **Check the computer** | In Ubuntu, the command on the right | `~/.local/bin/iso-daw-builder --check` |
-| **Update** | Download the zip again and run its installer | `~/.local/bin/iso-daw-builder --update` |
+| **Update** | **ISO DAW Builder Maintenance** in the Start menu, choose **2** | `~/.local/bin/iso-daw-builder --update` |
+| **Repair, or delete temporary files** | The same menu, choose **1** or **3** | `~/.local/bin/iso-daw-builder --menu` |
 | **Remove** | **Settings > Apps > ISO DAW Builder** | `~/.local/bin/iso-daw-builder --remove` |
 
 An update keeps your settings, pictures, added programs and history. Something does not work? [Problems and solutions](nixdaw/docs/01-setup-windows11.md#problems)

@@ -1633,8 +1633,8 @@ window.addEventListener("beforeunload", (event) => { if (dirty() || sending) eve
   const { data } = await call("GET", "/api/newer"); // asks GitHub, so it comes last
   if (data.version) {
     $("newer").replaceChildren(node("strong", {}, `Version ${data.version} of this builder is out; you have ${state.builder}. `),
-      "What is new in it, such as a theme, is not in the ISOs you make now. To update, close the builder and run ",
-      node("code", {}, "~/.local/bin/iso-daw-builder --update"), " in a Linux terminal (on Windows: open Ubuntu). Your settings stay. ",
+      "What is new in it, such as a theme, is not in the ISOs you make now. To update, close the builder. On Windows, choose 2 in ISO DAW Builder Maintenance in the Start menu; on Linux, run ",
+      node("code", {}, "~/.local/bin/iso-daw-builder --update"), ". Your settings stay. ",
       node("a", { href: "https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/CHANGELOG.md", target: "_blank", rel: "noreferrer" }, "What is new"));
     $("newer").hidden = false;
   }

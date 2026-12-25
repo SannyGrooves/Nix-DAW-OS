@@ -23,7 +23,7 @@ All three install the same builder. It is a page in your own browser, served by 
 ## A. Windows installer
 
 1. [Download iso-daw-builder.zip](https://github.com/SannyGrooves/Nix-DAW-OS/raw/main/iso-daw-builder/iso-daw-builder.zip) (3 MB) and extract all of it.
-2. Double-click **Install ISO DAW Builder.cmd**. Windows may warn about an unknown publisher, because the installer is not signed.
+2. Double-click **Install ISO DAW Builder.cmd** and choose **1**. Windows may warn about an unknown publisher, because the installer is not signed.
 3. **Only if WSL was not there yet:** restart the PC, open **Ubuntu** from the Start menu once to choose a user name and password, and double-click **Install ISO DAW Builder.cmd** again.
 4. Start **ISO DAW Builder** from the Start menu. Keep its window open while you work.
 
@@ -77,6 +77,26 @@ processors=4
 
 Then run `wsl --shutdown` in PowerShell once. That stops everything in WSL, also a running build. 8 GB is enough to build and for the boot test. ([All settings, from Microsoft](https://learn.microsoft.com/windows/wsl/wsl-config))
 
+## The maintenance menu
+
+It installs or repairs, updates from GitHub, deletes temporary and unused files, and checks the computer. It also works when the builder does not start.
+
+| Where | How to open it |
+| --- | --- |
+| Windows | **ISO DAW Builder Maintenance** in the Start menu, or double-click **Install ISO DAW Builder.cmd** in the download |
+| Linux or Ubuntu | `~/.local/bin/iso-daw-builder --menu` |
+
+**Delete temporary and unused files** shows everything with its size, and asks before each group:
+
+| Group | What it is |
+| --- | --- |
+| Temporary files | What an installation, update, upload, boot test or export left behind when it stopped |
+| Older folders | Folders the installer put aside. When one holds something that the builder does not have, you have to type `DELETE` |
+| Unused installers | Programs and plug-ins from earlier ISOs that are not in your settings any more |
+| Old builds | Files of Nix, often the most space. The next export downloads about 5 GB again |
+
+Your settings, and installers that the settings name, always stay. If the settings themselves are missing, no installer is deleted. In WSL the space comes free for Linux; the file on your Windows disk that holds Linux does not get smaller by itself.
+
 ## Check, update, remove
 
 In Linux or Ubuntu:
@@ -85,9 +105,10 @@ In Linux or Ubuntu:
 | --- | --- |
 | `~/.local/bin/iso-daw-builder --check` | Looks at memory, disk, Nix, virtualisation and the connection, and says how to repair what is wrong. Changes nothing |
 | `~/.local/bin/iso-daw-builder --update` | Gets the newest version from GitHub. Close the builder first |
+| `~/.local/bin/iso-daw-builder --clean` | Deletes temporary and unused files, after questions. `--clean --list` only shows them |
 | `~/.local/bin/iso-daw-builder --remove` | Removes the builder and keeps your settings in `~/iso-daw-builder-settings`. Add `--everything` to delete those too |
 
-After installing with **A**, update by downloading the zip again and double-clicking **Install ISO DAW Builder.cmd**, and remove under **Settings > Apps > ISO DAW Builder**.
+After installing with **A**, update with **ISO DAW Builder Maintenance** in the Start menu, and remove under **Settings > Apps > ISO DAW Builder**.
 
 The builder shows its version at the top of its page. When it starts, it asks GitHub for the newest version number and shows a line when yours is older; it sends nothing about you or your settings. An older builder does not have what came later: the MacOSStyle theme needs 1.6.0 or newer.
 
@@ -143,7 +164,7 @@ Run `~/.local/bin/iso-daw-builder --check` first. If installing itself failed, i
 | The ISO does not have your last changes | Look at its date. If there was an ISO with that name in the folder already, builders before 1.6.3 left the old one there. Give each export its own **Version** under **Name and look** |
 | WhiteSur or Tahoe is not in the ISO, or **MacOSStyle theme** is not on the page **Icons and theme** | The builder is older than 1.6.0. [Update it](#check-update-remove), choose the theme again and export a new ISO |
 | "iso-daw-builder exists and is something else" | An installer older than 1.5.1. Download the zip again, or use the commands of [B](#b-ubuntu-terminal-in-wsl) |
-| "The builder is not complete" or "start.sh: not found" | Install again |
+| "The builder is not complete" or "start.sh: not found" | Choose **1** in [the maintenance menu](#the-maintenance-menu), or install again |
 | "destination path 'Nix-DAW-OS' already exists" | You have a clone already. The commands of [B](#b-ubuntu-terminal-in-wsl) do not need one |
 | "uses WSL 1" | `wsl --set-version Ubuntu 2` in PowerShell, then install again |
 | "systemd is off" | Put the lines `[boot]` and `systemd=true` in `/etc/wsl.conf` in Ubuntu, run `wsl --shutdown` in PowerShell, and open Ubuntu again |
@@ -151,7 +172,7 @@ Run `~/.local/bin/iso-daw-builder --check` first. If installing itself failed, i
 | "Your user may not use hardware virtualisation yet" | `sudo usermod -aG kvm $USER`, then log in again (WSL: `wsl --shutdown`) |
 | Windows gets slow during a build | [Limit the memory of WSL](#limit-the-memory-of-wsl) |
 | "cp: error writing /tmp/...: No space left on device" while updating | An installer older than 1.6.3, with many plug-ins. Your files are still there. Download the zip again, or use the commands of [B](#b-ubuntu-terminal-in-wsl) |
-| The disk is full | **Maintain > Clean up** in the builder |
+| The disk is full | **Maintain > Clean up** in the builder, or **3** in [the maintenance menu](#the-maintenance-menu) |
 | The browser stays empty | Read the last lines in the builder's own window |
 
 ## What was tried

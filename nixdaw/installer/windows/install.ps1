@@ -4,6 +4,7 @@ param(
     [string]$System,          # name of a Linux system in WSL; default: Ubuntu
     [switch]$Yes,             # no questions, except those of WSL and Linux
     [switch]$NoDesktop,       # no icon on the desktop
+    [switch]$WindowsOnly,     # only the Windows part, after an update inside Linux (menu.ps1 uses this)
     [switch]$LoadOnly         # for the tests: define the functions and stop
 )
 . (Join-Path $PSScriptRoot 'common.ps1')
@@ -56,26 +57,27 @@ exit $status
 '@
 
 function New-Shortcut {
-    param([string]$Path, [string]$Script)
+    param([string]$Path, [string]$Script, [string]$Description = 'Edit DAW-OS and export a bootable ISO')
     $shell = New-Object -ComObject WScript.Shell
     $link = $shell.CreateShortcut($Path)
     $link.TargetPath = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
     $link.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$Script`""
     $link.WorkingDirectory = $AppFolder
     $link.IconLocation = Join-Path $AppFolder 'builder.ico'
-    $link.Description = 'Edit DAW-OS and export a bootable ISO'
+    $link.Description = $Description
     $link.Save()
 }
 
 function Install-Windows {
     param([string]$Name, [string]$Version)
     New-Item -ItemType Directory -Force $AppFolder | Out-Null
-    foreach ($file in 'common.ps1', 'start.ps1', 'uninstall.ps1', 'builder.ico') {
-        Copy-Item (Join-Path $PSScriptRoot $file) $AppFolder -Force
-    }
+    foreach ($file in $WindowsFiles) { Copy-Item (Join-Path $PSScriptRoot $file) $AppFolder -Force }
+    # The menu needs these when the builder in Linux is not complete.
+    foreach ($file in $LinuxFiles) { Copy-Item (Join-Path $PSScriptRoot "../linux/$file") $AppFolder -Force }
     @{ System = $Name; Version = $Version } | ConvertTo-Json | Set-Content $ConfigFile -Encoding UTF8
     $start = Join-Path $AppFolder 'start.ps1'
     New-Shortcut (Join-Path ([Environment]::GetFolderPath('Programs')) "$AppName.lnk") $start
+    New-Shortcut (Join-Path ([Environment]::GetFolderPath('Programs')) "$MenuName.lnk") (Join-Path $AppFolder 'menu.ps1') 'Repair, update or clean up ISO DAW Builder'
     if (-not $NoDesktop) { New-Shortcut (Join-Path ([Environment]::GetFolderPath('Desktop')) "$AppName.lnk") $start }
 
     # The entry under Settings > Apps.
@@ -127,6 +129,10 @@ function Invoke-Install {
     0
 }
 
+if ($WindowsOnly) {
+    Install-Windows $System (Get-Content (Join-Path $PSScriptRoot '../../VERSION') -Raw).Trim()
+    exit 0
+}
 if (-not $LoadOnly) {
     try { $code = Invoke-Install | Select-Object -Last 1 }
     catch { Write-Host "Stopped: $($_.Exception.Message)" -ForegroundColor Red; $code = 1 }

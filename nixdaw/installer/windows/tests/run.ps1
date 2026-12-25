@@ -15,6 +15,7 @@ foreach ($file in Get-ChildItem $folder -Filter *.ps1) {
 . (Join-Path $folder 'install.ps1') -LoadOnly -Yes
 . (Join-Path $folder 'start.ps1') -LoadOnly
 . (Join-Path $folder 'uninstall.ps1') -LoadOnly
+. (Join-Path $folder 'menu.ps1') -LoadOnly
 $script:AssumeYes = $true
 
 $good = @{ Build = 26200; Is64Bit = $true; Processor = 'AMD64'; FreeGB = 84; MemoryGB = 32 }
@@ -63,10 +64,34 @@ if (Get-Command bash -ErrorAction SilentlyContinue) {
     if (-not $IsWindows -and $PSVersionTable.PSVersion.Major -ge 6) {
         $rest = $script:Asked[4..($script:Asked.Count - 1)]
         Check 'the value arrives in Linux unchanged' ((& bash @rest) -eq "a  b *|$path")
-        $syntax = foreach ($script in $LinuxInstall, $LinuxRemove, $LinuxStart, $LinuxAddress) { $script.Replace("`r", '') | & bash -n; $LASTEXITCODE }
+        $syntax = foreach ($script in $LinuxInstall, $LinuxRemove, $LinuxStart, $LinuxAddress, $LinuxTools, $LinuxFolder, $LinuxVersion) { $script.Replace("`r", '') | & bash -n; $LASTEXITCODE }
         Check 'the Linux commands have no syntax errors' (-not ($syntax -ne 0))
     }
 }
+
+# The menu
+Check 'the files for the menu are all there' (-not ($WindowsFiles | Where-Object { -not (Test-Path (Join-Path $folder $_)) }) -and -not ($LinuxFiles | Where-Object { -not (Test-Path (Join-Path $folder "../linux/$_")) }))
+Check 'the menu knows the version of the download' ((Get-Package) -match '^\d+\.\d+')
+$script:Answer = '1.6.1'
+Check 'reads the installed version' ((Get-InstalledVersion 'Ubuntu') -eq 'version 1.6.1')
+$script:Answer = '1.6.1', 'incomplete'
+Check 'sees a builder that is not complete' ((Get-InstalledVersion 'Ubuntu') -like 'not complete*')
+$script:Answer = @()
+Check 'sees that there is no builder' (-not (Get-InstalledVersion 'Ubuntu'))
+Check 'clean up asks Linux' ((Invoke-Choice '3' 'Ubuntu' '') -eq 0 -and $script:Asked[-1] -eq [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('clean')))
+$script:Exit = 1
+Check 'a failure is passed on' ((Invoke-Choice '3' 'Ubuntu' '') -eq 1 -and (Invoke-Choice '2' 'Ubuntu' '') -eq 1)
+$script:Exit = 0; $script:Asked = $null
+Check 'without Linux nothing is started' ((Invoke-Choice '3' '' '') -eq 0 -and $null -eq $script:Asked)
+$script:Run = $null
+function Invoke-Script { param([string]$File, [string[]]$Options = @()) $script:Run = @($File) + $Options; 0 }
+[void](Invoke-Choice '1' '' '1.6.4')
+Check 'a download installs itself' ($script:Run[0] -like '*install.ps1' -and $script:Run.Count -eq 1)
+$script:Answer = '\\wsl.localhost\Ubuntu\home\me\iso-daw-builder'
+[void](Invoke-Choice '2' 'Ubuntu' '1.6.4')
+Check 'an update renews the Windows part' ($script:Run[0] -eq '\\wsl.localhost\Ubuntu\home\me\iso-daw-builder\installer\windows\install.ps1' -and $script:Run -contains '-WindowsOnly')
+$script:Run = $null; $script:Answer = '\\evil\share'
+Check 'runs nothing from another place' ((Invoke-Choice '2' 'Ubuntu' '') -eq 1 -and $null -eq $script:Run)
 
 if ($script:Failed) { Write-Host "$script:Failed failed" -ForegroundColor Red; exit 1 }
 Write-Host 'All passed'

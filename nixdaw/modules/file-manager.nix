@@ -52,11 +52,25 @@ in
   };
 
   config = {
-    daw.taskbarPins = lib.unique (
-      map (
-        pin: if pin == "com.rustyfiles.linux" && !useRustyfiles then own else twins.${pin} or pin
-      ) profile.taskbar.pinned
-    );
+    # The pinned file manager is the chosen one. Settings from before RustyFiles still pin Dolphin.
+    # Whoever pins RustyFiles as well as the desktop's own keeps both. tools/studio/rules.py does the same.
+    daw.taskbarPins =
+      let
+        ours = "com.rustyfiles.linux";
+        pins = profile.taskbar.pinned;
+        only = useRustyfiles && !(lib.elem ours pins);
+      in
+      lib.unique (
+        map (
+          pin:
+          if pin == ours && !useRustyfiles then
+            own
+          else if only && lib.elem pin [ "org.kde.dolphin" "org.gnome.Nautilus" ] then
+            ours
+          else
+            twins.${pin} or pin
+        ) pins
+      );
 
     environment.systemPackages = lib.optionals useRustyfiles [
       rustyfiles

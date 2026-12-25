@@ -80,7 +80,12 @@ class Rules(unittest.TestCase):
         old["taskbar"] = {"pinned": ["org.kde.dolphin", "firefox"]}
         self.assertEqual(rules.validate(old), {})
         whole = rules.complete(old)
-        self.assertEqual((whole["fileManager"], whole["taskbar"]["pinned"]), ("rustyfiles", ["org.kde.dolphin", "firefox"]))
+        # RustyFiles takes the place of the pinned Dolphin, otherwise it looks as if it is not there
+        self.assertEqual((whole["fileManager"], whole["taskbar"]["pinned"]), ("rustyfiles", ["com.rustyfiles.linux", "firefox"]))
+        self.assertEqual(old["taskbar"]["pinned"][0], "org.kde.dolphin")
+        for chosen, pins in (("rustyfiles", ["org.kde.dolphin", "com.rustyfiles.linux"]), ("rustyfiles", ["firefox"]), ("dolphin", ["org.kde.dolphin"])):
+            asked = rules.merge(old, {"fileManager": chosen, "taskbar": {"pinned": pins}})
+            self.assertEqual(rules.complete(asked)["taskbar"]["pinned"], pins)
 
     def test_gnome_is_the_default_and_an_older_profile_stays_on_plasma(self):
         shipped = json.loads((REPO / "profile.json").read_text())

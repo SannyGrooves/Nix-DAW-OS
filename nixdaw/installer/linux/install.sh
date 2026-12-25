@@ -47,6 +47,11 @@ if [ -f "$target/tools/studio/studio.py" ] && [ -n "$have" ] && [ -n "$new" ] &&
   agree "Replace $have by the older $new?" || stop "nothing was changed."
 fi
 
+# A build that is running reads the files that would be replaced.
+if [ -f "$target/installer/linux/start.sh" ] && bash "$target/installer/linux/start.sh" --address >/dev/null 2>&1; then
+  stop "the builder is running. Close its window first, or press Ctrl+C in it. Nothing was changed."
+fi
+
 # 1. Tools
 missing=()
 for tool in git python3 curl xz; do
@@ -99,6 +104,18 @@ PY
 commit() {
   git -C "$target" add -A
   git -C "$target" -c user.name="ISO DAW Builder" -c user.email=builder@localhost commit -q --allow-empty -m "$1"
+}
+
+# The builder keeps copies of the settings outside its folder, for when that folder is emptied.
+copies="$HOME/.local/share/iso-daw-builder/settings"
+from_copy() { # to this file, when there is a copy and you want it
+  local copy
+  [ "$target" = "$HOME/iso-daw-builder" ] || return 1
+  copy=$(ls -1 "$copies"/*.json 2>/dev/null | tail -1) || true
+  [ -n "$copy" ] && python3 -m json.tool "$copy" >/dev/null 2>&1 || return 1
+  agree "Your settings are gone, but there is a copy of $(basename "$copy" .json). Use it?" || return 1
+  cp "$copy" "$1"
+  say "The copy of your settings is used. Added programs, plug-ins and pictures are not in it: when the builder says that one is missing, add it again."
 }
 
 # First a complete copy next to the target, so that a failure here leaves the old builder whole.
@@ -187,9 +204,12 @@ if [ -e "$target" ]; then
     rm -f "$fresh.found"
     if [ -f "$target/profile.json" ]; then
       say "The file with your settings was missing. The last one was found in the history and is used again."
-    else
+    elif ! from_copy "$target/profile.json"; then
       say "Note: the file with your settings, profile.json, is missing. The standard settings are used."
     fi
+  fi
+  if [ "$target" = "$HOME/iso-daw-builder" ] && [ -f "$target/profile.json" ]; then
+    mkdir -p "$copies" && cp "$target/profile.json" "$copies/$(date +%F).json" || say "Note: no copy of your settings could be made."
   fi
   commit "Before the update of $(date +%F)" # everything can be found back in git
   replaced=$(git -C "$target" rev-parse HEAD)
@@ -213,6 +233,8 @@ else
       cp -a "$saved/.studio/history" "$fresh/.studio/"
     fi
     say "Your settings from $saved are used again. That folder stays as it is."
+  elif [ ! -f "$kept/profile.json" ]; then
+    from_copy "$kept/profile.json" || true
   fi
   say "Installing in $target."
   mkdir -p "$target"

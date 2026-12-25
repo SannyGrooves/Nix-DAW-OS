@@ -2,7 +2,9 @@
 
 An old builder makes good ISOs, but without what came later. Nothing else would tell you.
 """
+import datetime
 import re
+import shutil
 import threading
 import urllib.request
 from pathlib import Path
@@ -15,6 +17,24 @@ def version(root):
         return (Path(root) / "VERSION").read_text().strip()
     except OSError:
         return ""
+
+
+def keep_copy(root, home=None):
+    """A copy of the settings outside the builder's folder, one for each day, for when that folder is
+    emptied. install.sh offers the newest. Only for the installed builder, not for a clone."""
+    home = Path(home or Path.home())
+    if Path(root).resolve() != (home / "iso-daw-builder").resolve():
+        return
+    folder = home / ".local/share/iso-daw-builder/settings"
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        part = folder / "part"
+        shutil.copyfile(Path(root) / "profile.json", part)
+        part.replace(folder / f"{datetime.date.today()}.json")
+        for old in sorted(folder.glob("*.json"))[:-10]:
+            old.unlink()
+    except OSError:
+        pass  # a copy that fails must not stop you from saving
 
 
 def numbers(text):

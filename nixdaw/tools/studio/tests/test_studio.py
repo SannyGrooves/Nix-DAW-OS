@@ -222,6 +222,23 @@ class Server(unittest.TestCase):
         self.assertEqual(json.loads(self.request("GET", "/api/newer")[1]), {"version": None})
         self.assertEqual(json.loads(self.request("GET", "/api/newer")[1]), {"version": "1.0.1"})
 
+    def test_saving_keeps_a_copy_outside_the_folder(self):
+        home = self.root / "home"
+        installed = home / "iso-daw-builder"
+        installed.mkdir(parents=True)
+        (installed / "profile.json").write_text(json.dumps(PROFILE))
+        copies = home / ".local/share/iso-daw-builder/settings"
+        with unittest.mock.patch.object(Path, "home", return_value=home):
+            studio.Project(self.root).save({"kernel": "latest"})
+            self.assertFalse(copies.exists(), "a clone made a copy")
+            copies.mkdir(parents=True)
+            for day in range(10, 25):
+                (copies / f"2020-01-{day}.json").write_text("{}")
+            studio.Project(installed).save({"kernel": "latest"})
+        kept = sorted(p.name for p in copies.iterdir())
+        self.assertEqual(len(kept), 10)
+        self.assertEqual(json.loads((copies / kept[-1]).read_text())["kernel"], "latest")
+
     def test_saving_over_http(self):
         body = json.dumps({"branding": brand(name="Night Shift")}).encode()
         self.assertEqual(self.request("PUT", "/api/profile", body)[0], 200)

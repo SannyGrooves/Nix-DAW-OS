@@ -38,6 +38,7 @@ Not released yet. The first version that is meant for other people.
 
 ### Repaired
 
+- The start test before an export reported a crash with TwinDesk in the ISO, because the test closed TwinDesk the wrong way (builder 1.7.1).
 - The builder could not be installed again after an installation that stopped halfway ("exists and is something else"). The installer now gives that folder another name and uses the settings from it, and an update copies everything first, before it touches the old version (builder 1.5.1).
 - The Windows installer refused to update the builder when less than 30 GB was free. Only a first installation needs that much (builder 1.5.0).
 - The preview of a build said that it compiles the Linux kernel for hours, also when the ready-made kernel is used (builder 1.5.0).

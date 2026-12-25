@@ -551,6 +551,10 @@ def check_twindesk(sh, check, qmp, out_dir, slow, wanted):
     check("TwinDesk starts and waits for your other devices", status == 0 and ":47800 " in out, " ".join(out.split())[-200:])
     time.sleep(10 * slow)
     qmp.screenshot(os.path.join(out_dir, "twindesk.png"))
+    # Ask the program itself to quit. `systemctl stop` ends its helper processes at the same moment, and
+    # Electron without those stops with a crash report.
+    status, out = sh("kill $(systemctl --user show -P MainPID twindesk-test); for i in $(seq 1 20); do systemctl --user is-active -q twindesk-test || break; sleep 1; done; ! systemctl --user is-active twindesk-test", 60)
+    check("TwinDesk quits when it is asked to", status == 0, out.strip())
     sh("systemctl --user stop twindesk-test; rm -rf ~/.config/MacShare")
 
 

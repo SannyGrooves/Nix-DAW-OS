@@ -190,6 +190,111 @@ class Installer(unittest.TestCase):
         self.run_script(self.target / "installer/linux/uninstall.sh", "--yes", "--everything")
         self.assertFalse(self.target.exists())
 
+    def test_an_older_version_does_not_replace_a_newer_one_by_itself(self):
+        self.install()
+        (self.target / "VERSION").write_text("1.10.0\n")
+        (self.source / "VERSION").write_text("1.9.1\n")
+        script = self.source / "installer/linux/install.sh"
+        for options in (["--yes"], []):  # without --yes there is nobody here to answer
+            done = self.run_script(script, *options)
+            self.assertEqual(done.returncode, 1, done.stdout)
+            self.assertIn("Version 1.10.0 is installed", done.stdout)
+            self.assertEqual((self.target / "VERSION").read_text(), "1.10.0\n")
+        self.install("--older")
+        self.assertEqual((self.target / "VERSION").read_text(), "1.9.1\n")
+
+    def test_missing_settings_come_back_from_the_history(self):
+        self.install()
+        profile = json.loads((self.target / "profile.json").read_text())
+        profile["theme"]["macStyle"] = "tahoe"
+        (self.target / "profile.json").write_text(json.dumps(profile))
+        self.install()
+        (self.target / "profile.json").unlink()
+        self.assertIn("found in the history", self.install())
+        self.assertEqual(json.loads((self.target / "profile.json").read_text())["theme"]["macStyle"], "tahoe")
+        # An export adds the settings to git without a commit. That is newer than the last commit.
+        profile["theme"]["macStyle"] = "whitesur"
+        (self.target / "profile.json").write_text(json.dumps(profile))
+        subprocess.run(["git", "-C", str(self.target), "add", "profile.json"], check=True)
+        (self.target / "profile.json").unlink()
+        self.install()
+        self.assertEqual(json.loads((self.target / "profile.json").read_text())["theme"]["macStyle"], "whitesur")
+
+    def test_an_installation_that_is_cut_off_loses_nothing(self):
+        self.install()
+        profile = json.loads((self.target / "profile.json").read_text())
+        profile["theme"]["macStyle"] = "tahoe"
+        plugin = self.target / "payload/plugins/reverb.exe"
+        plugin.parent.mkdir()
+        plugin.write_bytes(b"MZ, not in git")
+        xargs = Path(self.tmp.name) / "bin/xargs"  # runs when your files are out of the way
+        for stop in ("exit 1", f"pkill -9 -f '{self.source}/installer/linux/install.sh'"):
+            (self.target / "profile.json").write_text(json.dumps(profile))
+            xargs.write_text(f"#!/bin/sh\n{stop}\n")
+            xargs.chmod(0o755)
+            self.assertNotEqual(self.run_script(self.source / "installer/linux/install.sh", "--yes").returncode, 0)
+            xargs.unlink()
+            self.install()
+            self.assertEqual(json.loads((self.target / "profile.json").read_text())["theme"]["macStyle"], "tahoe", stop)
+            self.assertEqual(plugin.read_bytes(), b"MZ, not in git", stop)
+            self.assertEqual([p.name for p in self.home.glob("iso-daw-builder.*.*") if "kept" in p.name], [])
+
+    def test_an_update_needs_no_room_for_a_second_copy_of_the_plug_ins(self):
+        self.install()
+        plugin = self.target / "payload/plugins/reverb.exe"
+        plugin.parent.mkdir()
+        plugin.write_bytes(b"MZ")
+        before = plugin.stat().st_ino
+        self.env["TMPDIR"] = "/nonexistent"  # nothing may go there
+        self.install()
+        self.assertEqual(plugin.stat().st_ino, before, "it was copied, not moved")
+
+    def test_a_failed_update_leaves_the_old_builder_and_its_files(self):
+        self.install()
+        (self.source / "VERSION").write_text("9.9.9\n")
+        (self.source / "modules/new.nix").write_text("{ }")
+        was = (self.target / "VERSION").read_text()
+        plugin = self.target / "payload/plugins/reverb.exe"
+        plugin.parent.mkdir()
+        plugin.write_bytes(b"MZ, not in git")
+        (self.target / "profile.json").write_text((self.target / "profile.json").read_text().replace('"dark"', '"light"'))
+        real = shutil.which("cp")
+        cp = Path(self.tmp.name) / "bin/cp"  # the disk is full halfway through the new files
+        cp.write_text(f'#!/bin/sh\n{real} "$@"\ncase "$2" in *.new.*/.) echo "cp: No space left on device" >&2; exit 1 ;; esac\n')
+        cp.chmod(0o755)
+        done = self.run_script(self.source / "installer/linux/install.sh", "--yes")
+        cp.unlink()
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("as they were before it", done.stderr)
+        self.assertEqual((self.target / "VERSION").read_text(), was)
+        self.assertFalse((self.target / "modules/new.nix").exists())
+        self.assertIn('"light"', (self.target / "profile.json").read_text())
+        self.assertEqual(plugin.read_bytes(), b"MZ, not in git")
+        self.assertEqual([p.name for p in self.home.iterdir() if p.name.startswith("iso-daw-builder")], ["iso-daw-builder"])
+        self.assertEqual(self.run_script(self.home / ".local/bin/iso-daw-builder", "--help").returncode, 0)
+
+    def test_settings_kept_by_a_removal_are_used_by_the_next_installation(self):
+        self.install()
+        profile = json.loads((self.target / "profile.json").read_text())
+        profile["theme"]["macStyle"] = "whitesur"
+        (self.target / "profile.json").write_text(json.dumps(profile))
+        (self.target / ".studio/history/one").mkdir(parents=True)
+        self.run_script(self.target / "installer/linux/uninstall.sh", "--yes")
+        self.assertIn("are used again", self.install())
+        self.assertEqual(json.loads((self.target / "profile.json").read_text())["theme"]["macStyle"], "whitesur")
+        self.assertTrue((self.target / ".studio/history/one").is_dir())
+        self.assertTrue((self.home / "iso-daw-builder-settings/profile.json").exists())
+
+    def test_a_removal_that_stops_halfway_leaves_no_builder_without_settings(self):
+        self.install()
+        rm = Path(self.tmp.name) / "bin/rm"
+        rm.write_text("#!/bin/sh\nexit 1\n")
+        rm.chmod(0o755)
+        self.run_script(self.target / "installer/linux/uninstall.sh", "--yes")
+        rm.unlink()
+        self.assertFalse(self.target.exists())
+        self.assertTrue((self.home / "iso-daw-builder-settings/profile.json").exists())
+
     def check(self, *options, **files):
         env = {**self.env, **files}
         return subprocess.run(["bash", str(self.source / "installer/linux/check.sh"), *options], env=env, capture_output=True, text=True)

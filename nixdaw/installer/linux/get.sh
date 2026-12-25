@@ -12,7 +12,9 @@ main() { # one function, so that bash has read everything before it starts
     sudo apt-get update -qq
     sudo apt-get install -y -qq git
   fi
-  new=$(mktemp -d)
+  # Not in /tmp: that is often a part of the memory, and small.
+  mkdir -p "$HOME/.cache"
+  new=$(mktemp -d "$HOME/.cache/iso-daw-builder.XXXXXX")
   trap 'rm -rf "$new"' EXIT
   echo "Downloading from $from"
   # Only the folder of the builder: the pictures in the rest of the project are much larger.

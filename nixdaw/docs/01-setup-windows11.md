@@ -89,6 +89,8 @@ In Linux or Ubuntu:
 
 After installing with **A**, update by downloading the zip again and double-clicking **Install ISO DAW Builder.cmd**, and remove under **Settings > Apps > ISO DAW Builder**.
 
+The builder shows its version at the top of its page. When it starts, it asks GitHub for the newest version number and shows a line when yours is older; it sends nothing about you or your settings. An older builder does not have what came later: the MacOSStyle theme needs 1.6.0 or newer.
+
 An update keeps your settings, pictures, added programs and history. Removing leaves exported ISO files, WSL, Ubuntu and Nix in place. The builder is in `~/iso-daw-builder`, so you may delete the folder you downloaded.
 
 ## Make your ISO
@@ -138,6 +140,8 @@ Run `~/.local/bin/iso-daw-builder --check` first. If installing itself failed, i
 
 | You see | Do this |
 | --- | --- |
+| The ISO does not have your last changes | Look at its date. If there was an ISO with that name in the folder already, builders before 1.6.3 left the old one there. Give each export its own **Version** under **Name and look** |
+| WhiteSur or Tahoe is not in the ISO, or **MacOSStyle theme** is not on the page **Icons and theme** | The builder is older than 1.6.0. [Update it](#check-update-remove), choose the theme again and export a new ISO |
 | "iso-daw-builder exists and is something else" | An installer older than 1.5.1. Download the zip again, or use the commands of [B](#b-ubuntu-terminal-in-wsl) |
 | "The builder is not complete" or "start.sh: not found" | Install again |
 | "destination path 'Nix-DAW-OS' already exists" | You have a clone already. The commands of [B](#b-ubuntu-terminal-in-wsl) do not need one |
@@ -146,6 +150,7 @@ Run `~/.local/bin/iso-daw-builder --check` first. If installing itself failed, i
 | The boot test is very slow | Turn on virtualisation in the PC's firmware settings, and do not set `nestedVirtualization=false` in `.wslconfig`. Until then use the quick test |
 | "Your user may not use hardware virtualisation yet" | `sudo usermod -aG kvm $USER`, then log in again (WSL: `wsl --shutdown`) |
 | Windows gets slow during a build | [Limit the memory of WSL](#limit-the-memory-of-wsl) |
+| "cp: error writing /tmp/...: No space left on device" while updating | An installer older than 1.6.3, with many plug-ins. Your files are still there. Download the zip again, or use the commands of [B](#b-ubuntu-terminal-in-wsl) |
 | The disk is full | **Maintain > Clean up** in the builder |
 | The browser stays empty | Read the last lines in the builder's own window |
 

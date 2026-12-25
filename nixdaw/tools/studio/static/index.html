@@ -223,6 +223,8 @@
   pre { margin: 10px 0 0; max-height: 260px; overflow: auto; background: #10151f; color: #d6deeb; padding: 10px 12px; border-radius: 6px; font: 12px/1.5 "Cascadia Code", Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
   .shots { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
   .shots img { width: 260px; max-width: 100%; border-radius: 6px; border: 1px solid var(--line); }
+  .newer { margin: 0; padding: 9px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  header h1 small { font-weight: 400; color: var(--quiet); }
   dialog { border: 1px solid var(--line); border-radius: 10px; padding: 20px 22px; max-width: 480px; color: var(--ink); }
   dialog::backdrop { background: rgba(16, 24, 40, .45); }
   dialog h2 { font-size: 17px; margin: 0 0 8px; }
@@ -244,11 +246,12 @@
 <body>
 <header>
   <svg width="28" height="28" viewBox="0 0 256 256" aria-hidden="true"><rect x="8" y="8" width="240" height="240" rx="56" fill="var(--accent)"/><g stroke="#fff" stroke-width="18" stroke-linecap="round"><path d="M52 112v32M90 84v88M128 52v152M166 96v64M204 116v24"/></g></svg>
-  <h1>DAW-OS Studio</h1>
+  <h1>DAW-OS Studio <small id="version"></small></h1>
   <span class="state" id="saved" role="status"></span>
   <button type="button" id="save">Save</button>
   <button type="button" id="toExport" class="primary">Export bootable ISO</button>
 </header>
+<p class="newer" id="newer" role="status" hidden></p>
 
 <div class="shell">
 <nav aria-label="Settings" id="nav">
@@ -597,7 +600,7 @@
     <h2>Maintain</h2>
     <div class="card">
       <h3>Update packages</h3>
-      <p>Tries newer packages from the same NixOS release beside your project, shows what changed and starts the result once. Nothing changes until you keep it.</p>
+      <p>Tries newer packages from the same NixOS release beside your project, shows what changed and starts the result once. Nothing changes until you keep it. This does not update the builder itself; a line at the top of the page says when there is a newer one.</p>
       <button type="button" id="update">Look for updates</button>
       <div id="candidate" hidden>
         <p class="result" id="candidateText"></p><pre id="candidateList"></pre>
@@ -819,6 +822,7 @@ async function refresh() {
   const { ok, data } = await call("GET", "/api/state");
   if (!ok) { message(data.errors?.connection || "Open the address that the tool printed in the terminal.", "bad"); return false; }
   state = data;
+  $("version").textContent = state.builder;
   fill(); touched(); drawApps(); drawPlugins(); drawHistory(); drawCandidate();
   return true;
 }
@@ -1477,7 +1481,7 @@ function showJob() {
   if (running) {
     const minutes = Math.floor((Date.now() / 1000 - job.started) / 60);
     text = `Busy for ${minutes < 1 ? "less than a minute" : `${minutes} minute${minutes === 1 ? "" : "s"}`}. You can close this page; the work goes on while the builder runs.`;
-  } else if (job.cancelled) { text = "Stopped. Nothing was exported or changed."; }
+  } else if (job.cancelled) { text = "Stopped. Nothing was exported or changed." + (job.kind === "export" ? " An ISO that is in the folder already is an earlier one." : ""); }
   else if (job.code !== 0) { text = o.error || "It failed. The last lines of the output say why."; tone = "bad"; }
   else if (job.kind === "check") { text = "The settings are valid."; tone = "good"; }
   else if (job.kind === "preview") {
@@ -1513,6 +1517,10 @@ async function start(path, body = {}, saveFirst = true) {
   if (saveFirst && !await save()) return false;
   clearErrors();
   const { ok, data } = await call("POST", path, JSON.stringify(body));
+  if (data.exists && await ask("Replace the earlier ISO?", `${data.errors.out.split(". Replace it")[0]}.\nTo keep it, press Cancel and change the version under Name and look.`, "Replace")) {
+    last = { ...body, replace: true };
+    return start(path, last, false);
+  }
   if (!ok) { message(showErrors(data.errors) || "Check the marked field.", "bad"); return false; }
   job = { ...(job || {}), running: true, steps: [], outcome: {} };
   await poll();
@@ -1622,6 +1630,14 @@ window.addEventListener("beforeunload", (event) => { if (dirty() || sending) eve
   if (job.running && page() === "overview") show(job.kind === "update" ? "maintain" : "export");
   showJob();
   if (job.running) poll();
+  const { data } = await call("GET", "/api/newer"); // asks GitHub, so it comes last
+  if (data.version) {
+    $("newer").replaceChildren(node("strong", {}, `Version ${data.version} of this builder is out; you have ${state.builder}. `),
+      "What is new in it, such as a theme, is not in the ISOs you make now. To update, close the builder and run ",
+      node("code", {}, "~/.local/bin/iso-daw-builder --update"), " in a Linux terminal (on Windows: open Ubuntu). Your settings stay. ",
+      node("a", { href: "https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/CHANGELOG.md", target: "_blank", rel: "noreferrer" }, "What is new"));
+    $("newer").hidden = false;
+  }
 })();
 </script>
 </body>

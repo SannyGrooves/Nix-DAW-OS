@@ -31,7 +31,7 @@ case "$*" in
   *#ovmf*|*#qemu*|*toplevel*) echo "$FAKE" ;;
   *"store gc"*) ;;
   *" build "*) [ ! -e "$FAKE/slow" ] || { touch "$FAKE/started"; sleep 30; }
-     mkdir -p result-iso/iso && printf 'an image' > result-iso/iso/demo-1.0.iso ;;
+     mkdir -p result-iso/iso && printf 'an image' > result-iso/iso/demo-1.0-x86_64.iso ;;
 esac
 """
 NIX_STORE = r"""#!/usr/bin/env bash
@@ -60,8 +60,9 @@ class Pipeline(unittest.TestCase):
         self.root, self.fake, self.out = base / "project", base / "fake", base / "out"
         for folder in (self.root / "tests", self.fake / "bin"):
             folder.mkdir(parents=True)
-        (self.root / "profile.json").write_text(json.dumps({"schema": 1, "name": "demo"}))
+        (self.root / "profile.json").write_text(json.dumps({"schema": 1, "name": "demo", "branding": {"fileName": "demo"}}))
         (self.root / "flake.lock").write_text(json.dumps(LOCK))
+        (self.root / "VERSION").write_text("1.2.3\n")
         (self.root / "tests/smoke.py").write_text(SMOKE)
         nix = self.fake / "bin/nix"
         nix.write_text(NIX)
@@ -92,20 +93,21 @@ class Pipeline(unittest.TestCase):
 
     def test_export_leaves_image_checksum_and_record(self):
         self.assertEqual(self.export(), 0, getattr(self, "text", ""))
-        self.assertEqual(self.exported(), ["demo-1.0.iso", "demo-1.0.iso.json", "demo-1.0.iso.sha256"])
-        record = json.loads((self.out / "demo-1.0.iso.json").read_text())
+        self.assertEqual(self.exported(), ["demo-1.0-x86_64.iso", "demo-1.0-x86_64.iso.json", "demo-1.0-x86_64.iso.sha256"])
+        record = json.loads((self.out / "demo-1.0-x86_64.iso.json").read_text())
         self.assertEqual(record["sha256"], hashlib.sha256(b"an image").hexdigest())
         self.assertEqual(record["bytes"], 8)
+        self.assertEqual(record["builder"], "1.2.3")
         self.assertEqual(record["nixpkgs"], "nixos-26.11.1.aaaa")
         self.assertEqual((record["test"]["kind"], record["test"]["passed"], record["test"]["overridden"]), ("full", 2, False))
-        self.assertEqual(subprocess.run(["sha256sum", "-c", "demo-1.0.iso.sha256"], cwd=self.out, capture_output=True).returncode, 0)
+        self.assertEqual(subprocess.run(["sha256sum", "-c", "demo-1.0-x86_64.iso.sha256"], cwd=self.out, capture_output=True).returncode, 0)
 
     def installers(self, *names):
         folder = self.root / "payload/plugins"
         folder.mkdir(parents=True, exist_ok=True)
         for name in names:
             (folder / name).write_text(name)
-        (self.root / "profile.json").write_text(json.dumps({"schema": 1, "plugins": [
+        (self.root / "profile.json").write_text(json.dumps({"schema": 1, "branding": {"fileName": "demo"}, "plugins": [
             {"name": n, "file": n, "sha256": hashlib.sha256(n.encode()).hexdigest()} for n in names]}))
         return folder
 
@@ -135,14 +137,14 @@ class Pipeline(unittest.TestCase):
         (self.fake / "broken").touch()
         self.export()
         self.assertEqual(self.export("--override"), 0, self.text)
-        test = json.loads((self.out / "demo-1.0.iso.json").read_text())["test"]
+        test = json.loads((self.out / "demo-1.0-x86_64.iso.json").read_text())["test"]
         self.assertEqual((test["overridden"], test["failedChecks"]), (True, ["sound"]))
         self.assertEqual((self.fake / "tested").read_text(), "x", "the failed test was run a second time")
 
     def test_a_skipped_test_is_never_called_tested(self):
         self.assertEqual(self.export("--test", "none"), 0)
         self.assertFalse((self.fake / "tested").exists())
-        self.assertFalse(json.loads((self.out / "demo-1.0.iso.json").read_text())["test"]["run"])
+        self.assertFalse(json.loads((self.out / "demo-1.0-x86_64.iso.json").read_text())["test"]["run"])
 
     def test_a_quick_result_does_not_count_as_a_full_one(self):
         self.export("--test", "quick")
@@ -153,11 +155,17 @@ class Pipeline(unittest.TestCase):
 
     def test_an_iso_is_not_overwritten_without_asking(self):
         self.export()
-        (self.out / "demo-1.0.iso").write_bytes(b"precious")
+        (self.out / "demo-1.0-x86_64.iso").write_bytes(b"precious")
         self.assertEqual(self.export(), 4)
-        self.assertEqual((self.out / "demo-1.0.iso").read_bytes(), b"precious")
+        self.assertEqual((self.out / "demo-1.0-x86_64.iso").read_bytes(), b"precious")
+        self.assertEqual((self.fake / "calls").read_text().count(" build .#iso "), 1, "it built first and refused then")
+        (self.fake / "broken").touch()
+        shutil.rmtree(self.root / ".studio")
+        self.assertEqual(self.export("--replace"), pipeline.BLOCKED)
+        self.assertIn("demo-1.0-x86_64.iso is in that folder already. It is an earlier one", self.text)
+        (self.fake / "broken").unlink()
         self.assertEqual(self.export("--replace"), 0)
-        self.assertEqual((self.out / "demo-1.0.iso").read_bytes(), b"an image")
+        self.assertEqual((self.out / "demo-1.0-x86_64.iso").read_bytes(), b"an image")
 
     def test_a_wrong_setting_is_explained(self):
         (self.fake / "bad-profile").touch()
@@ -217,7 +225,7 @@ class Pipeline(unittest.TestCase):
         for version in ("1", "2", "3"):
             self.export("--test", "none", "--replace")
             entry = next(e for e in (self.root / ".studio/history").iterdir() if not e.name.startswith("202601"))
-            shutil.copy(self.out / "demo-1.0.iso", self.out / f"v{version}.iso")
+            shutil.copy(self.out / "demo-1.0-x86_64.iso", self.out / f"v{version}.iso")
             data = json.loads((entry / "entry.json").read_text())
             data["details"]["iso"] = f"v{version}.iso"
             target = self.root / ".studio/history" / f"2026010{version}-000000"

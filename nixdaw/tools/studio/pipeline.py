@@ -23,15 +23,18 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import builder  # noqa: E402
 import history  # noqa: E402
 import packages  # noqa: E402
 import progress  # noqa: E402
+import rules  # noqa: E402
 
 NIX = ["nix", "--extra-experimental-features", "nix-command flakes", "--no-warn-dirty"]
 GIB = 1024 ** 3
 STORE_NEEDS = 22 * GIB  # first build: 4.8 GiB of downloads, 17 GiB unpacked, an ISO of 4.5
 OUT_NEEDS = 5 * GIB
 BLOCKED = 3  # exit code: the boot test failed, so nothing was exported
+EXISTS = 4  # exit code: there is an ISO with that name, and nobody said to replace it
 
 HEAVY = {
     "the Linux kernel": r"(?<!-initrd)-linux-[0-9][0-9.]*(-rt[0-9]*)?\.drv$",
@@ -310,7 +313,38 @@ def write(path, text):
         temporary.unlink(missing_ok=True)
 
 
+def iso_name(project):
+    """The name the ISO will get, as in hosts/iso.nix."""
+    branding = rules.complete(json.loads((project / "profile.json").read_text()))["branding"]
+    return f"{branding['fileName']}-{branding['version']}-x86_64.iso"
+
+
+def earlier(target):
+    """What to say of an ISO that is in the way, or None when there is none."""
+    if not target.exists():
+        return None
+    made = datetime.datetime.fromtimestamp(target.stat().st_mtime)
+    return f"{target.name} is in that folder already. It is an earlier one, of {made.day} {made:%B %Y at %H:%M}"
+
+
 def export(project, out, test, override, replace):
+    """The finished ISO in a folder. An earlier one with the same name is easily taken for the new one."""
+    try:
+        export_steps(project, out, test, override, replace)
+    except Failed as problem:
+        old = earlier(out / iso_name(project)) if problem.code != EXISTS else None
+        raise Failed(f"{problem} {old}, without your changes." if old else str(problem), problem.code) from problem
+
+
+def refuse_existing(target, replace):
+    if target.exists() and not replace:
+        tell(exists=str(target))
+        raise Failed(f"{earlier(target)}, so nothing was exported. Replace it, or give a new version number.", EXISTS)
+
+
+def export_steps(project, out, test, override, replace):
+    # Before the build, which can take an hour.
+    refuse_existing(out / iso_name(project), replace)
     preflight(out, extra=sum(file.stat().st_size for file, _ in plugin_files(project) if file.is_file()))
     step("save", "running")
     track(project)
@@ -319,9 +353,7 @@ def export(project, out, test, override, replace):
     store_plugins(project)
     iso = build(project)
     target = out / iso.name
-    if target.exists() and not replace:
-        tell(exists=str(target))
-        raise Failed(f"{target} exists already. Give a new version number, or allow replacing it.", 4)
+    refuse_existing(target, replace)
     # The profile as it was built, in case someone saves during the test.
     profile = json.loads((project / "profile.json").read_text())
     outcome = boot_test(project, iso, test, override)
@@ -333,6 +365,7 @@ def export(project, out, test, override, replace):
     record = {
         "iso": target.name, "sha256": sha256, "bytes": size,
         "built": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
+        "builder": builder.version(project),
         "nixpkgs": release.get("name"), "nixpkgsRev": release.get("revision"),
         "projectCommit": commit(project), "profile": profile, "test": outcome,
     }

@@ -17,6 +17,10 @@ if [ "$(git -C "$target" rev-parse --show-toplevel 2>/dev/null)" != "$target" ];
   echo "Stopped: $target is part of a larger project. Remove it by hand." >&2
   exit 1
 fi
+if bash "$target/installer/linux/start.sh" --address >/dev/null 2>&1; then
+  echo "Stopped: the builder is running. Close its window first, or press Ctrl+C in it. Nothing was removed." >&2
+  exit 1
+fi
 if ! $yes; then
   if $everything; then what="$target, with your settings, pictures, programs and history"; else what="the program in $target; your settings are kept in $target-settings"; fi
   read -r -p "Remove $what? [y/N] " answer </dev/tty

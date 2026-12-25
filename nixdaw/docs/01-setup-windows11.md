@@ -172,6 +172,7 @@ Run `~/.local/bin/iso-daw-builder --check` first. If installing itself failed, i
 | "Your user may not use hardware virtualisation yet" | `sudo usermod -aG kvm $USER`, then log in again (WSL: `wsl --shutdown`) |
 | Windows gets slow during a build | [Limit the memory of WSL](#limit-the-memory-of-wsl) |
 | "cp: error writing /tmp/...: No space left on device" while updating | An installer older than 1.6.3, with many plug-ins. Your files are still there. Download the zip again, or use the commands of [B](#b-ubuntu-terminal-in-wsl) |
+| Your settings are gone | Install again and answer **y** when it offers a copy. The copies are in `~/.local/share/iso-daw-builder/settings`. Added programs and plug-ins are not in them. To take a program off the list, use **Remove** in the builder, and do not delete files in its folder |
 | The disk is full | **Maintain > Clean up** in the builder, or **3** in [the maintenance menu](#the-maintenance-menu) |
 | The browser stays empty | Read the last lines in the builder's own window |
 

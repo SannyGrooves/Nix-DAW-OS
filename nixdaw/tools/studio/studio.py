@@ -103,6 +103,7 @@ class Project:
 
     def _write(self, data):
         write_atomically(self.profile, (json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode())
+        builder.keep_copy(self.root)
 
     def save(self, changes):
         """Merge the changes into the profile. One wrong value and nothing is saved."""

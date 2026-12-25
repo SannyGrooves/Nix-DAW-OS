@@ -185,6 +185,39 @@ class Installer(unittest.TestCase):
             job.wait(10)
         self.assertFalse((self.home / "run/iso-daw-builder/address").exists())
 
+    def test_nothing_is_replaced_or_removed_under_a_running_builder(self):
+        self.install()
+        job = subprocess.Popen(["bash", str(self.home / ".local/bin/iso-daw-builder")], env=self.env, stdout=subprocess.DEVNULL, start_new_session=True)
+        try:
+            for _ in range(100):
+                if self.run_script(self.target / "installer/linux/start.sh", "--address").returncode == 0:
+                    break
+                time.sleep(0.1)
+            for script in (self.source / "installer/linux/install.sh", self.target / "installer/linux/uninstall.sh"):
+                done = self.run_script(script, "--yes")
+                self.assertEqual(done.returncode, 1)
+                self.assertIn("the builder is running", done.stderr)
+        finally:
+            os.killpg(job.pid, signal.SIGINT)
+            job.wait(10)
+        self.assertTrue((self.target / "profile.json").exists())
+
+    def test_settings_survive_an_emptied_folder(self):
+        self.install()
+        profile = json.loads((self.target / "profile.json").read_text())
+        profile["theme"]["macStyle"] = "tahoe"
+        (self.target / "profile.json").write_text(json.dumps(profile))
+        self.install()  # an update makes a copy; so does every Save in the builder
+        shutil.rmtree(self.target)
+        self.target.mkdir()
+        (self.target / "result-iso").symlink_to("/nonexistent")
+        self.assertIn("copy of your settings is used", self.install())
+        self.assertEqual(json.loads((self.target / "profile.json").read_text())["theme"]["macStyle"], "tahoe")
+        # Nobody to answer the question: the standard settings.
+        shutil.rmtree(self.target)
+        self.run_script(self.source / "installer/linux/install.sh")
+        self.assertNotIn("macStyle", (self.target / "profile.json").read_text())
+
     def test_uninstall_keeps_the_settings_unless_asked(self):
         self.install()
         done = self.run_script(self.target / "installer/linux/uninstall.sh", "--yes")

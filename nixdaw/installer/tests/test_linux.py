@@ -3,6 +3,7 @@ import json
 import os
 import pty
 import re
+import select
 import shutil
 import signal
 import subprocess
@@ -34,7 +35,8 @@ class Installer(unittest.TestCase):
         self.tmp.cleanup()
 
     def run_script(self, script, *options):
-        return subprocess.run(["bash", str(script), *options], env=self.env, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        return subprocess.run(["bash", str(script), *options], env=self.env, capture_output=True, text=True,
+                              stdin=subprocess.DEVNULL, start_new_session=True)  # without a terminal to ask questions in
 
     def install(self, *options):
         done = self.run_script(self.source / "installer/linux/install.sh", "--yes", *options)
@@ -401,6 +403,8 @@ class Cleaner(Installer):
         self.scratch = Path(self.tmp.name) / "tmp"
         self.scratch.mkdir()
         self.env["TMPDIR"] = str(self.scratch)
+        self.env["IDB_PROC"] = str(Path(self.tmp.name) / "proc")  # a builder that runs on this computer does not count
+        os.mkdir(self.env["IDB_PROC"])
         self.install()
         self.plugins = self.target / "payload/plugins"
         self.plugins.mkdir()
@@ -427,8 +431,12 @@ class Cleaner(Installer):
         pid, terminal = pty.fork()
         if pid == 0:
             os.execve(shutil.which(argv[0]), argv, self.env)
-        text, answers = b"", list(answers)
+        text, answers, end = b"", list(answers), time.time() + 60
         while True:
+            if not select.select([terminal], [], [], max(0, end - time.time()))[0]:
+                os.kill(pid, signal.SIGKILL)
+                os.waitpid(pid, 0)
+                self.fail("it waits for an answer that the test does not have:\n" + text.decode(errors="replace"))
             try:
                 more = os.read(terminal, 4096)
             except OSError:
@@ -436,7 +444,9 @@ class Cleaner(Installer):
             if not more:
                 break
             text += more
-            if answers and re.search(rb"(\[y/N\]|\[type DELETE\]|Your choice:) $", text):
+            if text.endswith(b"for a quick boot test? [y/N] "):
+                os.write(terminal, b"n\n")  # only asked where /dev/kvm is closed, as on GitHub
+            elif answers and re.search(rb"(\[y/N\]|\[type DELETE\]|Your choice:) $", text):
                 os.write(terminal, answers.pop(0).encode() + b"\n")
         os.close(terminal)
         self.assertEqual(answers, [], text.decode())
@@ -549,6 +559,7 @@ class Cleaner(Installer):
 
     def test_nothing_goes_while_the_builder_works(self):
         folder = self.leftover()
+        del self.env["IDB_PROC"]
         script = Path(self.tmp.name) / "install.sh"
         script.write_text("sleep 30; :\n")
         for argv in (["bash", str(script)], ["bash", str(self.scratch / "x"), "--source", "y"]):
@@ -589,7 +600,7 @@ class Cleaner(Installer):
         self.env["IDB_REPOSITORY"] = f"file://{remote}"
         shutil.rmtree(self.target / "tools")
         shutil.rmtree(self.target / "installer")
-        text, code = self.terminal([command, "--open"], ["1", "y", "0"] if os.path.exists("/dev/kvm") and not os.access("/dev/kvm", os.W_OK) else ["1", "0"])
+        text, code = self.terminal([command, "--open"], ["1", "0"])
         self.assertEqual(code, 0, text)
         self.assertIn("not complete", text)
         self.assertIn("Installed: version 9.9.9", text)

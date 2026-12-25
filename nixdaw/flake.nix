@@ -30,6 +30,12 @@
     flake = false;
   };
 
+  # TwinDesk. Fetched only when profile.json chooses it.
+  inputs.twindesk = {
+    url = "https://github.com/SannyGrooves/NixOS-TwinDesk/archive/1de467398501cd4cb78d555647232281733c7720.tar.gz";
+    inputs.nixpkgs.follows = "nixpkgs";
+  };
+
   outputs =
     { self, nixpkgs, ... }:
     let

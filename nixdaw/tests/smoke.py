@@ -536,6 +536,24 @@ def check_first_start(sh, check, qmp, out_dir, slow, profile):
     check("a second sign-in installs nothing again", status == 0)
 
 
+def check_twindesk(sh, check, qmp, out_dir, slow, wanted):
+    """TwinDesk is there and starts when profile.json chooses it, and nothing of it is there otherwise."""
+    status, _ = sh("test -e /run/current-system/sw/share/applications/twindesk.desktop || test -e /etc/nixdaw/inputs/twindesk")
+    check("TwinDesk is on the image only when it is chosen", (status == 0) == wanted)
+    if not wanted:
+        return
+    status, out = sh("test -e /etc/nixdaw/inputs/twindesk/flake.nix && stat -c '%U %G %A' /run/wrappers/bin/twindesk-linuxhelper")
+    check("only this person can run TwinDesk's input helper", status == 0 and out.split()[:2] == ["nixos", "input"] and "s" in out.split()[2][4:7] and out.split()[2][7:] == "---", out.strip())
+    status, out = sh("sudo iptables -S nixos-fw; systemctl is-active twindesk-vcam")
+    check("TwinDesk's ports are open and its camera is ready", status == 0 and "47800" in out and "47801" in out, " ".join(out.split())[-300:])
+    sh("systemd-run --user --collect --unit=twindesk-test /run/current-system/sw/bin/twindesk", 60)
+    status, out = sh("for i in $(seq 1 60); do ss -Hltn | grep -q ':47800 ' && break; sleep 3; done; ss -Hltn | grep ':47800 '; systemctl --user is-active twindesk-test", 300)
+    check("TwinDesk starts and waits for your other devices", status == 0 and ":47800 " in out, " ".join(out.split())[-200:])
+    time.sleep(10 * slow)
+    qmp.screenshot(os.path.join(out_dir, "twindesk.png"))
+    sh("systemctl --user stop twindesk-test; rm -rf ~/.config/MacShare")
+
+
 DEFAULTS = {
     "branding": {"name": "DAW-OS", "version": "1.0", "volumeId": "DAWOS", "fileName": "daw-os", "menuLabel": "Live"},
     "tuning": {"power": "maximum", "dawMode": True},
@@ -556,6 +574,7 @@ def load_profile(path=None):
     merged = {key: {**value, **given.get(key, {})} for key, value in DEFAULTS.items()}
     merged["fileManager"] = given.get("fileManager", "rustyfiles")
     merged["desktop"] = given.get("desktop", "plasma")
+    merged["twinDesk"] = given.get("twinDesk", False)
     gnome = merged["desktop"] == "gnome"
     # as modules/file-manager.nix does
     if merged["fileManager"] != "rustyfiles":
@@ -743,6 +762,7 @@ def main():
                 check_latency_checker(sh, check, qmp, args.out, slow, gnome)
                 check_latency_tray(sh, check, qmp, args.out, slow, profile["tray"]["latencyChecker"])
             check_desktop(sh, check, qmp, args.out, slow, profile)
+            check_twindesk(sh, check, qmp, args.out, slow, profile["twinDesk"])
 
         if profile["windows"]["enable"] and profile["windows"]["installLive"]:
             check_first_start(sh, check, qmp, args.out, slow, profile)

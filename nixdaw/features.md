@@ -55,6 +55,7 @@ Each control maps to one `profile.json` key. **Ready** means the image already h
 | Glass effect: off, subtle, standard, strong | `theme.glassEffect` | Ready |
 | Wallpaper upload with preview | `branding.wallpaper` | Built |
 | Pinned taskbar apps (drag to order) | `taskbar.pinned` | New |
+| TwinDesk on/off | `twinDesk` | Ready |
 
 ### 4.3 Audio
 | Control | Key | State |

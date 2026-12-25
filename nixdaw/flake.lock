@@ -59,7 +59,8 @@
         "liquid-glass": "liquid-glass",
         "nixpkgs": "nixpkgs",
         "rustyfiles": "rustyfiles",
-        "theme-sdk": "theme-sdk"
+        "theme-sdk": "theme-sdk",
+        "twindesk": "twindesk"
       }
     },
     "rustyfiles": {
@@ -86,6 +87,23 @@
       "original": {
         "type": "tarball",
         "url": "https://github.com/SannyGrooves/nixos-theme-sdk/archive/e58bc9045048a20e8e69198b698924c3eac045e5.tar.gz"
+      }
+    },
+    "twindesk": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798123384,
+        "narHash": "sha256-yj6Dq6BizHQAx3GeaEgOiQb+i9VhGOMDTsIm/AAKcYw=",
+        "type": "tarball",
+        "url": "https://github.com/SannyGrooves/NixOS-TwinDesk/archive/1de467398501cd4cb78d555647232281733c7720.tar.gz"
+      },
+      "original": {
+        "type": "tarball",
+        "url": "https://github.com/SannyGrooves/NixOS-TwinDesk/archive/1de467398501cd4cb78d555647232281733c7720.tar.gz"
       }
     }
   },

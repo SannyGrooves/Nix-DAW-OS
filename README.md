@@ -30,6 +30,7 @@ DAW-OS is built on NixOS 26.11. The audio settings are tuned for low latency fro
 | **Windows programs** | Wine 11 with an ASIO driver, and yabridge for Windows VST2, VST3 and CLAP plug-ins in Linux programs |
 | **Your own look** | A theme editor with 28 colour schemes, the DAW-OS glass and dark icons, or your own icons from a .zip. The taskbar and menus can look like glass |
 | **File manager** | RustyFiles, with the look of Windows Explorer, or KDE's Dolphin. It plays sound and video in its preview, and opens network shares |
+| **Your other devices** | [TwinDesk](https://github.com/SannyGrooves/NixOS-TwinDesk), if you tick it in the builder: one mouse and keyboard, clipboard and files for your computers and your phone |
 | **Older hardware** | Extra firmware, processor updates, and a start through UEFI or the older BIOS |
 | **Safe updates** | On an installed UEFI computer, a new version that fails to start three times is replaced by the one before it |
 

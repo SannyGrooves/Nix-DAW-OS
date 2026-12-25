@@ -516,6 +516,11 @@
       <h3>Tools in the system tray</h3>
       <label class="tick"><input type="checkbox" data-key="tray.latencyChecker"><span><strong>Latency Checker</strong> Audio delay, DPC counts and the busiest thread, from an icon next to the clock. Without the tick it stays in the menu only.</span></label>
     </div>
+    <div class="card">
+      <h3>Your other computers and your phone</h3>
+      <label class="tick"><input type="checkbox" data-key="twinDesk"><span><strong>TwinDesk</strong> One mouse and keyboard for all your computers, with a shared clipboard, files and screens, and your phone too. It is in the menu, and does nothing until you open it.</span></label>
+      <p class="hint">Your other devices need TwinDesk as well, from <a href="https://github.com/SannyGrooves/NixOS-TwinDesk" target="_blank" rel="noopener">github.com/SannyGrooves/NixOS-TwinDesk</a>. The tick opens the network ports it uses. The first build compiles a small part of it.</p>
+    </div>
   </section>
 
   <section id="p-files" hidden>
@@ -885,6 +890,7 @@ function overview() {
     ["Packages", r.name ? `${r.name}, of ${new Date(r.date * 1000).toLocaleDateString([], { dateStyle: "medium" })}` : "not a NixOS release"],
     ["Desktop", $("desktop").querySelector(`[value=${p.desktop}]`).text + (p.theme.macStyle === "off" ? "" : `, ${$("macStyle").querySelector(`[value=${p.theme.macStyle}]`).text}`)],
     ["File manager", key("fileManager").querySelector(`[value=${p.fileManager}]`).text],
+    ["TwinDesk", p.twinDesk ? "Included" : "Not included"],
     ["Kernel", KERNELS[p.kernel]],
     ["Performance", p.tuning.power === "maximum" ? "Maximum" : "Automatic"],
     ["Audio", `${p.audio.server === "jack2" ? "JACK 2" : "PipeWire"}, ${p.audio.quantum} frames at ${p.audio.rate} Hz`],

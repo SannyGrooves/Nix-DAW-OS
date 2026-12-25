@@ -5,7 +5,7 @@ Edit DAW-OS in your browser and export a bootable ISO.
 ## Install on Windows 11
 
 1. Unpack the zip file to a normal folder, for example in Documents.
-2. Double-click **Install ISO DAW Builder.cmd**.
+2. Double-click **Install ISO DAW Builder.cmd** and choose **1**.
 3. Answer the questions. The installer uses Linux inside Windows (WSL) and a build tool called Nix. If one is missing, it asks before it installs it.
 4. If WSL was new: restart the PC, open **Ubuntu** once to choose a user name and password, and run the installer again.
 
@@ -31,7 +31,11 @@ It needs a 64-bit PC and Python 3.10. On Windows this works in the Ubuntu termin
 
 ## Update
 
-Windows: run the installer of the new version. Linux: close the builder, then `~/.local/bin/iso-daw-builder --update`. Your settings, pictures, added programs and history stay. Changes you made to other files are saved in Git first: `git -C ~/iso-daw-builder log`.
+Close the builder. Windows: open **ISO DAW Builder Maintenance** in the Start menu and choose **2**. Linux: `~/.local/bin/iso-daw-builder --update`. Your settings, pictures, added programs and history stay. Changes you made to other files are saved in Git first: `git -C ~/iso-daw-builder log`.
+
+## Clean up or repair
+
+The same menu, on Linux `~/.local/bin/iso-daw-builder --menu`, also repairs the builder and deletes temporary files and unused installers. It works when the builder does not start, and asks before it deletes something.
 
 ## Remove
 
@@ -56,4 +60,4 @@ In Linux or Ubuntu, `~/.local/bin/iso-daw-builder --check` looks at the computer
 | Windows gets slow, `vmmemWSL` uses much memory | Guide 01 in `docs/`: *Limit the memory of WSL* |
 | The browser stays empty | Look at the builder's own window; its last lines give the reason |
 | The boot test is very slow | Turn on virtualisation in the PC's firmware settings. Until then use the quick test |
-| "The disk is full" | **Maintain > Clean up** |
+| "The disk is full" | **Maintain > Clean up**, or **3** in the maintenance menu |

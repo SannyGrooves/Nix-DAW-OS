@@ -37,5 +37,9 @@ function Invoke-Start {
 
 if (-not $LoadOnly) {
     try { Invoke-Start }
-    catch { Write-Host $_.Exception.Message -ForegroundColor Red; Read-Host 'Press Enter to close' | Out-Null; exit 1 }
+    catch {
+        Write-Host $_.Exception.Message -ForegroundColor Red
+        if (Confirm-Step 'Open the maintenance menu, to repair, update or clean up?') { & (Join-Path $PSScriptRoot 'menu.ps1') }
+        exit 1
+    }
 }

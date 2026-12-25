@@ -5,6 +5,9 @@ $env:WSL_UTF8 = '1'   # otherwise wsl.exe answers in UTF-16
 $AppName = 'ISO DAW Builder'
 $LocalData = if ($env:LOCALAPPDATA) { $env:LOCALAPPDATA } else { [IO.Path]::GetTempPath() }
 $AppFolder = Join-Path (Join-Path $LocalData 'Programs') $AppName
+$MenuName = "$AppName Maintenance"
+$WindowsFiles = 'common.ps1', 'start.ps1', 'menu.ps1', 'uninstall.ps1', 'builder.ico'
+$LinuxFiles = 'get.sh', 'clean.py', 'check.sh'
 $ConfigFile = Join-Path $AppFolder 'config.json'
 
 # The only place that starts wsl.exe, so that the tests can put something else here.

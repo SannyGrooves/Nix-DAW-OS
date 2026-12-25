@@ -6,13 +6,15 @@ $LinuxRemove = 'folder="$HOME/iso-daw-builder"; [ -d "$folder" ] || exit 0; exec
 
 function Remove-WindowsPart {
     foreach ($place in 'Programs', 'Desktop') {
-        $link = Join-Path ([Environment]::GetFolderPath($place)) "$AppName.lnk"
-        if (Test-Path $link) { Remove-Item $link }
+        foreach ($name in $AppName, $MenuName) {
+            $link = Join-Path ([Environment]::GetFolderPath($place)) "$name.lnk"
+            if (Test-Path $link) { Remove-Item $link }
+        }
     }
     $entry = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$AppName"
     if (Test-Path $entry) { Remove-Item $entry }
     # Only the files the installer put there.
-    foreach ($file in 'start.ps1', 'uninstall.ps1', 'common.ps1', 'builder.ico', 'config.json') {
+    foreach ($file in $WindowsFiles + $LinuxFiles + 'config.json') {
         $path = Join-Path $AppFolder $file
         if (Test-Path $path) { Remove-Item $path }
     }

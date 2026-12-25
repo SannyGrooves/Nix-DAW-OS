@@ -5,6 +5,8 @@
 #   start.sh --address  print the address of the one that is running; fails when there is none
 #   start.sh --check    is this computer ready to build? changes nothing
 #   start.sh --update   get the newest builder from GitHub; your settings stay
+#   start.sh --menu     install or repair, update, delete temporary files
+#   start.sh --clean    only delete temporary and unused files; asks first
 #   start.sh --remove   remove the builder; asks first
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -12,6 +14,8 @@ case "${1:-}" in
   "" | --open | --address) ;;
   --check) exec bash installer/linux/check.sh ;;
   --update) shift; exec bash installer/linux/update.sh "$@" ;;
+  --menu) exec bash installer/linux/menu.sh --target "$PWD" ;;
+  --clean) shift; exec python3 installer/linux/clean.py --target "$PWD" "$@" ;;
   --remove) shift; exec bash installer/linux/uninstall.sh "$@" ;;
   -h | --help) sed -n '2,/^set /{/^#/s/^# \{0,1\}//p}' installer/linux/start.sh; exit ;;
   *) echo "unknown option: $1 (see --help)" >&2; exit 2 ;;

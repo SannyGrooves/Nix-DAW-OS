@@ -232,12 +232,16 @@ commit "ISO DAW Builder $(cat "$target/VERSION")"
 replaced=""
 
 # 4. A command to start it
-mkdir -p "$HOME/.local/bin"
+# The menu also goes outside the folder of the builder, for when the builder is not complete.
+spare="$HOME/.local/share/iso-daw-builder"
+mkdir -p "$HOME/.local/bin" "$spare"
+for file in menu.sh clean.py get.sh check.sh; do install -m 755 "$target/installer/linux/$file" "$spare/$file"; done
 cat >"$HOME/.local/bin/iso-daw-builder" <<EOF
 #!/bin/sh
 start="$target/installer/linux/start.sh"
 if [ ! -f "\$start" ]; then
   echo "The builder in $target is not complete. Run the installer again; it keeps your settings." >&2
+  if [ -f "$spare/menu.sh" ] && { [ "\$1" = --menu ] || [ -t 0 ]; }; then exec bash "$spare/menu.sh" --target "$target"; fi
   exit 1
 fi
 exec "\$start" "\$@"
@@ -265,4 +269,4 @@ if [ -e /dev/kvm ] && [ ! -w /dev/kvm ]; then
 fi
 bash "$target/installer/linux/check.sh" --problems || true
 say "Installed. Start it with: ~/.local/bin/iso-daw-builder --open"
-say "Check this computer: --check. Update: --update. Remove: --remove."
+say "Check this computer: --check. Menu to update, repair and clean up: --menu. Remove: --remove."

@@ -41,5 +41,6 @@ if ! $everything; then
 fi
 find "$going" -type d ! -w -exec chmod u+w {} + 2>/dev/null || true # otherwise their files cannot go
 rm -rf "$going" || echo "Note: a part of $going could not be deleted. You can delete that folder yourself." >&2
+rm -rf "$HOME/.local/share/iso-daw-builder"
 rm -f "$HOME/.local/bin/iso-daw-builder" "$HOME/.local/share/applications/iso-daw-builder.desktop"
 echo "Removed. To free the disk space of old builds, run: nix store gc"

@@ -1,9 +1,12 @@
 """The Linux installer in a temporary home folder, with a stand-in for Nix."""
 import json
 import os
+import pty
+import re
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -388,6 +391,225 @@ class Installer(unittest.TestCase):
         done = self.run_script(self.source / "installer/linux/uninstall.sh", "--yes", "--everything")
         self.assertNotEqual(done.returncode, 0)
         self.assertTrue(self.source.exists())
+
+
+class Cleaner(Installer):
+    """clean.py and menu.sh. Only the tests of this class, not those it inherits."""
+
+    def setUp(self):
+        super().setUp()
+        self.scratch = Path(self.tmp.name) / "tmp"
+        self.scratch.mkdir()
+        self.env["TMPDIR"] = str(self.scratch)
+        self.install()
+        self.plugins = self.target / "payload/plugins"
+        self.plugins.mkdir()
+        self.settings(["reverb.exe"])
+        (self.plugins / "reverb.exe").write_bytes(b"MZ reverb, in use")
+
+    def settings(self, plugins, **more):
+        profile = json.loads((self.target / "profile.json").read_text())
+        profile["plugins"] = [{"name": name, "file": name, "sha256": "0" * 64} for name in plugins]
+        (self.target / "profile.json").write_text(json.dumps({**profile, **more}))
+
+    def clean(self, *options, answers=None, code=0):
+        """With answers it gets a terminal of its own, as a person has."""
+        argv = [sys.executable, str(self.source / "installer/linux/clean.py"), "--target", str(self.target), *options]
+        if answers is None:
+            done = subprocess.run(argv, env=self.env, capture_output=True, text=True, start_new_session=True)
+            text, status = done.stdout + done.stderr, done.returncode
+        else:
+            text, status = self.terminal(argv, answers)
+        self.assertEqual(status, code, text)
+        return text
+
+    def terminal(self, argv, answers):
+        pid, terminal = pty.fork()
+        if pid == 0:
+            os.execve(shutil.which(argv[0]), argv, self.env)
+        text, answers = b"", list(answers)
+        while True:
+            try:
+                more = os.read(terminal, 4096)
+            except OSError:
+                break
+            if not more:
+                break
+            text += more
+            if answers and re.search(rb"(\[y/N\]|\[type DELETE\]|Your choice:) $", text):
+                os.write(terminal, answers.pop(0).encode() + b"\n")
+        os.close(terminal)
+        self.assertEqual(answers, [], text.decode())
+        return text.decode(), os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
+
+    def leftover(self, name="tmp.RHdG4BvPq9"):
+        """What an update of version 1.6.1 left in /tmp when the disk was full: the last copy is cut off."""
+        folder = self.scratch / name
+        (folder / "payload/plugins").mkdir(parents=True)
+        shutil.copy(self.target / "profile.json", folder)
+        (folder / "payload/plugins/reverb.exe").write_bytes(b"MZ rev")
+        return folder
+
+    def test_temporary_files_go_and_everything_else_stays(self):
+        gone = [self.leftover(), self.scratch / "nixdaw-test-abc", self.home / "iso-daw-builder.new.aB3dE6",
+                self.target / ".studio/candidate", self.home / ".cache/iso-daw-builder.aB3dE6"]
+        for folder in gone[1:4]:
+            folder.mkdir(parents=True)
+        (gone[4] / "project/.git").mkdir(parents=True)
+        (gone[4] / "project/nixdaw").mkdir()
+        (self.target / ".studio/upload-x").write_bytes(b"half")
+        downloads = Path(self.tmp.name) / "Downloads"
+        history = self.target / ".studio/history/20261224-010101"
+        history.mkdir(parents=True)
+        (history / "entry.json").write_text(json.dumps({"folder": str(downloads), "details": {"iso": "daw-os-1.1-x86_64.iso"}}))
+        downloads.mkdir()
+        for name in ("daw-os-1.1-x86_64.iso", "daw-os-1.1-x86_64.iso.part", "ubuntu.iso.part"):
+            (downloads / name).write_bytes(b"iso")
+        other = self.scratch / "tmp.somebodyel"
+        (other / "payload").mkdir(parents=True)
+        (other / "work.txt").write_text("not of the builder")
+        (self.plugins / "old.exe").write_bytes(b"MZ old")
+
+        listed = self.clean("--list")
+        self.assertIn("tmp.RHdG4BvPq9", listed)
+        self.assertIn("old.exe", listed)
+        self.assertIn("Nothing was deleted", listed)
+        self.assertTrue(all(path.exists() for path in gone))
+        self.clean(answers=["n", "n", "n"])
+        self.assertTrue(all(path.exists() for path in gone))
+
+        self.clean("--yes")
+        self.assertEqual([path for path in gone if path.exists()], [])
+        self.assertFalse((self.target / ".studio/upload-x").exists())
+        self.assertEqual({p.name for p in downloads.iterdir()}, {"daw-os-1.1-x86_64.iso", "ubuntu.iso.part"})
+        self.assertTrue((other / "work.txt").exists() and history.exists())
+        self.assertEqual({p.name for p in self.plugins.iterdir()}, {"reverb.exe", "old.exe"})
+
+    def test_installers_that_the_settings_do_not_name_go_after_a_question(self):
+        (self.plugins / "old.exe").write_bytes(b"MZ old")
+        (self.target / "payload/old-program.msi").write_bytes(b"msi")
+        text = self.clean(answers=["y", "n"])
+        self.assertIn("old-program.msi", text)
+        self.assertEqual([p.name for p in self.plugins.iterdir()], ["reverb.exe"])
+        self.assertFalse((self.target / "payload/old-program.msi").exists())
+        self.assertTrue((self.target / "payload/README.md").exists())
+
+    def test_lost_settings_do_not_make_every_plug_in_unused(self):
+        self.settings([])
+        self.assertIn("settings were lost", self.clean("--yes", "--unused"))
+        self.clean(answers=["y", "n"])  # here "y" is not enough
+        self.assertTrue((self.plugins / "reverb.exe").exists())
+        (self.target / "profile.json").unlink()
+        self.assertIn("missing or damaged", self.clean("--yes", "--unused"))
+        self.assertTrue((self.plugins / "reverb.exe").exists())
+        (self.target / "profile.json").write_text("{")
+        self.clean("--yes", "--unused")
+        self.assertTrue((self.plugins / "reverb.exe").exists())
+
+    def test_the_only_copy_of_something_is_not_a_temporary_file(self):
+        folder = self.leftover()
+        (folder / "payload/plugins/lost.exe").write_bytes(b"MZ lost")
+        self.assertIn("lost.exe", self.clean("--yes"))
+        self.assertTrue(folder.exists())
+        self.clean(answers=["y", "n"])
+        self.assertTrue(folder.exists())
+        self.clean(answers=["DELETE", "n"])
+        self.assertFalse(folder.exists())
+
+    def test_folders_that_were_put_aside_need_an_answer_each(self):
+        removing, settings = self.home / "iso-daw-builder.removing.aB3dE6", self.home / "iso-daw-builder-settings"
+        (removing / ".studio/history/one").mkdir(parents=True)
+        (removing / ".studio/history/one/entry.json").write_text("{}")
+        settings.mkdir()
+        shutil.copy(self.target / "profile.json", settings)
+        self.clean("--yes")
+        self.assertTrue(removing.exists() and settings.exists())
+        self.clean(answers=["y", "y", "n"])  # the first has a history that is nowhere else: "y" is not enough
+        self.assertTrue(removing.exists())
+        self.assertFalse(settings.exists())
+
+    def test_other_settings_in_a_leftover_are_kept(self):
+        folder = self.leftover()
+        (folder / "profile.json").write_text('{"mine": true}')
+        self.clean("--yes")
+        self.assertFalse(folder.exists())
+        saved, = (self.target / ".studio").glob("settings-found-*.json")
+        self.assertEqual(saved.read_text(), '{"mine": true}')
+
+    def test_a_broken_builder_keeps_what_could_repair_it(self):
+        folder = self.leftover()
+        shutil.rmtree(self.target)
+        self.assertIn("Install or repair first", self.clean("--yes"))
+        self.assertTrue(folder.exists())
+        kept = self.home / "iso-daw-builder.kept.aB3dE6"
+        kept.mkdir()
+        (kept / "profile.json").write_text("{}")
+        self.assertIn("puts them back", self.clean("--yes", code=1))
+        self.assertTrue((kept / "profile.json").exists())
+
+    def test_nothing_goes_while_the_builder_works(self):
+        folder = self.leftover()
+        script = Path(self.tmp.name) / "install.sh"
+        script.write_text("sleep 30; :\n")
+        for argv in (["bash", str(script)], ["bash", str(self.scratch / "x"), "--source", "y"]):
+            shutil.copy(script, self.scratch / "x")
+            job = subprocess.Popen(argv, start_new_session=True)
+            try:
+                time.sleep(0.2)
+                self.assertIn("is running", self.clean("--yes", code=1))
+            finally:
+                os.killpg(job.pid, signal.SIGKILL)
+                job.wait()
+        self.assertTrue(folder.exists())
+
+    def test_old_builds_stay_when_they_can_hold_the_only_copy_of_a_plug_in(self):
+        log = Path(self.tmp.name) / "nix-log"
+        (Path(self.tmp.name) / "bin/nix").write_text(f"#!/bin/sh\necho \"$@\" >>'{log}'\n")
+        self.settings(["reverb.exe", "gone.exe"])
+        self.assertIn("only copy", self.clean("--yes", "--nix"))
+        self.assertFalse(log.exists())
+        self.settings(["reverb.exe"])
+        self.clean("--yes", "--nix")
+        self.assertIn("store gc", log.read_text())
+
+    def test_the_menu_works_without_a_working_builder(self):
+        folder = self.leftover()
+        command = str(self.home / ".local/bin/iso-daw-builder")
+        text, code = self.terminal([command, "--menu"], ["9", "3", "y", "n", "0"])
+        self.assertEqual(code, 0, text)
+        self.assertIn(f"version {(PROJECT / 'VERSION').read_text().strip()}", text)
+        self.assertFalse(folder.exists())
+        # The program is gone, and GitHub has a newer version.
+        remote = Path(self.tmp.name) / "remote"
+        shutil.copytree(self.source, remote / "nixdaw")
+        (remote / "nixdaw/VERSION").write_text("9.9.9\n")
+        git = ["git", "-C", str(remote), "-c", "user.name=t", "-c", "user.email=t@localhost"]
+        for step in (["init", "-q"], ["config", "uploadpack.allowFilter", "true"], ["add", "-A"], ["commit", "-qm", "new"]):
+            subprocess.run([*git, *step], check=True)
+        self.env["IDB_REPOSITORY"] = f"file://{remote}"
+        shutil.rmtree(self.target / "tools")
+        shutil.rmtree(self.target / "installer")
+        text, code = self.terminal([command, "--open"], ["1", "y", "0"] if os.path.exists("/dev/kvm") and not os.access("/dev/kvm", os.W_OK) else ["1", "0"])
+        self.assertEqual(code, 0, text)
+        self.assertIn("not complete", text)
+        self.assertIn("Installed: version 9.9.9", text)
+        self.assertEqual((self.plugins / "reverb.exe").read_bytes(), b"MZ reverb, in use")
+        self.assertEqual(self.run_script(command, "--clean", "--list").returncode, 0)
+
+    def test_the_menu_of_a_download_installs_that_version(self):
+        (self.source / "VERSION").write_text("9.9.8\n")
+        text, _ = self.terminal(["bash", str(self.source / "installer/linux/menu.sh")], ["1", "0"])
+        self.assertIn("Installed: version 9.9.8", text)
+
+    def test_removing_the_builder_removes_the_spare_menu(self):
+        self.run_script(self.target / "installer/linux/uninstall.sh", "--yes")
+        self.assertFalse((self.home / ".local/share/iso-daw-builder").exists())
+
+
+def load_tests(loader, tests, pattern):
+    """Leave out what Cleaner inherits; it ran already."""
+    own = [Cleaner(name) for name in vars(Cleaner) if name.startswith("test_")]
+    return unittest.TestSuite([loader.loadTestsFromTestCase(Installer), *own])
 
 
 if __name__ == "__main__":

@@ -45,6 +45,9 @@ if ! $everything; then
 fi
 find "$going" -type d ! -w -exec chmod u+w {} + 2>/dev/null || true # otherwise their files cannot go
 rm -rf "$going" || echo "Note: a part of $going could not be deleted. You can delete that folder yourself." >&2
-rm -rf "$HOME/.local/share/iso-daw-builder"
+spare="$HOME/.local/share/iso-daw-builder"
+! $everything || rm -rf "$spare/settings" # else these copies stay: they can be the last ones
+for file in menu.sh clean.py get.sh check.sh; do rm -f "$spare/$file"; done
+rmdir "$spare" 2>/dev/null || true
 rm -f "$HOME/.local/bin/iso-daw-builder" "$HOME/.local/share/applications/iso-daw-builder.desktop"
 echo "Removed. To free the disk space of old builds, run: nix store gc"

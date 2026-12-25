@@ -90,7 +90,7 @@ def is_start_of(part, whole):
         return False
 
 
-def working(proc=Path("/proc")):
+def working(proc=Path(os.environ.get("IDB_PROC", "/proc"))):  # the tests put another folder here
     """Is the builder, an installation or a build running? Its files are not leftovers."""
     for entry in proc.iterdir():
         if not entry.name.isdigit() or int(entry.name) == os.getpid():

@@ -261,6 +261,7 @@
   <button type="button" data-page="kernel">Kernel and power</button>
   <button type="button" data-page="audio">Audio</button>
   <button type="button" data-page="desktop">Desktop</button>
+  <button type="button" data-page="files">File manager</button>
   <button type="button" data-page="windows">Windows programs</button>
   <button type="button" data-page="linux">Linux programs</button>
   <button type="button" data-page="maintain">Maintain</button>
@@ -507,12 +508,6 @@
       </div>
     </div>
     <div class="card">
-      <h3>File manager</h3>
-      <label>Folders open in<select data-key="fileManager"><option value="rustyfiles">RustyFiles: looks like Windows Explorer</option><option value="dolphin">Dolphin: KDE's own</option><option value="nautilus">Files: GNOME's own</option></select></label>
-      <p class="hint">Meta+E starts it too. The desktop's own is always installed.</p>
-      <p class="hint" data-when="fileManager=rustyfiles">The first build compiles RustyFiles, which can take half an hour or more. Its makers call the Linux version experimental, and dragging a sample into a DAW was not tried.</p>
-    </div>
-    <div class="card">
       <h3>Pinned to the taskbar</h3>
       <div data-list="taskbar.pinned" data-order data-word="program name, such as firefox"></div>
       <p class="hint">The name of the program's .desktop file, without ".desktop". On GNOME the taskbar is the dock.</p>
@@ -520,6 +515,18 @@
     <div class="card">
       <h3>Tools in the system tray</h3>
       <label class="tick"><input type="checkbox" data-key="tray.latencyChecker"><span><strong>Latency Checker</strong> Audio delay, DPC counts and the busiest thread, from an icon next to the clock. Without the tick it stays in the menu only.</span></label>
+    </div>
+  </section>
+
+  <section id="p-files" hidden>
+    <h2>File manager</h2>
+    <p class="lead">The program that opens your folders. Meta+E starts it too, and it takes the file manager's place on the taskbar.</p>
+    <div class="card">
+      <label>Search file manager to use<input type="search" id="fileSearch" placeholder="RustyFiles, Dolphin" autocomplete="off"></label>
+      <ul class="found" id="fileChoices" aria-label="File managers"></ul>
+      <select data-key="fileManager" aria-label="File manager" hidden><option value="rustyfiles">RustyFiles</option><option value="dolphin">Dolphin</option><option value="nautilus">Files</option></select>
+      <p class="hint" data-when="fileManager=rustyfiles">The first build compiles RustyFiles, which can take half an hour or more. Its makers call the Linux version experimental, and dragging a sample into a DAW was not tried.</p>
+      <p class="hint" id="fileOwn"></p>
     </div>
   </section>
 
@@ -877,6 +884,7 @@ function overview() {
     ["Name", `${p.branding.name} ${p.branding.version}`],
     ["Packages", r.name ? `${r.name}, of ${new Date(r.date * 1000).toLocaleDateString([], { dateStyle: "medium" })}` : "not a NixOS release"],
     ["Desktop", $("desktop").querySelector(`[value=${p.desktop}]`).text + (p.theme.macStyle === "off" ? "" : `, ${$("macStyle").querySelector(`[value=${p.theme.macStyle}]`).text}`)],
+    ["File manager", key("fileManager").querySelector(`[value=${p.fileManager}]`).text],
     ["Kernel", KERNELS[p.kernel]],
     ["Performance", p.tuning.power === "maximum" ? "Maximum" : "Automatic"],
     ["Audio", `${p.audio.server === "jack2" ? "JACK 2" : "PipeWire"}, ${p.audio.quantum} frames at ${p.audio.rate} Hz`],
@@ -1588,21 +1596,41 @@ function desktopRules() {
   $("desktop").querySelector("[value=plasma]").disabled = mac;
   document.querySelectorAll(MAC_OWN.join()).forEach((el) => { el.disabled = mac; });
   document.querySelectorAll('#glassEffect, [data-glass]').forEach((el) => { el.disabled = gnome; });
-  key("fileManager").querySelector("[value=dolphin]").hidden = gnome;
-  key("fileManager").querySelector("[value=nautilus]").hidden = !gnome;
+  drawFileManagers();
   $("desktopNote").textContent = !mac ? "" : `${name} is made for GNOME: its dock and blur are GNOME extensions. For KDE Plasma, first set MacOSStyle theme to Off.`;
 }
 /* The other desktop has its own terminal, settings and file manager, under other names. */
 function useDesktop(name) {
   const gnome = name === "gnome", files = key("fileManager");
   key("desktop").value = name;
-  if (files.value !== "rustyfiles") files.value = gnome ? "nautilus" : "dolphin";
+  if (files.value === "nautilus" && !gnome) files.value = "dolphin";
   const twin = Object.fromEntries(state.looks.twins.map(([kde, gtk]) => gnome ? [kde, gtk] : [gtk, kde]));
-  lists["taskbar.pinned"] = [...new Set(lists["taskbar.pinned"].map((pin) => twin[pin] ?? pin))];
+  lists["taskbar.pinned"] = [...new Set(lists["taskbar.pinned"].map((pin) => pin === FOLDERS[files.value] ? pin : twin[pin] ?? pin))];
   drawList(document.querySelector('[data-list="taskbar.pinned"]'));
 }
 $("desktop").addEventListener("change", () => { useDesktop($("desktop").value); touched(); });
 $("macStyle").addEventListener("change", () => { if (macStyle() !== "off") useDesktop("gnome"); touched(); });
+
+/* The file managers to choose from. "words" is what else you can search for. */
+const FILE_MANAGERS = [
+  { value: "rustyfiles", name: "RustyFiles", words: "windows explorer standard default", about: "The standard choice. Looks like Windows Explorer.", from: "github.com/SannyGrooves/NixOS-rustyfiles" },
+  { value: "dolphin", name: "Dolphin", words: "kde plasma", about: "The file manager of KDE Plasma. Works on GNOME too." },
+  { value: "nautilus", name: "Files", words: "gnome nautilus", about: "The file manager of GNOME, also called Nautilus.", gnome: true },
+];
+function drawFileManagers() {
+  const gnome = key("desktop").value === "gnome", select = key("fileManager"), text = $("fileSearch").value.trim().toLowerCase();
+  const fits = FILE_MANAGERS.filter((f) => (gnome || !f.gnome) && `${f.name} ${f.words} ${f.about} ${f.from ?? ""}`.toLowerCase().includes(text));
+  $("fileChoices").replaceChildren(...(fits.length ? fits.map((f) => node("li", {},
+    node("div", {}, node("strong", {}, f.name), node("small", {}, f.about), f.from ? node("small", {}, "From ", node("a", { href: `https://${f.from}`, target: "_blank", rel: "noreferrer" }, f.from)) : null),
+    f.value === select.value ? node("strong", {}, "In use") : node("button", { type: "button", "aria-label": `Use ${f.name}`, onclick: () => {
+      select.value = f.value;
+      select.dispatchEvent(new Event("change"));
+      touched();
+      $("fileSearch").focus();
+    } }, "Use"))) : [node("li", {}, `No file manager to choose for “${$("fileSearch").value.trim()}”. You can add others under Linux programs; folders keep opening in ${select.selectedOptions[0]?.text}.`)]));
+  $("fileOwn").textContent = `${gnome ? "Files, GNOME's own," : "Dolphin, KDE Plasma's own,"} is always installed as well.`;
+}
+$("fileSearch").addEventListener("input", (event) => { event.stopPropagation(); drawFileManagers(); });
 
 /* The file manager's place on the taskbar follows the choice. Taken off the taskbar, or both on it: nothing changes. */
 const FOLDERS = { rustyfiles: "com.rustyfiles.linux", dolphin: "org.kde.dolphin", nautilus: "org.gnome.Nautilus" };

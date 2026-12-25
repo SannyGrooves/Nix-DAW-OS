@@ -35,7 +35,8 @@ class Installer(unittest.TestCase):
         self.tmp.cleanup()
 
     def run_script(self, script, *options):
-        return subprocess.run(["bash", str(script), *options], env=self.env, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        return subprocess.run(["bash", str(script), *options], env=self.env, capture_output=True, text=True,
+                              stdin=subprocess.DEVNULL, start_new_session=True)  # without a terminal to ask questions in
 
     def install(self, *options):
         done = self.run_script(self.source / "installer/linux/install.sh", "--yes", *options)
@@ -402,6 +403,8 @@ class Cleaner(Installer):
         self.scratch = Path(self.tmp.name) / "tmp"
         self.scratch.mkdir()
         self.env["TMPDIR"] = str(self.scratch)
+        self.env["IDB_PROC"] = str(Path(self.tmp.name) / "proc")  # a builder that runs on this computer does not count
+        os.mkdir(self.env["IDB_PROC"])
         self.install()
         self.plugins = self.target / "payload/plugins"
         self.plugins.mkdir()
@@ -556,6 +559,7 @@ class Cleaner(Installer):
 
     def test_nothing_goes_while_the_builder_works(self):
         folder = self.leftover()
+        del self.env["IDB_PROC"]
         script = Path(self.tmp.name) / "install.sh"
         script.write_text("sleep 30; :\n")
         for argv in (["bash", str(script)], ["bash", str(self.scratch / "x"), "--source", "y"]):

@@ -43,11 +43,15 @@ class Rules(unittest.TestCase):
             self.assertEqual(profile["fileManager"], "rustyfiles")
             self.assertEqual(profile["taskbar"]["pinned"][0], "com.rustyfiles.linux")
 
-    def test_the_page_offers_both_file_managers_and_says_what_a_first_build_costs(self):
+    def test_the_page_offers_the_file_managers_and_says_what_a_first_build_costs(self):
         page = (REPO / "tools/studio/static/index.html").read_text()
-        choice = re.search(r'<select data-key="fileManager">(.*?)</select>', page, re.S)[1]
+        choice = re.search(r'<select data-key="fileManager"[^>]*>(.*?)</select>', page, re.S)[1]
         self.assertEqual(re.findall(r'value="([a-z]+)"', choice), ["rustyfiles", "dolphin", "nautilus"])
+        self.assertEqual(re.findall(r'\{ value: "([a-z]+)", name:', page), ["rustyfiles", "dolphin", "nautilus"])
         self.assertRegex(page, r'data-when="fileManager=rustyfiles">[^<]*compil')
+        self.assertIn("Search file manager to use", page)
+        source = re.search(r'from: "(github\.com/[^"]+)"', page)[1]
+        self.assertIn(f'url = "https://{source}/archive/', (REPO / "flake.nix").read_text())
 
     def test_wrong_values_are_named_by_their_path(self):
         for path, wrong in [
@@ -86,6 +90,19 @@ class Rules(unittest.TestCase):
         for chosen, pins in (("rustyfiles", ["org.kde.dolphin", "com.rustyfiles.linux"]), ("rustyfiles", ["firefox"]), ("dolphin", ["org.kde.dolphin"])):
             asked = rules.merge(old, {"fileManager": chosen, "taskbar": {"pinned": pins}})
             self.assertEqual(rules.complete(asked)["taskbar"]["pinned"], pins)
+
+    def test_the_pinned_file_manager_is_the_chosen_one(self):
+        ours, dolphin, files = "com.rustyfiles.linux", "org.kde.dolphin", "org.gnome.Nautilus"
+        for desktop, chosen, pins, manager, wanted in (
+            ("gnome", "dolphin", [ours, "firefox"], "dolphin", [dolphin, "firefox"]),
+            ("gnome", "dolphin", [files, "firefox"], "dolphin", [dolphin, "firefox"]),
+            ("gnome", "nautilus", [dolphin], "nautilus", [files]),
+            ("gnome", "rustyfiles", [files], "rustyfiles", [ours]),
+            ("gnome", "dolphin", [files, dolphin], "dolphin", [files, dolphin]),
+            ("plasma", "nautilus", [files], "dolphin", [dolphin]),
+        ):
+            done = rules.complete({"desktop": desktop, "fileManager": chosen, "taskbar": {"pinned": pins}})
+            self.assertEqual((done["fileManager"], done["taskbar"]["pinned"]), (manager, wanted), (desktop, chosen, pins))
 
     def test_gnome_is_the_default_and_an_older_profile_stays_on_plasma(self):
         shipped = json.loads((REPO / "profile.json").read_text())

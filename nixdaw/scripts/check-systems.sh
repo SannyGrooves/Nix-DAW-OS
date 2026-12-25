@@ -45,6 +45,7 @@ files() { # name, changes to profile.json as Python, what is wanted
 
 files rustyfiles "pass" "com.rustyfiles.linux.desktop program=1 keys=1 pin=com.rustyfiles.linux"
 files nautilus "p['fileManager'] = 'nautilus'" "org.gnome.Nautilus.desktop program=0 keys=0 pin=org.gnome.Nautilus"
+files gnome-dolphin "p['fileManager'] = 'dolphin'" "org.kde.dolphin.desktop program=0 keys=0 pin=org.kde.dolphin"
 files plasma "$kde" "com.rustyfiles.linux.desktop program=1 keys=1 pin=com.rustyfiles.linux"
 # Settings from before RustyFiles pin Dolphin and name no file manager: RustyFiles takes that place.
 old="p.pop('fileManager', None); p['taskbar']['pinned'][0] = 'org.kde.dolphin'; "

@@ -127,9 +127,9 @@ The menu also lists **Discover**, KDE's software store. It does not install Nix 
 
 ## File manager
 
-Folders open in [RustyFiles](https://github.com/SannyGrooves/NixOS-rustyfiles), set to look like Windows Explorer. The desktop's own file manager is always installed as well: Files (Nautilus) on GNOME, Dolphin on Plasma. Choose between them in the builder, under "File manager", or with `"fileManager": "rustyfiles"`, `"nautilus"` or `"dolphin"` in `profile.json`. Without `"rustyfiles"`, RustyFiles is not on the image.
+Folders open in [RustyFiles](https://github.com/SannyGrooves/NixOS-rustyfiles), set to look like Windows Explorer. The desktop's own file manager is always installed as well: Files (Nautilus) on GNOME, Dolphin on Plasma. Choose another one in the builder, on the page "File manager", or with `"fileManager": "rustyfiles"`, `"dolphin"` or `"nautilus"` in `profile.json`. You can choose Dolphin on GNOME too: it is then added to the image. Files is for GNOME only. Without `"rustyfiles"`, RustyFiles is not on the image.
 
-The choice decides what `xdg-open` and other programs open folders with, what `Meta+E` starts, and which of the two is on the taskbar. If you took the file manager off the taskbar in the builder, it stays off. A `profile.json` from before this setting gets RustyFiles, on the taskbar in the place of Dolphin or Files. To have two file managers there, pin RustyFiles and the other one.
+The choice decides what `xdg-open` and other programs open folders with, what `Meta+E` starts, and which one is on the taskbar. If you took the file manager off the taskbar in the builder, it stays off. A `profile.json` from before this setting gets RustyFiles, on the taskbar in the place of Dolphin or Files. To have two file managers there, pin RustyFiles and the other one.
 
 **Switch on a running system**, for your own account only. These steps are for Plasma; on GNOME step 1 is enough, with `org.gnome.Nautilus.desktop`, and `Meta+E` follows it:
 

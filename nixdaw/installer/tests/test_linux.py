@@ -239,6 +239,40 @@ class Installer(unittest.TestCase):
             self.assertEqual(plugin.read_bytes(), b"MZ, not in git", stop)
             self.assertEqual([p.name for p in self.home.glob("iso-daw-builder.*.*") if "kept" in p.name], [])
 
+    def test_an_update_needs_no_room_for_a_second_copy_of_the_plug_ins(self):
+        self.install()
+        plugin = self.target / "payload/plugins/reverb.exe"
+        plugin.parent.mkdir()
+        plugin.write_bytes(b"MZ")
+        before = plugin.stat().st_ino
+        self.env["TMPDIR"] = "/nonexistent"  # nothing may go there
+        self.install()
+        self.assertEqual(plugin.stat().st_ino, before, "it was copied, not moved")
+
+    def test_a_failed_update_leaves_the_old_builder_and_its_files(self):
+        self.install()
+        (self.source / "VERSION").write_text("9.9.9\n")
+        (self.source / "modules/new.nix").write_text("{ }")
+        was = (self.target / "VERSION").read_text()
+        plugin = self.target / "payload/plugins/reverb.exe"
+        plugin.parent.mkdir()
+        plugin.write_bytes(b"MZ, not in git")
+        (self.target / "profile.json").write_text((self.target / "profile.json").read_text().replace('"dark"', '"light"'))
+        real = shutil.which("cp")
+        cp = Path(self.tmp.name) / "bin/cp"  # the disk is full halfway through the new files
+        cp.write_text(f'#!/bin/sh\n{real} "$@"\ncase "$2" in *.new.*/.) echo "cp: No space left on device" >&2; exit 1 ;; esac\n')
+        cp.chmod(0o755)
+        done = self.run_script(self.source / "installer/linux/install.sh", "--yes")
+        cp.unlink()
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("as they were before it", done.stderr)
+        self.assertEqual((self.target / "VERSION").read_text(), was)
+        self.assertFalse((self.target / "modules/new.nix").exists())
+        self.assertIn('"light"', (self.target / "profile.json").read_text())
+        self.assertEqual(plugin.read_bytes(), b"MZ, not in git")
+        self.assertEqual([p.name for p in self.home.iterdir() if p.name.startswith("iso-daw-builder")], ["iso-daw-builder"])
+        self.assertEqual(self.run_script(self.home / ".local/bin/iso-daw-builder", "--help").returncode, 0)
+
     def test_settings_kept_by_a_removal_are_used_by_the_next_installation(self):
         self.install()
         profile = json.loads((self.target / "profile.json").read_text())

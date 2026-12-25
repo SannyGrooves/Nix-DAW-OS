@@ -43,6 +43,7 @@ Not released yet. The first version that is meant for other people.
 - Programs that install by themselves could stop halfway, because Wine showed a "Successfully registered" box for the ASIO driver and waited for a click. DXVK now always comes in a fixed, checked version (builder 1.3.2).
 - An export into a folder that already had an ISO with the same name built everything first, and refused only then. The earlier ISO stayed there and looked like the new one, without the theme you had just chosen. The builder now asks as soon as you press Export (builder 1.6.3).
 - An older download of the builder replaced a newer one without a word. The installer now asks first, and with `--yes` it stops unless you add `--older` (builder 1.6.3).
+- Updating the builder with many plug-ins stopped with "No space left on device", because it copied them to `/tmp` first. It now moves them within the same disk, and an update that fails puts the old builder back (builder 1.6.3).
 - Settings survive more: an installation or removal that is cut off loses nothing, a missing settings file comes back from the history, and a new installation offers the settings that an earlier removal kept (builder 1.6.3).
 - Building an ISO could stop on a busy computer, because a test of the Latency Checker's icon expected the program to start within 0.4 seconds. It now waits for the program (builder 1.6.1).
 

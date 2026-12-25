@@ -120,7 +120,19 @@ for earlier in "$target".kept.*; do # an installation that was cut off
 done
 kept=$(mktemp -d "$target.kept.XXXXXX")
 fresh=$(mktemp -d "$target.new.XXXXXX")
-trap 'rm -rf "$fresh"; [ ! -d "$kept" ] || put_back "$kept"' EXIT
+replaced="" # the commit to go back to, while the program itself is being replaced
+finish() {
+  local status=$?
+  set +e
+  rm -rf "$fresh" "$fresh.found"
+  [ ! -d "$kept" ] || put_back "$kept"
+  if [ -n "$replaced" ]; then
+    git -C "$target" add -A
+    git -C "$target" reset -q --hard "$replaced" && say "The update did not finish. The builder and your files are as they were before it." >&2
+  fi
+  exit $status
+}
+trap finish EXIT
 (cd "$source_dir" && tar -cf - --exclude=./.git --exclude=./.studio --exclude='./result*' --exclude=./dist \
   --exclude=./test-output --exclude=__pycache__ .) | tar -xf - -C "$fresh" --no-same-owner --no-same-permissions
 
@@ -180,6 +192,7 @@ if [ -e "$target" ]; then
     fi
   fi
   commit "Before the update of $(date +%F)" # everything can be found back in git
+  replaced=$(git -C "$target" rev-parse HEAD)
   for item in "${mine[@]}"; do
     [ ! -e "$target/$item" ] || mv "$target/$item" "$kept/"
   done
@@ -216,6 +229,7 @@ find "$target" -path "$target/.git" -prune -o -type f \( -name '*.sh' -o -name '
 find "$target/scripts" "$target/installer/linux" -name '*.sh' -exec chmod 755 {} +
 git -C "$target" config core.fileMode true
 commit "ISO DAW Builder $(cat "$target/VERSION")"
+replaced=""
 
 # 4. A command to start it
 mkdir -p "$HOME/.local/bin"

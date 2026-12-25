@@ -150,6 +150,7 @@ Run `~/.local/bin/iso-daw-builder --check` first. If installing itself failed, i
 | The boot test is very slow | Turn on virtualisation in the PC's firmware settings, and do not set `nestedVirtualization=false` in `.wslconfig`. Until then use the quick test |
 | "Your user may not use hardware virtualisation yet" | `sudo usermod -aG kvm $USER`, then log in again (WSL: `wsl --shutdown`) |
 | Windows gets slow during a build | [Limit the memory of WSL](#limit-the-memory-of-wsl) |
+| "cp: error writing /tmp/...: No space left on device" while updating | An installer older than 1.6.3, with many plug-ins. Your files are still there. Download the zip again, or use the commands of [B](#b-ubuntu-terminal-in-wsl) |
 | The disk is full | **Maintain > Clean up** in the builder |
 | The browser stays empty | Read the last lines in the builder's own window |
 

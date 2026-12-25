@@ -4,6 +4,7 @@
   "mactahoe-(icon-theme|cursors)": "GPL-3.0-or-later",
   "selawik": "OFL-1.1",
   "rustyfiles": "MIT",
+  "twindesk.*|tdfast": "GPL-3.0-only",
   "liquid-glass-plasma-theme": "LGPL-2.1-or-later",
   "c-(dvar|ini|rbtree|shquote|utf8)": "Apache-2.0 OR LGPL-2.1-or-later",
   "docbook-xml": "DocBook licence (free to use, copy and distribute)",

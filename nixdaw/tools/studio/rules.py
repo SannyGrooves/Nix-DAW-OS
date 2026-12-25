@@ -23,6 +23,7 @@ DEFAULTS = {
     "kernel": "default",
     "desktop": "plasma",  # a settings file without a desktop is from before there was a choice
     "fileManager": "rustyfiles",
+    "twinDesk": False,
     "theme": {
         "macStyle": "off", "mode": "dark", "accent": "#0078D4", "colors": [], "font": "Inter", "fontSize": 10, "mono": "Cascadia Code", "monoSize": 10,
         "cursor": "breeze_cursors", "cursorSize": 24, "terminalOpacity": 100,
@@ -182,6 +183,7 @@ RULES = {
     "locale.keyboard": text(r"[a-z]{2,8}(:[a-z0-9_-]{1,24})?", "a layout such as us, de or us:intl"),
     "desktop": one_of("gnome", "plasma"),
     "fileManager": one_of("rustyfiles", "dolphin", "nautilus"),
+    "twinDesk": switch,
     "taskbar.pinned": names(PACKAGE, "not a program name", 12),
     "audio.server": one_of("pipewire", "jack2"),
     "audio.jackDevice": text(r"hw:[A-Za-z0-9_]{1,32}(,[0-9]{1,2})?", "a sound card such as hw:0"),

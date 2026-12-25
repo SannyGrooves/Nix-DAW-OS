@@ -61,19 +61,20 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { look: GNOME, style: "off", mode: dark }
-          - { look: MacOS WhiteSur, style: whitesur, mode: dark }
-          - { look: MacOS Tahoe, style: tahoe, mode: light }
+          - { look: GNOME with TwinDesk, style: "off", mode: dark, twindesk: true }
+          - { look: MacOS WhiteSur, style: whitesur, mode: dark, twindesk: false }
+          - { look: MacOS Tahoe, style: tahoe, mode: light, twindesk: false }
     steps:
       - uses: actions/checkout@v7
       - name: Choose the look
         run: |
-          jq '.theme += {macStyle: $style, mode: $mode}' --arg style "$STYLE" --arg mode "$MODE" profile.json >new.json
+          jq '.theme += {macStyle: $style, mode: $mode} | .twinDesk = $twindesk' --arg style "$STYLE" --arg mode "$MODE" --argjson twindesk "$TWINDESK" profile.json >new.json
           mv new.json profile.json
         working-directory: nixdaw
         env:
           STYLE: ${{ matrix.style }}
           MODE: ${{ matrix.mode }}
+          TWINDESK: ${{ matrix.twindesk }}
       - uses: cachix/install-nix-action@v32
         with:
           enable_kvm: true

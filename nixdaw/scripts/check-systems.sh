@@ -52,6 +52,23 @@ old="p.pop('fileManager', None); p['taskbar']['pinned'][0] = 'org.kde.dolphin'; 
 files old-gnome "$old" "com.rustyfiles.linux.desktop program=1 keys=1 pin=com.rustyfiles.linux"
 files old-plasma "$kde$old" "com.rustyfiles.linux.desktop program=1 keys=1 pin=com.rustyfiles.linux"
 files dolphin "$kde p['fileManager'] = 'dolphin'" "org.kde.dolphin.desktop program=0 keys=0 pin=org.kde.dolphin"
+# TwinDesk: the program, its source for the installer, its ports, and who may run its input helper.
+twindesk() { # name, system, changes to profile.json as Python, what is wanted
+  try "$1" "$2" "$3"
+  local got
+  got=$("${nix[@]}" eval --raw "path:$work/$1#nixosConfigurations.$2.config" --apply 'c:
+    let
+      on = b: if b then "1" else "0";
+      names = map (p: p.pname or p.name) c.environment.systemPackages;
+    in
+    "program=${on (builtins.elem "twindesk" names)} source=${on ((c.environment.etc."nixdaw/inputs".source.entries or { }) ? twindesk)} port=${on (builtins.elem 47800 c.networking.firewall.allowedTCPPorts)} helper=${c.security.wrappers.twindesk-linuxhelper.owner or "none"}"' 2>/dev/null)
+  [ "$got" = "$4" ] || { echo "FAILED  $1: $got"; return 1; }
+  echo "ok      $1: $got"
+}
+twindesk no-twindesk iso "pass" "program=0 source=0 port=0 helper=none"
+twindesk twindesk iso "p['twinDesk'] = True" "program=1 source=1 port=1 helper=nixos"
+twindesk twindesk-installed installed "p['twinDesk'] = True" "program=1 source=0 port=1 helper=studio"
+twindesk twindesk-plasma iso "$kde p['twinDesk'] = True" "program=1 source=1 port=1 helper=nixos"
 try live iso "pass"
 try test iso-test "pass"
 try installed installed "pass"

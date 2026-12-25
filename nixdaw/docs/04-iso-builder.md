@@ -72,6 +72,7 @@ A flake inside a git repository **only sees files that git tracks**. After addin
 | `locale.language` | `"en_US"` | `nl_NL`, `de_DE` and so on; always UTF-8 |
 | `locale.keyboard` | `"us"` | an XKB layout, with an optional variant: `"us:intl"` |
 | `fileManager` | `"rustyfiles"` | what opens folders and `Meta+E`: `rustyfiles`, `dolphin`, or on GNOME `nautilus` (Files). The desktop's own is always installed ([guide 06](06-desktop.md#file-manager)) |
+| `twinDesk` | `false` | TwinDesk: one mouse and keyboard, clipboard, files and screens for all your computers and your phone ([guide 06](06-desktop.md#twindesk)); also a tick box in the builder |
 | `taskbar.pinned` | file manager, Firefox, terminal, settings | names of `.desktop` files, left to right. The terminal, settings, files and system monitor of the other desktop are replaced by those of this one |
 | `audio.server` | `"pipewire"` | `pipewire`, or `jack2`: then only JACK programs have sound ([guide 07](07-audio.md#pipewire-or-jack2)) |
 | `audio.jackDevice` | `"hw:0"` | the ALSA device `jack2` opens |

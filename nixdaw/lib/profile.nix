@@ -42,6 +42,7 @@ let
     # rustyfiles | dolphin | nautilus: what opens folders. nautilus is GNOME's Files; on Plasma it
     # means Dolphin. The desktop's own is always installed too.
     fileManager = "rustyfiles";
+    twinDesk = false; # share mouse, keyboard, clipboard, files and screens with your other computers and phone
     taskbar.pinned = [ # .desktop names, left to right
       "com.rustyfiles.linux"
       "firefox"
@@ -179,6 +180,7 @@ assert check (matches "[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+){0,2}" p.locale.timeZone
 assert check (matches "[a-z]{2,3}_[A-Z]{2}" p.locale.language) "locale.language must look like en_US";
 assert check (matches "[a-z]{2,8}(:[a-z0-9_-]{1,24})?" p.locale.keyboard) "locale.keyboard must look like us or us:intl";
 assert check (lib.elem p.fileManager [ "rustyfiles" "dolphin" "nautilus" ]) "fileManager must be rustyfiles, dolphin or nautilus";
+assert check (bool [ "twinDesk" ]) "twinDesk must be true or false";
 assert check (allNames p.taskbar.pinned && builtins.length p.taskbar.pinned <= 12) "taskbar.pinned: at most 12 program names, such as firefox";
 assert check (lib.elem p.audio.server [ "pipewire" "jack2" ]) "audio.server must be pipewire or jack2";
 assert check (matches "hw:[A-Za-z0-9_]{1,32}(,[0-9]{1,2})?" p.audio.jackDevice) "audio.jackDevice must look like hw:0";

@@ -29,6 +29,7 @@ Not released yet. The first version that is meant for other people.
 - One installation guide for Windows 11, Ubuntu in WSL, and Linux.
 - The builder is in the repository as one small zip, ready to install: `iso-daw-builder/iso-daw-builder.zip`.
 - A maintenance menu for the builder: install or repair, update from GitHub, and delete temporary files and installers from earlier ISOs that you no longer use. It also works when the builder does not start. On Windows it is in the Start menu and in the download, on Linux it is `iso-daw-builder --menu` (builder 1.6.4).
+- TwinDesk can go into the ISO: one mouse and keyboard, clipboard, files and screens for all your computers and your phone. Tick it in the builder, on the page "Desktop". It is off unless you choose it (builder 1.7.0).
 
 ### Changed
 

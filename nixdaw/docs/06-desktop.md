@@ -156,6 +156,19 @@ What to know about RustyFiles:
 - The Start menu's **Favorites** still lists Dolphin. Right-click RustyFiles under All Applications to add it there.
 - It was tested in an emulator, **not on real hardware**.
 
+## TwinDesk
+
+[TwinDesk](https://github.com/SannyGrooves/NixOS-TwinDesk) makes one desk of your computers and your phone: one mouse and keyboard, and a shared clipboard, files and screens. It is not on the image unless you choose it: tick **TwinDesk** in the builder, on the page **Desktop**, or set `"twinDesk": true` in `profile.json`.
+
+- It is in the menu and does nothing until you open it. To start it when you sign in, turn that on in TwinDesk itself.
+- Your other devices need TwinDesk too. They find each other on the same network.
+- It opens the ports 47800 and 47802 (TCP), and 47801 and 5353 (UDP), on every network this computer is on.
+- It reads your mouse and keyboard to take them to the other computer. Only its own helper program can do that, and only you can run that helper: `nixos` on the live image, and the user you chose on an installed system.
+- The module for the "TwinDesk Camera" is loaded at every start, also when TwinDesk is closed.
+- Folder sharing through Samba and TwinDesk's terminal need services that DAW-OS does not start.
+- What it does to audio latency was not measured. Close it while you record if you hear dropouts.
+- A new version comes with a new ISO, after changing the address of `twindesk` in `nixdaw/flake.nix` and running `nix flake update twindesk`.
+
 ## Change it
 
 - **File manager, pinned apps, language, keyboard, time zone:** pages in the builder, or `fileManager`, `taskbar` and `locale` in `profile.json`.

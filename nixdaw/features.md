@@ -18,7 +18,7 @@ Not goals: a general NixOS configuration editor; writing to USB drives; hosting 
 
 | Principle | Meaning |
 |---|---|
-| Files are the truth | The tool reads and writes `profile.json` and `payload/`. It never edits `.nix` files |
+| Files are the truth | The tool reads and writes `profile.json` and `payload/`. The only `.nix` file it writes is the person's own `payload/custom.nix` |
 | Works without the tool | Every button has a command-line equivalent, shown on screen |
 | Nix validates | The tool may pre-check input, but `lib/profile.nix` has the final word |
 | Local only | Listens on `127.0.0.1`; no accounts, no telemetry |
@@ -167,6 +167,8 @@ The record file:
 | `POST /api/job/cancel` | cancel |
 | `POST /api/update` | prepare a candidate lock |
 | `GET /api/history` | builds and commits |
+| `PUT /api/custom`, `POST /api/custom/allow` | the person's own NixOS settings |
+| `POST /api/profiles/save`, `open`, `rename`, `delete` | saved profiles |
 
 ## 8. Safety
 

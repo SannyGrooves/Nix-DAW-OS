@@ -24,7 +24,7 @@ from pathlib import Path
 
 GIB = 1024 ** 3
 NIX = ["nix", "--extra-experimental-features", "nix-command flakes"]
-MINE = {"profile.json", "payload", "branding", "flake.lock"}  # what install.sh sets aside
+MINE = {"profile.json", "payload", "branding", "profiles", "flake.lock"}  # what install.sh sets aside
 WORKERS = {"install.sh", "get.sh", "studio.py", "pipeline.py"}
 
 
@@ -134,7 +134,7 @@ class Builder:
     def only_here(self, folder):
         """Files of the user in a leftover folder that the builder itself does not have (any more)."""
         found = []
-        for name in ("profile.json", "payload", "branding", ".studio/history", "dist"):
+        for name in ("profile.json", "payload", "branding", "profiles", ".studio/history", "dist"):
             place = folder / name
             for path in [place] if place.is_file() else files_in(place):
                 inside = path.relative_to(folder)
@@ -174,7 +174,7 @@ class Builder:
         """Files of the builder that were never finished."""
         for path in sorted(self.studio.glob("upload-*")):
             yield path, "upload that stopped"
-        for folder in (self.target, self.target / "payload", self.target / "payload/plugins", self.target / "payload/icons", self.target / "branding"):
+        for folder in (self.target, self.target / "payload", self.target / "payload/plugins", self.target / "payload/icons", self.target / "branding", self.target / "profiles"):
             for path in sorted(folder.glob(".studio-*")):
                 if path.is_file():
                     yield path, "file that was not finished"

@@ -49,6 +49,12 @@
     width: 100%; margin-top: 3px; padding: 7px 9px; background: #fff; border: 1px solid var(--line); border-radius: 6px;
   }
   [aria-invalid=true] { border-color: var(--bad) !important; }
+  textarea { width: 100%; margin-top: 3px; padding: 9px 11px; min-height: 300px; resize: vertical; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); font: 13px/1.5 "Cascadia Code", Consolas, monospace; tab-size: 2; }
+  .caution { border-left: 4px solid var(--warn); background: #fdf6ea; padding: 10px 14px; margin: 0 0 12px; border-radius: 0 6px 6px 0; }
+  .caution p { margin: 0 0 8px; }
+  #profileList td:last-child { white-space: nowrap; }
+  #profileList button.plain { margin-right: 12px; }
+  @media (max-width: 640px) { #profileList td:nth-child(3) { display: none; } #profileList td:last-child { white-space: normal; } }
   label.tick { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; }
   label.tick input { width: 17px; height: 17px; margin: 1px 0 0; accent-color: var(--accent); }
   label.tick strong { display: block; color: var(--ink); font-weight: 600; }
@@ -264,6 +270,7 @@
   <button type="button" data-page="files">File manager</button>
   <button type="button" data-page="windows">Windows programs</button>
   <button type="button" data-page="linux">Linux programs</button>
+  <button type="button" data-page="expert">Expert</button>
   <button type="button" data-page="maintain">Maintain</button>
   <button type="button" data-page="export">Export</button>
 </nav>
@@ -273,6 +280,12 @@
     <h2>Overview</h2>
     <div class="card"><h3>This image</h3><dl class="facts" id="facts"></dl></div>
     <div class="card" id="warningCard" hidden><h3>Needs attention</h3><ul class="warnings" id="warnings"></ul></div>
+    <div class="card">
+      <h3>Profiles</h3>
+      <p>Save these settings under a name, and make several editions side by side, such as Studio and Laptop. A profile holds settings only: pictures, programs, plug-ins and your own NixOS settings are shared by all of them.</p>
+      <div class="scroll"><table id="profileList"></table></div>
+      <div class="row" style="margin-top:10px"><label>Name<input type="text" id="profileName" maxlength="48" placeholder="Studio"></label><button type="button" id="profileSave">Save as a profile</button></div>
+    </div>
   </section>
 
   <section id="p-system" hidden>
@@ -632,6 +645,23 @@
     </div>
   </section>
 
+  <section id="p-expert" hidden>
+    <h2>Expert</h2>
+    <p class="lead">Every option of NixOS, also those that have no page here.</p>
+    <div class="card">
+      <h3>Your own NixOS settings</h3>
+      <div class="caution" id="customOthers" hidden>
+        <p><strong>These settings came with a file from someone else.</strong> They can do anything on DAW-OS, such as reading your files or opening it to the network. They are off. Read all of them before you allow them.</p>
+        <button type="button" id="customAllow">I have read them: allow them</button>
+      </div>
+      <p>For the live system and the installed one. Find the names of options on <a href="https://search.nixos.org/options" target="_blank" rel="noreferrer">search.nixos.org</a>. Do not write passwords here: everyone who has the ISO can read them.</p>
+      <label class="tick"><input type="checkbox" data-key="customModule" data-on="custom.nix"><span><strong>Use these settings</strong> When a build fails, turn this off first to see whether they are the reason.</span></label>
+      <label>custom.nix<textarea id="custom" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off"></textarea></label>
+      <p class="result bad" id="customError" hidden></p>
+      <div class="row" style="margin-top:10px"><button type="button" id="customCheck">Check settings</button><button type="button" id="customExample">Start with an example</button></div>
+    </div>
+  </section>
+
   <section id="p-maintain" hidden>
     <h2>Maintain</h2>
     <div class="card">
@@ -786,6 +816,7 @@ const page = () => document.querySelector("nav [aria-current]").dataset.page;
 
 /* ---- settings ---- */
 function read(el) {
+  if (el.dataset.on) return el.checked ? el.dataset.on : "";
   if (el.type === "checkbox") return el.checked;
   if (el.dataset.glass && Number(el.value) === glassPreset()[el.dataset.glass]) return null; // the strength's own value
   if (el.dataset.type === "int") return /^-?\d+$/.test(el.value.trim()) ? Number(el.value) : el.value;
@@ -812,18 +843,20 @@ function changes() {
   });
   return found;
 }
-const dirty = () => state && Object.keys(changes()).length > 0;
+const customChanged = () => $("custom").value !== state.custom.text;
+const dirty = () => state && (customChanged() || Object.keys(changes()).length > 0);
 function fill() {
   fillLooks();
   document.querySelectorAll("[data-key]").forEach((el) => {
     const value = get(state.profile, el.dataset.key);
-    if (el.type === "checkbox") el.checked = value; else el.value = el.type === "color" ? value.toLowerCase() : value ?? glassPreset()[el.dataset.glass];
+    if (el.type === "checkbox") el.checked = Boolean(value); else el.value = el.type === "color" ? value.toLowerCase() : value ?? glassPreset()[el.dataset.glass];
   });
   document.querySelectorAll("[data-list]").forEach((box) => { lists[box.dataset.list] = [...get(state.profile, box.dataset.list)]; drawList(box); });
   document.querySelectorAll("[data-set] input").forEach((el) => { el.checked = get(state.profile, el.closest("[data-set]").dataset.set).includes(el.value); });
   branding = { ...state.profile.branding };
   lists["theme.colors"] = [...state.profile.theme.colors];
   drawSwatches();
+  $("custom").value = state.custom.text;
 }
 function touched() {
   document.querySelectorAll("[data-when]").forEach((el) => {
@@ -833,6 +866,7 @@ function touched() {
   const frames = Number(key("audio.quantum").value), rate = Number(key("audio.rate").value);
   $("bufferTime").textContent = frames > 0 ? `One buffer lasts ${(frames / rate * 1000).toFixed(1)} ms. Smaller answers faster; larger is safer against dropouts.` : "";
   $("saved").textContent = dirty() ? "Changes not saved" : "Saved";
+  customRules();
   desktopRules();
   overview();
   preview();
@@ -861,11 +895,18 @@ function showErrors(errors) {
 }
 async function save() {
   clearErrors();
+  if (!$("custom").value.trim()) key("customModule").checked = false;
   const body = changes();
-  if (!Object.keys(body).length) return true;
+  if (!dirty()) return true;
   if (body.kernel === "realtime" && !await ask("Use the realtime kernel?", "It is compiled on this computer, which takes an hour or more.\nIt has no Intel i915 graphics driver, so a PC with Intel graphics gets a very basic screen.", "Use realtime")) return false;
   if (body.unfree === true && !await ask("Allow proprietary programs?", "You are responsible for their licences. Many do not allow you to give the ISO to other people.", "Allow")) return false;
-  const { ok, data } = await call("PUT", "/api/profile", JSON.stringify(body));
+  if (customChanged()) { // first: they can only be turned on when they are there
+    const text = $("custom").value;
+    const own = await call("PUT", "/api/custom", text);
+    if (!own.ok) { show("expert"); customWrong(problems(own.data)); $("saved").textContent = "Not saved"; return false; }
+    state.custom.text = text;
+  }
+  const { ok, data } = Object.keys(body).length ? await call("PUT", "/api/profile", JSON.stringify(body)) : { ok: true };
   if (!ok) {
     const rest = showErrors(data.errors);
     $("saved").textContent = "Not saved: check the marked fields";
@@ -880,7 +921,7 @@ async function refresh() {
   if (!ok) { message(data.errors?.connection || "Open the address that the tool printed in the terminal.", "bad"); return false; }
   state = data;
   $("version").textContent = state.builder;
-  fill(); touched(); drawApps(); drawPlugins(); drawHistory(); drawCandidate();
+  fill(); touched(); drawApps(); drawPlugins(); drawHistory(); drawCandidate(); drawProfiles();
   return true;
 }
 
@@ -939,6 +980,7 @@ function overview() {
     ["Kernel", KERNELS[p.kernel]],
     ["Performance", p.tuning.power === "maximum" ? "Maximum" : "Automatic"],
     ["Audio", `${p.audio.server === "jack2" ? "JACK 2" : "PipeWire"}, ${p.audio.quantum} frames at ${p.audio.rate} Hz`],
+    ["Own NixOS settings", p.customModule ? "On" : "Off"],
     ["Last export", built ? `${built.iso} (${when(built.when)})` : "none yet"],
     ["Its boot test", outcome],
     ["Settings", dirty() ? "changed, not saved" : "saved"],
@@ -1383,10 +1425,11 @@ async function reload() {
   }
   profile.icons = data.profile.icons;
   profile.apps = data.profile.apps; profile.plugins = data.profile.plugins; profile.branding = { ...profile.branding, ...Object.fromEntries(PICTURES.map(([k]) => [k, data.profile.branding[k]])) };
+  if (!customChanged()) $("custom").value = data.custom.text;
   state = { ...data, profile };
   for (const [k] of PICTURES) branding[k] = data.profile.branding[k];
   stamp = Date.now();
-  drawApps(); drawPlugins(); drawHistory(); drawCandidate(); touched();
+  drawApps(); drawPlugins(); drawHistory(); drawCandidate(); drawProfiles(); touched();
 }
 $("appChoose").onclick = () => $("appFile").click();
 $("appFile").onchange = async (event) => {
@@ -1401,7 +1444,7 @@ $("appFile").onchange = async (event) => {
   if (ok) $("appName").value = "";
   message(ok ? `${name} will be in the Start menu.` : problems(data), ok ? "good" : "bad");
 };
-const KINDS = { export: "Export", "before update": "Before an update", "before restore": "Before a restore", "before import": "Before loading a zip" };
+const KINDS = { export: "Export", "before update": "Before an update", "before restore": "Before a restore", "before import": "Before loading a zip", "before profile": "Before opening a profile" };
 function drawHistory() {
   $("noHistory").hidden = state.history.length > 0;
   $("history").replaceChildren(...(state.history.length ? [node("tr", {}, ...["When", "What", "Result", ""].map((t) => node("th", {}, t))),
@@ -1422,6 +1465,78 @@ function drawCandidate() {
   $("candidateText").className = "result " + (t.failed ? "bad" : t.run ? "good" : "");
   $("candidateList").textContent = c.changes.join("\n") || "No package changed its version.";
 }
+
+/* ---- profiles ---- */
+async function profileCall(what, body, done) {
+  const { ok, data } = await call("POST", `/api/profiles/${what}`, JSON.stringify(body));
+  if (ok) await (what === "open" ? refresh() : reload());
+  message(ok ? done : problems(data), ok ? "good" : "bad");
+  return ok;
+}
+function drawProfiles() {
+  const button = (text, onclick) => node("button", { type: "button", class: "plain", onclick }, text);
+  $("profileList").replaceChildren(...(state.profiles || []).map((p) => {
+    const title = node("td", {}, node("strong", {}, p.name), p.same ? " (these settings)" : "");
+    const rename = () => {
+      const field = node("input", { type: "text", maxlength: 48, "aria-label": `New name for ${p.name}` });
+      field.value = p.name;
+      const go = () => field.value.trim() === p.name ? drawProfiles() : profileCall("rename", { name: p.name, to: field.value.trim() }, "The profile has a new name.");
+      field.onkeydown = (event) => { if (event.key === "Enter") go(); if (event.key === "Escape") drawProfiles(); };
+      title.replaceChildren(field, button("Rename", go), button("Cancel", drawProfiles));
+      field.select();
+    };
+    return node("tr", {}, title,
+      node("td", {}, p.good ? `${p.title}, ${p.desktop === "gnome" ? "GNOME" : "KDE Plasma"}, kernel: ${KERNELS[p.kernel]}` : "This file cannot be read"), node("td", {}, when(p.when)),
+      node("td", {}, p.good && !p.same ? button("Open", async () => {
+        const text = "Its settings replace the current ones, which go into the history under Maintain." + (dirty() ? "\nChanges that you did not save are lost." : "");
+        if (await ask(`Open ${p.name}?`, text, "Open")) profileCall("open", { name: p.name }, `${p.name} is open.`);
+      }) : null, button("Rename", rename), button("Delete", async () => {
+        if (await ask(`Delete the profile ${p.name}?`, "The current settings do not change.", "Delete")) profileCall("delete", { name: p.name }, "The profile is deleted.");
+      })));
+  }));
+}
+$("profileSave").onclick = async () => {
+  const name = $("profileName").value.trim();
+  const there = state.profiles.find((p) => p.name.toLowerCase() === name.toLowerCase());
+  if (there && !await ask(`Replace the profile ${there.name}?`, "The current settings take its place.", "Replace")) return;
+  if (!await save()) return;
+  if (await profileCall("save", { name: there?.name || name, replace: Boolean(there) }, `Saved as ${there?.name || name}.`)) $("profileName").value = "";
+};
+
+/* ---- your own NixOS settings ---- */
+const EXAMPLE = `{ pkgs, lib, ... }:
+{
+  # A program. Find names on https://search.nixos.org/packages
+  environment.systemPackages = [ pkgs.htop ];
+
+  # An option of NixOS
+  services.flatpak.enable = true;
+
+  # Something that DAW-OS sets itself needs mkForce
+  # time.timeZone = lib.mkForce "Europe/Lisbon";
+}
+`;
+function customWrong(text) { $("customError").textContent = text; $("customError").hidden = !text; }
+function customRules() {
+  const empty = !$("custom").value.trim();
+  $("customOthers").hidden = !state.custom.fromOthers;
+  $("customAllow").disabled = customChanged();
+  key("customModule").disabled = empty || state.custom.fromOthers;
+  $("customExample").hidden = !empty;
+}
+$("custom").addEventListener("input", () => customWrong(""));
+$("customExample").onclick = () => { $("custom").value = EXAMPLE; key("customModule").checked = true; touched(); $("custom").focus(); };
+$("customAllow").onclick = async () => {
+  if (!await ask("Allow the settings of someone else?", "They can do anything on DAW-OS. Allow them only when you understand every line. You still have to turn them on.", "Allow")) return;
+  const { ok, data } = await call("POST", "/api/custom/allow", JSON.stringify({ sha256: state.custom.sha256 }));
+  await reload();
+  message(ok ? "Allowed. Turn them on when you want to use them." : problems(data), ok ? "good" : "bad");
+};
+$("customCheck").onclick = () => {
+  if (!key("customModule").checked) return message("These settings are off, so there is nothing to check.", "bad");
+  customWrong("");
+  start("/api/check");
+};
 
 /* ---- preview pictures ---- */
 /* The built-in artwork, the same drawing as pkgs/branding. */
@@ -1502,7 +1617,7 @@ const STEPS = {
 const TITLES = { export: "Export", update: "Update", preview: "Preview", check: "Check", clean: "Clean up", keep: "Keep the update", discard: "Discard the update" };
 let polling = 0, last = {}, job = null;
 function placeJob() {
-  const mine = { export: ["export"], check: ["export"], preview: ["export"], update: ["maintain"], clean: ["maintain"], keep: ["maintain"], discard: ["maintain"] };
+  const mine = { export: ["export"], check: ["export", "expert"], preview: ["export"], update: ["maintain"], clean: ["maintain"], keep: ["maintain"], discard: ["maintain"] };
   $("jobCard").hidden = !job?.kind || !(mine[job.kind].includes(page()) || (job.running && page() === "overview"));
 }
 function showProgress(now) {
@@ -1552,6 +1667,7 @@ function showJob() {
   else if (job.kind === "clean") { text = `${size(r.freed)} freed, ${r.isos.length} old ISO file${r.isos.length === 1 ? "" : "s"} removed.`; tone = "good"; }
   else if (job.kind === "keep") { text = "The update is part of your project now. The earlier versions are in the history."; tone = "good"; }
   else if (job.kind === "discard") { text = "The update is gone. Your project did not change."; }
+  if (o.field === "customModule" && !running) { customWrong(text); text = "Your own NixOS settings have a mistake. The page Expert says which one."; }
   $("result").textContent = text;
   $("result").className = `result ${tone}`;
   const parts = !running && r?.largest || [];
@@ -1696,7 +1812,7 @@ key("fileManager").addEventListener("change", (event) => {
   drawList(document.querySelector('[data-list="taskbar.pinned"]'));
   touched();
 });
-$("settings").addEventListener("input", (event) => { if (event.target.dataset.key || event.target.closest("[data-set]")) touched(); });
+$("settings").addEventListener("input", (event) => { if (event.target.dataset.key || event.target === $("custom") || event.target.closest("[data-set]")) touched(); });
 window.addEventListener("beforeunload", (event) => { if (dirty() || sending) event.preventDefault(); });
 
 (async function () {

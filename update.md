@@ -12,7 +12,7 @@ Change this table in the same commit as the work.
 |:-:|---|:-:|:-:|:-:|---|
 | [0](#phase-0-safety-net) | A safety net: proof that a new setting changes nothing until you use it | – | S | – | **done** |
 | [1](#phase-1-quick-settings) | Quick settings: Zen kernel, menu time, smaller image, Flatpak, date formats | 1.8.0 | M | 0 | **done** in an emulator |
-| [2](#phase-2-your-own-nixos-settings-and-profiles) | A field for your own NixOS settings, and several profiles | 1.9.0 | M | 0 | open |
+| [2](#phase-2-your-own-nixos-settings-and-profiles) | A field for your own NixOS settings, and several profiles | 1.9.0 | M | 0 | **done** in an emulator |
 | [3](#phase-3-several-start-entries-on-one-iso) | Several start entries on one ISO | 1.10.0 | M | 1 | open |
 | [4](#phase-4-sound-card-and-music-software) | Settings for your sound card, music software in bundles | 1.11.0 | L | 1 | open |
 | [5](#phase-5-windows-programs-and-desktop) | Larger Windows programs, more desktop and language choices | 1.12.0 | L | 1 | open |

@@ -88,7 +88,7 @@ if ! command -v nix >/dev/null; then
 fi
 
 # 3. The project
-mine=(profile.json payload branding)
+mine=(profile.json payload branding profiles)
 newer_lock() { # the lock with the newest packages wins
   python3 - "$1" "$2" <<'PY'
 import json, sys
@@ -115,6 +115,11 @@ from_copy() { # to this file, when there is a copy and you want it
   [ -n "$copy" ] && python3 -m json.tool "$copy" >/dev/null 2>&1 || return 1
   agree "Your settings are gone, but there is a copy of $(basename "$copy" .json). Use it?" || return 1
   cp "$copy" "$1"
+  local place; place=$(dirname "$1")
+  if [ -f "$copies/custom.nix" ] && [ ! -e "$place/payload/custom.nix" ]; then
+    mkdir -p "$place/payload" && cp "$copies/custom.nix" "$place/payload/custom.nix"
+  fi
+  [ ! -d "$copies/profiles" ] || [ -e "$place/profiles" ] || cp -r "$copies/profiles" "$place/profiles"
   say "The copy of your settings is used. Added programs, plug-ins and pictures are not in it: when the builder says that one is missing, add it again."
 }
 

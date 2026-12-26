@@ -47,9 +47,10 @@ HEAVY = {
 
 
 class Failed(Exception):
-    def __init__(self, message, code=1):
+    def __init__(self, message, code=1, field=None):
         super().__init__(message)
         self.code = code
+        self.field = field  # the setting that is wrong, when that is known
 
 
 def tell(**message):
@@ -69,12 +70,35 @@ def output(argv, **options):
     done = subprocess.run(argv, capture_output=True, text=True, **options)
     if done.returncode != 0:
         print(done.stderr.strip(), flush=True)
-        raise Failed(explain(done.stderr))
+        raise failed(done.stderr)
     return done.stdout.strip()
+
+
+def in_custom(text):
+    """What NixOS says about a mistake in payload/custom.nix, without its long paths. None when it is about something else."""
+    found = re.split(r"^\s*error:", text or "", flags=re.M)[-1]
+    if not re.search(r"/payload/custom\.nix\b", found):
+        return None
+    place = re.search(r"\n\s*at \S*/payload/custom\.nix:(\d+):\d+:", found)
+    if place:  # then Nix quotes the line itself, but only a few characters of it are of use here
+        hint = re.search(r"^\s*(Did you mean [^\n]+)", found, re.M)
+        return f"Line {place[1]}: {found[:place.start()].strip()}." + (f" {hint[1]}" if hint else "")
+    if "does not exist" in found:  # what the option was set to does not help
+        found = re.sub(r" Definition values:.*?(?=\n\s*\n|\Z)", "", found, flags=re.S)
+    found = re.sub(r"[`'\"]?/nix/store/[a-z0-9]{32}-source/(?:payload/)?([^\s'`\"]+)[`'\"]?", r"\1", found)
+    return re.sub(r"\n\s*\n", "\n", "\n".join(line.strip() for line in found.strip().splitlines()))[:1500]
+
+
+def failed(text):
+    own = in_custom(text)
+    return Failed("Your own NixOS settings have a mistake. " + own, field="customModule") if own else Failed(explain(text))
 
 
 def explain(text):
     """A plain sentence for the messages Nix gives most."""
+    refused = re.search(r"Failed assertions:\s*\n((?:.*\n?)+)", text or "")
+    if refused:
+        return "NixOS does not accept this combination: " + " ".join(refused[1].split())[:600]
     for pattern, answer in (
         (r"profile\.json: no package named ([^\s'\"]+)", r"There is no package named \1. Search for the right name under Linux programs."),
         (r"profile\.json: ([^\n]+)", r"\1."),
@@ -191,7 +215,7 @@ def preview(project):
     done = subprocess.run([*NIX, "build", ".#iso", "--dry-run", "--no-link"], cwd=project, capture_output=True, text=True)
     if done.returncode != 0:
         print(done.stderr, flush=True)
-        raise Failed(explain(done.stderr))
+        raise failed(done.stderr)
     result = read_dry_run(done.stderr)
     result["free"] = free("/nix/store")
     print(f"To download: {result['download']} ({result['unpacked']} unpacked). To build here: {result['build']} small parts.")
@@ -214,7 +238,7 @@ def build(project, target="iso", link="result-iso"):
         if now:
             tell(progress={"step": "build", **now})
     if process.wait() != 0:
-        raise Failed(explain("".join(tail)))
+        raise failed("".join(tail))
     found = sorted((project / link / "iso").glob("*.iso"))
     if len(found) != 1:
         raise Failed("The build ended, but there is no ISO in it.")
@@ -350,7 +374,7 @@ def export(project, out, test, override, replace):
         export_steps(project, out, test, override, replace)
     except Failed as problem:
         old = earlier(out / iso_name(project)) if problem.code != EXISTS else None
-        raise Failed(f"{problem} {old}, without your changes." if old else str(problem), problem.code) from problem
+        raise Failed(f"{problem} {old}, without your changes." if old else str(problem), problem.code, problem.field) from problem
 
 
 def refuse_existing(target, replace):
@@ -407,7 +431,7 @@ def update(project, test):
         shutil.rmtree(folder)
     step("lock", "running")
     shutil.copytree(project, folder, symlinks=True, ignore=shutil.ignore_patterns(
-        ".studio", ".git", "plugins", "result*", "dist", "test-output", "__pycache__", "*.iso"))
+        ".studio", ".git", "plugins", "profiles", "result*", "dist", "test-output", "__pycache__", "*.iso"))
     if run([*NIX, "flake", "update", "--flake", f"path:{folder}"]) != 0:
         raise Failed("Nix could not look for newer packages. Check the internet connection.")
     before, after = packages.locked(project), packages.locked(folder)
@@ -514,7 +538,7 @@ def main():
         elif args.command == "clean":
             clean(project, args.keep, args.yes)
     except Failed as error:
-        tell(error=str(error))
+        tell(error=str(error), **({"field": error.field} if error.field else {}))
         print(str(error), file=sys.stderr, flush=True)
         return error.code
     return 0

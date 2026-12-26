@@ -50,6 +50,7 @@ DEFAULTS = {
     "iso": {"compression": "release", "manuals": True, "rescueTools": True},
     "storage": {"filesystems": ["cifs", "f2fs", "ntfs", "xfs", "zfs"]},
     "extras": {"flatpak": False, "appimage": False},
+    "customModule": "",
 }
 
 
@@ -237,6 +238,7 @@ RULES = {
     "storage.filesystems": some_of("cifs", "exfat", "f2fs", "ntfs", "xfs", "zfs"),
     "extras.flatpak": switch,
     "extras.appimage": switch,
+    "customModule": one_of("", "custom.nix"),
 }
 
 
@@ -292,5 +294,5 @@ def complete(profile):
     chosen = names.get(str(done["fileManager"]))
     if chosen and chosen not in pins:
         named = [chosen if pin in names.values() else pin for pin in pins]
-        done["taskbar"]["pinned"] = list(dict.fromkeys(named))
+        done["taskbar"] = {**done["taskbar"], "pinned": list(dict.fromkeys(named))}
     return done

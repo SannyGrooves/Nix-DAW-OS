@@ -32,10 +32,12 @@ sys.path.append(str(HERE.parents[1] / "pkgs" / "plugin-installer"))
 import kinds  # noqa: E402  the same look at installers as on DAW-OS itself
 sys.path.insert(0, str(HERE))
 import builder  # noqa: E402
+import custom  # noqa: E402
 import history  # noqa: E402
 import icons  # noqa: E402
 import packages  # noqa: E402
 import pipeline  # noqa: E402
+import profiles  # noqa: E402
 import rules  # noqa: E402
 import share  # noqa: E402
 from rules import Refused  # noqa: E402
@@ -114,6 +116,8 @@ class Project:
             data = rules.merge(json.loads(self.profile.read_text()), changes)
             errors.update({field(path): message for path, message in rules.validate(data).items()})
             zone = data.get("locale", {}).get("timeZone")
+            if changes.get("customModule") and "customModule" not in errors and custom.problem(self.root):
+                errors["customModule"] = custom.problem(self.root)
             if zone and "locale" in changes and "locale.timeZone" not in errors and ZONES and zone not in ZONES:
                 errors["locale.timeZone"] = "there is no such time zone"
             if errors:
@@ -287,6 +291,24 @@ class Project:
             plugins = json.loads(self.profile.read_text()).get("plugins", [])
             self._write({**share.unpack(self.root, source, sniff), **({"plugins": plugins} if plugins else {})})
 
+    def set_custom(self, data):
+        """Your own NixOS settings. Without a text they are off."""
+        text = custom.checked(data)
+        with self.lock:
+            custom.write(self.root, text)
+            profile = json.loads(self.profile.read_text())
+            if not text.strip() and profile.get("customModule"):
+                profile["customModule"] = ""
+            self._write(profile)
+
+    def allow_custom(self, seen):
+        with self.lock:
+            custom.allow(self.root, seen)
+
+    def use_profile(self, name):
+        with self.lock:
+            self._write(profiles.use(self.root, name))
+
     def warnings(self):
         profile = json.loads(self.profile.read_text())
         listed = {app["file"] for app in profile.get("apps", [])}
@@ -296,6 +318,10 @@ class Project:
         found += [f"{name} is in payload/ but not in the list, so it is not on the image." for name in sorted(there - listed)]
         if profile.get("icons", {}).get("set") == "import" and not self.icon_file("import").is_file():
             found.append("The imported icons are missing. Import the zip again, or choose another set.")
+        if profile.get("customModule") and not custom.path(self.root).is_file():
+            found.append("Your own NixOS settings are on, but the file payload/custom.nix is missing. Write them again, or turn them off.")
+        if custom.from_others(self.root):
+            found.append("The own NixOS settings of someone else came with a settings file. They are off until you read and allow them, on the page Expert.")
         plugins = self.plugins()
         found += [f"The plug-in installer {p['file']} is missing. Add it again or remove it from the list." for p in plugins if not p["present"]]
         if plugins and profile.get("windows", {}).get("enable") is False:
@@ -549,6 +575,8 @@ class Handler(BaseHTTPRequestHandler):
             "release": {**packages.locked(project.root)},
             "warnings": project.warnings(),
             "history": project_history[:100],
+            "custom": custom.state(project.root),
+            "profiles": profiles.entries(project.root),
             "candidate": json.loads(candidate.read_text()) if candidate.is_file() else None,
             "packages": {"state": self.server.index.state(), "error": self.server.index.error},
             "zones": sorted(ZONES),
@@ -633,6 +661,28 @@ class Handler(BaseHTTPRequestHandler):
                     return self.answer(409, busy)
                 asked = json.loads(data)
                 project.change_plugins(asked.get("files"), asked.get("set"))
+                return self.answer(200, {})
+            if path == "/api/custom" and method == "PUT" or path == "/api/custom/allow" and method == "POST" or path.startswith("/api/profiles/") and method == "POST":
+                if job.running():
+                    return self.answer(409, busy)
+                if method == "PUT":
+                    project.set_custom(data)
+                    return self.answer(200, {})
+                asked = json.loads(data)
+                name = asked.get("name")
+                if path == "/api/custom/allow":
+                    project.allow_custom(asked.get("sha256"))
+                elif path == "/api/profiles/save":
+                    profiles.save(project.root, name, asked.get("replace"))
+                elif path == "/api/profiles/open":
+                    project.use_profile(name)
+                elif path == "/api/profiles/rename":
+                    profiles.rename(project.root, name, asked.get("to"))
+                elif path == "/api/profiles/delete":
+                    profiles.remove(project.root, name)
+                else:
+                    return self.answer(404, {})
+                builder.keep_copy(project.root)
                 return self.answer(200, {})
             if method == "POST" and path == "/api/restore":
                 if job.running():

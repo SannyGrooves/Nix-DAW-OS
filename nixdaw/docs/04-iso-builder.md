@@ -107,6 +107,7 @@ A flake inside a git repository **only sees files that git tracks**. After addin
 | `storage.filesystems` | `["cifs","f2fs","ntfs","xfs","zfs"]` | disks the live system has tools for, next to ext4, Btrfs and FAT. Also possible: `exfat`. ZFS only works with the `default` kernel |
 | `extras.flatpak` | `false` | Flatpak, with Flathub as its shop. DAW-OS adds Flathub at the first start with internet |
 | `extras.appimage` | `false` | AppImage files start with a double click |
+| `customModule` | `""` | `custom.nix`: also use your own NixOS settings, from `payload/custom.nix`. [More](#your-own-nixos-settings) |
 
 A misspelled key stops the build with a message naming it.
 
@@ -128,7 +129,7 @@ The files are in `payload/plugins/`, which git ignores, so they are never pushed
 
 **Add a Linux program.** Add its name to `packages`. Search names at <https://search.nixos.org/packages>.
 
-**Change something the profile cannot.** Edit the matching module:
+**Change something the profile cannot.** Write it in your [own NixOS settings](#your-own-nixos-settings). An update of the builder keeps those. To change DAW-OS itself, edit the matching module:
 
 | Module | Owns |
 |---|---|
@@ -148,6 +149,30 @@ The files are in `payload/plugins/`, which git ignores, so they are never pushed
 | `pkgs/daw-os-install/` | the installer that puts the system on a disk |
 
 `hosts/iso.nix` turns off screen locking and blanking for the live session, because its user has no password. It also turns off the Xen guest agent the base ISO enables, which failed at every boot on other machines.
+
+## Your own NixOS settings
+
+The page **Expert** has a field for `payload/custom.nix`. It is an ordinary NixOS module, so every option on <https://search.nixos.org/options> works, on the live system and on the installed one:
+
+```nix
+{ pkgs, lib, ... }:
+{
+  environment.systemPackages = [ pkgs.htop ];
+  time.timeZone = lib.mkForce "Europe/Lisbon"; # DAW-OS sets this itself, so it needs mkForce
+}
+```
+
+**Check settings** asks NixOS whether it accepts them, and shows its answer under the field. When a build fails, turn **Use these settings** off first, to see whether they are the reason.
+
+- Everyone who has the ISO can read this file. Write no passwords or keys in it.
+- A settings zip holds the file when it is on. When you load a zip, its `custom.nix` stays off until you have read it and pressed **I have read them: allow them**. Such a file can do anything on DAW-OS.
+- A line `# check: COMMAND` is a test of your own. The full start test runs that command on the started ISO, and it has to succeed: `# check: command -v htop`.
+
+## Profiles
+
+On the page **Overview** you save the current settings under a name, and open, rename or delete what you saved. The files are `profiles/NAME.json`.
+
+A profile holds settings only. Pictures, programs, plug-in installers and `custom.nix` are shared by all profiles; whether `custom.nix` is used is a setting, so that can differ. The profiles stay on your computer: they do not go on the ISO, in a settings zip or to GitHub. When you open one, the settings of that moment go into the history under **Maintain**.
 
 ## Size and time seen while writing this
 

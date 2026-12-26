@@ -167,6 +167,10 @@ fi
 try small-installed installed "p['boot'] = dict(splash=False, messages=True); p['extras'] = dict(flatpak=True, appimage=True); p['locale']['formats'] = 'nl_NL'"
 try uncompressed iso "p['iso']['compression'] = 'none'; p['boot'] = dict(splashTheme='spinner')"
 
+own="p['customModule'] = 'custom.nix'; open(path.replace('profile.json', 'payload/custom.nix'), 'w').write('{ pkgs, ... }: { environment.systemPackages = [ pkgs.htop ]; }')"
+try own iso "$own"
+try own-installed installed "$own"
+
 # lib/profile.nix and tools/studio/rules.py each have a list of defaults. They must be the same.
 if wanted defaults; then
   echo '{}' >"$work/empty.json"

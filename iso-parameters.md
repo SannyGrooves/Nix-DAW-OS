@@ -2,7 +2,7 @@
 
 What can be set when building a NixOS or Linux ISO, what each setting gives you, and which ones are worth adding to the ISO DAW Builder.
 
-Written 26 December 2026 for ISO DAW Builder 1.7.1 (column "Now": 1.8.0) and the NixOS release that this project pins (26.11, `1fbe61b5b277`). NixOS has 26,323 options in that release. This file lists the ones that matter for an image. All of them can be searched at <https://search.nixos.org/options>.
+Written 26 December 2026 for ISO DAW Builder 1.7.1 (column "Now": 1.9.0) and the NixOS release that this project pins (26.11, `1fbe61b5b277`). NixOS has 26,323 options in that release. This file lists the ones that matter for an image. All of them can be searched at <https://search.nixos.org/options>.
 
 ## The short version
 
@@ -13,7 +13,7 @@ The builder already covers branding, desktop, theme, audio basics, Windows progr
 | # | Feature | Why |
 |---|---|---|
 | 1 | **Several start entries on one ISO**: standard, realtime kernel, safe graphics | NixOS builds this in (`specialisation`). One stick can then start on difficult computers and compare kernels |
-| 2 | **A field for your own NixOS settings** | Puts every NixOS option within reach, without waiting for a page in the builder ([section 15](#15-testing-records-and-maintenance)) |
+| 2 | **A field for your own NixOS settings**. *Done in 1.9.0* | Puts every NixOS option within reach, without waiting for a page in the builder ([section 15](#15-testing-records-and-maintenance)) |
 | 3 | **Zen kernel** as a fourth kernel. *Done in 1.8.0* | Full preemption and a 1000 Hz timer, ready built, so nothing to compile |
 | 4 | **Sound-card settings**: headroom, period size, no suspend, Pro Audio | Fixes crackles and wake-up clicks for one card without touching the rest |
 | 5 | **Graphics driver choice**, with NVIDIA | NVIDIA's own driver is not in the image now |
@@ -468,8 +468,8 @@ These build from a normal system, not from the live one: `hosts/iso.nix` cannot 
 | What changed since the last ISO | `nix store diff-closures`, `nvd` | on update | – |
 | Signature | SSH key; `minisign` or `cosign` are others | in releases | – |
 | Forced checks | `assertions`, as in `lib/profile.nix` | yes | – |
-| Several profiles side by side | One `profile.json` per edition | no | **1** `profiles/<name>.json` |
-| Your own NixOS module | A file `custom.nix` that is read last | no | **1** `customModule`: every option of NixOS without waiting for the builder |
+| Several profiles side by side | One `profile.json` per edition | yes (1.9.0) | – ; `profiles/<name>.json` |
+| Your own NixOS module | A file `payload/custom.nix`: every option of NixOS without waiting for the builder | yes (1.9.0) | – ; `customModule` |
 
 The last one matters most for experts: with one text field in the builder, all 26,323 options are within reach, and the builder needs a page only for the common ones.
 

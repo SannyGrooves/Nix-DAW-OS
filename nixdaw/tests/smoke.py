@@ -515,7 +515,7 @@ def check_gnome(sh, check, theme):
     wanted = [name, f"MacTahoe-{mode.lower()}", "MacTahoe-cursors", name]
     check("the MacOSStyle theme is on", re.findall(r"'([^']*)'", out) == wanted, " ".join(out.split()))
     share = "/run/current-system/sw/share"
-    status, _ = sh(f"test -s {share}/themes/{name}/gnome-shell/gnome-shell.css -a -s {share}/themes/{name}/gtk-3.0/gtk.css "
+    status, _ = sh("test -s {share}/themes/{name}/gnome-shell/gnome-shell.css -a -s {share}/themes/{name}/gtk-3.0/gtk.css "
                    f"-a -s {share}/icons/{wanted[1]}/index.theme -a -d {share}/icons/{wanted[2]}/cursors")
     check("its files are on the system", status == 0)
     status, _ = sh("css=$(sed -n 's|.*file://\\([^\"]*\\).*|\\1|p' ~/.config/gtk-4.0/gtk.css); test -s \"$css\"")
@@ -588,6 +588,17 @@ def check_twindesk(sh, check, qmp, out_dir, slow, wanted):
     status, out = sh("kill $(systemctl --user show -P MainPID twindesk-test); for i in $(seq 1 20); do systemctl --user is-active -q twindesk-test || break; sleep 1; done; ! systemctl --user is-active twindesk-test", 60)
     check("TwinDesk quits when it is asked to", status == 0, out.strip())
     sh("systemctl --user stop twindesk-test; rm -rf ~/.config/MacShare")
+
+
+def check_custom(sh, check, path):
+    """The person's own NixOS settings. A line "# check: COMMAND" in them is run on the started system."""
+    here = os.path.dirname(os.path.abspath(path)) if path else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+    with open(os.path.join(here, "payload", "custom.nix")) as f:
+        commands = re.findall(r"^\s*# check: (.+)$", f.read(), re.M)
+    check("your own NixOS settings are on the image", sh("test -s /etc/nixdaw/flake/payload/custom.nix")[0] == 0)
+    for command in commands[:20]:
+        status, out = sh(command)
+        check(f"your own check: {command[:60]}", status == 0, " ".join(out.split())[-200:])
 
 
 def load_profile(path=None):
@@ -751,6 +762,8 @@ def main():
 
         check_programs(sh, check, profile)
         check_choices(sh, check, profile)
+        if profile["customModule"]:
+            check_custom(sh, check, args.profile)
 
         status, out = sh("ls /etc/nixdaw/apps 2>/dev/null")
         if args.quick:

@@ -16,6 +16,7 @@ import zipfile
 from pathlib import Path
 
 import test_studio  # noqa: F401  (puts the tool on the path)
+import custom
 import history
 import packages
 import rules
@@ -71,6 +72,7 @@ class Rules(unittest.TestCase):
             ("boot.timeout", 0), ("boot.splashTheme", "../x"), ("boot.memtest", "on"), ("branding.menuPrefix", "a\nb"), ("branding.edition", "'x"),
             ("iso.manuals", 1), ("iso.rescueTools", None), ("storage.filesystems", ["btrfs"]), ("storage.filesystems", ["zfs", "zfs"]),
             ("extras.flatpak", "yes"), ("extras.appimage", 0), ("locale.formats", "nl"), ("audio.minQuantum", 8), ("audio.maxQuantum", 9000),
+            ("customModule", "../x.nix"), ("customModule", True),
         ]:
             section, _, key = path.partition(".")
             profile = rules.merge(rules.DEFAULTS, {section: {key: wrong}} if key else {section: wrong})
@@ -348,6 +350,95 @@ class Tool(unittest.TestCase):
         self.assertEqual((self.saved()["audio"]["quantum"], self.saved()["apps"][0]["file"]), (256, "synth.exe"))
         self.assertEqual((self.root / "payload/synth.exe").read_bytes(), EXE)
         self.assertEqual(history.entries(self.root)[0]["kind"], "before import")
+
+    def test_own_nixos_settings_are_saved_and_need_a_text_before_they_are_on(self):
+        on = {"customModule": "custom.nix"}
+        self.assertIn("customModule", self.ask("PUT", "/api/profile", on)[1]["errors"])
+        self.assertEqual(self.ask("PUT", "/api/custom", b"{ }\r\n")[0], 200)
+        self.assertEqual((self.root / "payload/custom.nix").read_bytes(), b"{ }\n")
+        self.assertEqual(self.ask("PUT", "/api/profile", on)[0], 200)
+        self.assertEqual(self.ask("GET", "/api/state")[1]["custom"]["text"], "{ }\n")
+        for wrong in (b"\0", b"\xff\xfe", b"#" * 200_001):
+            self.assertEqual(self.ask("PUT", "/api/custom", wrong)[0], 400)
+        (self.root / "payload/custom.nix").unlink()
+        self.assertIn("custom.nix is missing", " ".join(self.ask("GET", "/api/state")[1]["warnings"]))
+        self.ask("PUT", "/api/custom", b"{ }")
+        self.assertEqual(self.ask("PUT", "/api/custom", b" \n")[0], 200)
+        self.assertEqual((self.saved()["customModule"], (self.root / "payload/custom.nix").exists()), ("", False))
+
+    def test_own_nixos_settings_of_someone_else_stay_off_until_they_are_allowed(self):
+        on = {"customModule": "custom.nix"}
+        self.ask("PUT", "/api/custom", b"{ theirs = 1; }")
+        self.ask("PUT", "/api/profile", on)
+        self.ask("POST", "/api/profiles/save", {"name": "With"})
+        packed = self.ask("GET", "/api/settings.zip")[1]
+        self.ask("PUT", "/api/custom", b"{ mine = 1; }")
+        self.assertEqual(self.ask("POST", "/api/import", packed)[0], 200)
+
+        def shown():
+            return self.ask("GET", "/api/state")[1]["custom"]
+        self.assertEqual((self.saved()["customModule"], shown()["text"], shown()["fromOthers"]), ("", "{ theirs = 1; }\n", True))
+        # Not by turning it on, not by opening a profile that had it on, and not by a small change.
+        self.assertIn("someone else", self.ask("PUT", "/api/profile", on)[1]["errors"]["customModule"])
+        self.assertEqual(self.ask("POST", "/api/profiles/open", {"name": "With"})[0], 200)
+        self.assertEqual(self.saved()["customModule"], "")
+        read = shown()["sha256"]
+        self.ask("PUT", "/api/custom", b"{ theirs = 2; }")
+        self.assertTrue(shown()["fromOthers"])
+        # Only the text that was on the page can be allowed.
+        self.assertEqual(self.ask("POST", "/api/custom/allow", {"sha256": read})[0], 400)
+        self.assertEqual(self.ask("POST", "/api/custom/allow", {"sha256": shown()["sha256"]})[0], 200)
+        self.assertEqual(self.ask("PUT", "/api/profile", on)[0], 200)
+        # What was replaced is in the history, with its text.
+        before = next(e for e in history.entries(self.root) if e["kind"] == "before import")
+        self.assertEqual(self.ask("POST", "/api/restore", {"id": before["id"]})[0], 200)
+        self.assertEqual((shown()["text"], self.saved()["customModule"], shown()["fromOthers"]), ("{ mine = 1; }\n", "custom.nix", False))
+
+    def test_a_zip_that_wants_own_settings_must_hold_them(self):
+        self.ask("PUT", "/api/custom", b"{ }")
+        for files in ({}, {"payload/custom.nix": b"\0"}, {"payload/custom.nix": b"#" * 200_001}, {"payload/other.nix": b"{ }"}):
+            data = io.BytesIO()
+            with zipfile.ZipFile(data, "w") as archive:
+                archive.writestr("profile.json", json.dumps({**test_studio.PROFILE, "customModule": "custom.nix"}))
+                for name, content in files.items():
+                    archive.writestr(name, content)
+            self.assertEqual(self.ask("POST", "/api/import", data.getvalue())[0], 400)
+        self.assertEqual(custom.state(self.root)["text"], "{ }\n")
+        self.assertFalse(custom.from_others(self.root))
+
+    def test_profiles_are_saved_opened_renamed_and_deleted(self):
+        def do(what, code=200, **body):
+            answer = self.ask("POST", f"/api/profiles/{what}", body)
+            self.assertEqual(answer[0], code, answer)
+        do("save", name="Studio")
+        self.ask("PUT", "/api/profile", {"kernel": "zen", "audio": {"quantum": 512}})
+        do("save", name="Laptop 2")
+        found = {p["name"]: p["same"] for p in self.ask("GET", "/api/state")[1]["profiles"]}
+        self.assertEqual(found, {"Laptop 2": True, "Studio": False})
+        # Programs and pictures belong to all profiles.
+        self.ask("POST", "/api/payload", EXE, name="My Synth", file="synth.exe")
+        self.ask("POST", "/api/asset/logo", test_studio.PNG)
+        do("open", name="Studio")
+        now = self.saved()
+        self.assertEqual((now["kernel"], now["audio"]["quantum"], now["apps"][0]["file"], now["branding"]["logo"]), ("default", 256, "synth.exe", "logo.png"))
+        self.assertEqual(history.entries(self.root)[0]["kind"], "before profile")
+        self.assertNotIn("apps", json.loads((self.root / "profiles/Studio.json").read_text()))
+        do("save", 400, name="studio")
+        do("save", name="Studio", replace=True)
+        do("rename", 400, name="Studio", to="laptop 2")
+        do("rename", name="Studio", to="studio")
+        do("delete", name="Laptop 2")
+        self.assertEqual([p.name for p in (self.root / "profiles").iterdir()], ["studio.json"])
+        for name in ("../profile", "a/b", "", ".x", "x.", "x" * 49, None, 3, "gone"):
+            do("open", 400, name=name)
+            do("delete", 400, name=name)
+            do("rename", 400, name="studio", to=name) if name != "gone" else None
+            do("save", 400, name=name) if name != "gone" else None
+        (self.root / "profiles/studio.json").write_text('{"audio": {"quantum": 1}}')
+        before = self.saved()
+        do("open", 400, name="studio")
+        self.assertEqual(self.saved(), before)
+        self.assertFalse(self.ask("GET", "/api/state")[1]["profiles"][0]["good"])
 
     def test_harmful_or_broken_zips_change_nothing(self):
         def packed(**files):

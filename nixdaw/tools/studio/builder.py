@@ -3,6 +3,7 @@
 An old builder makes good ISOs, but without what came later. Nothing else would tell you.
 """
 import datetime
+import json
 import re
 import shutil
 import threading
@@ -31,9 +32,14 @@ def keep_copy(root, home=None):
         part = folder / "part"
         shutil.copyfile(Path(root) / "profile.json", part)
         part.replace(folder / f"{datetime.date.today()}.json")
+        # The newest of these two. What is gone from the builder stays here.
+        if json.loads((Path(root) / "profile.json").read_text()).get("customModule"):
+            shutil.copyfile(Path(root) / "payload/custom.nix", folder / "custom.nix")
+        if (Path(root) / "profiles").is_dir():
+            shutil.copytree(Path(root) / "profiles", folder / "profiles", dirs_exist_ok=True, ignore=shutil.ignore_patterns(".*"))
         for old in sorted(folder.glob("*.json"))[:-10]:
             old.unlink()
-    except OSError:
+    except (OSError, ValueError, shutil.Error):
         pass  # a copy that fails must not stop you from saving
 
 

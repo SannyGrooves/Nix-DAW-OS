@@ -185,6 +185,28 @@ class Pipeline(unittest.TestCase):
         self.assertIn("There is no package named nope", self.text)
         self.assertEqual(self.exported(), [])
 
+    def test_a_mistake_in_your_own_settings_is_said_without_the_long_paths(self):
+        # What Nix 2.31 and NixOS 26.11 print, shortened.
+        file = "/nix/store/" + "d" * 32 + "-source/payload/custom.nix"
+        start = "error:\n       … while calling the 'seq' builtin\n\n       (stack trace truncated)\n\n       error: "
+        for said, wanted in (
+            (f"The option `services.flatpack' does not exist. Definition values:\n       - In `{file}':\n           {{\n             enable = true;\n           }}\n\n       Did you mean `services.flatpak'?",
+             "The option `services.flatpack' does not exist.\nDid you mean `services.flatpak'?"),
+            (f"A definition for option `services.flatpak.enable' is not of type `boolean'. Definition values:\n       - In `{file}': \"yes\"",
+             "A definition for option `services.flatpak.enable' is not of type `boolean'. Definition values:\n- In custom.nix: \"yes\""),
+            (f"syntax error, unexpected '}}', expecting ';'\n       at {file}:3:34:\n            3| {{ a = true }}\n             |      ^\n",
+             "Line 3: syntax error, unexpected '}', expecting ';'."),
+            (f"attribute 'helo' missing\n       at {file}:1:49:\n            1| pkgs.helo\n             | ^\n            2|\n       Did you mean one of halo or hello?",
+             "Line 1: attribute 'helo' missing. Did you mean one of halo or hello?"),
+        ):
+            self.assertEqual(pipeline.in_custom(start + said), wanted)
+            self.assertEqual(pipeline.failed(start + said).field, "customModule")
+        # It is named in the trace, but the mistake is somewhere else.
+        self.assertIsNone(pipeline.in_custom(f"error:\n   … while evaluating definitions from `{file}'\n\n   error: something else"))
+        self.assertIsNone(pipeline.in_custom(None))
+        self.assertEqual(pipeline.explain("error:\n       Failed assertions:\n       - Choose one\n         of two."),
+                         "NixOS does not accept this combination: - Choose one of two.")
+
     def test_a_copy_that_fails_leaves_nothing(self):
         with self.assertRaises(pipeline.Failed):
             pipeline.copy_checked(self.root, self.root / "x.iso")

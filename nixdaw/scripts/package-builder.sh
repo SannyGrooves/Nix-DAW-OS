@@ -26,7 +26,7 @@ if folder.exists():
         sys.exit(f"{folder} exists and was not made by this script. Move it away first.")
     shutil.rmtree(folder)
 
-personal = re.compile(r"payload/.*\.(exe|msi|zip)|branding/(logo|wallpaper|bootImage)\..*", re.I)
+personal = re.compile(r"payload/.*\.(exe|msi|zip)|payload/custom\.nix|profiles/.*|branding/(logo|wallpaper|bootImage)\..*", re.I)
 files = subprocess.run(["git", "ls-files", "-z"], capture_output=True, check=True).stdout.decode().split("\0")
 files = [f for f in files if f and not personal.fullmatch(f)]
 for file in files:
@@ -36,9 +36,10 @@ for file in files:
 
 # The settings of this project, without the files that were left out.
 profile = json.loads((folder / "source/profile.json").read_text())
-if profile.get("apps") or profile.get("plugins") or profile.get("icons", {}).get("set") == "import" or any(profile.get("branding", {}).get(k) for k in ("logo", "wallpaper", "bootImage")):
+if profile.get("apps") or profile.get("plugins") or profile.get("customModule") or profile.get("icons", {}).get("set") == "import" or any(profile.get("branding", {}).get(k) for k in ("logo", "wallpaper", "bootImage")):
     profile["apps"] = []
     profile["plugins"] = []
+    profile["customModule"] = ""
     if profile.get("icons", {}).get("set") == "import":
         profile["icons"] = {"set": "daw-os-glass", "theme": "", "sha256": ""}
     profile["branding"].update(logo="", wallpaper="", bootImage="")

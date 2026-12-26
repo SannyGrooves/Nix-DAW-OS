@@ -1,3 +1,4 @@
+{ lib, profile, ... }:
 {
   imports = [
     ./base.nix
@@ -17,5 +18,7 @@
     ./twindesk.nix
     ./extras.nix
     ./impossible.nix
-  ];
+  ]
+  # The person's own NixOS settings, on the ISO and on the installed system.
+  ++ lib.optional (profile.customModule != "") (../payload + "/${profile.customModule}");
 }

@@ -121,6 +121,7 @@ let
       flatpak = false; # programs from Flathub
       appimage = false; # start AppImage files with a double click
     };
+    customModule = ""; # "custom.nix": your own NixOS settings, in payload/custom.nix
   };
 
   looks = lib.importJSON ./looks.json;
@@ -235,6 +236,8 @@ assert check (builtins.isList p.storage.filesystems && lib.allUnique p.storage.f
   n: lib.elem n [ "cifs" "exfat" "f2fs" "ntfs" "xfs" "zfs" ]
 ) p.storage.filesystems) "storage.filesystems: cifs, exfat, f2fs, ntfs, xfs or zfs, each once";
 assert check (bool [ "extras" "flatpak" ] && bool [ "extras" "appimage" ]) "extras.flatpak and extras.appimage must be true or false";
+assert check (lib.elem p.customModule [ "" "custom.nix" ]) "customModule must be empty or custom.nix";
+assert check (p.customModule == "" || builtins.pathExists ../payload/custom.nix) "your own NixOS settings are on, but payload/custom.nix is missing";
 assert check (builtins.isList p.apps && lib.all (
   a: builtins.isAttrs a && lib.attrNames a == [ "file" "name" ]
     && matches "[A-Za-z0-9][A-Za-z0-9 ._+-]{0,47}" a.name

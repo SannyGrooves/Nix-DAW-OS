@@ -2,7 +2,7 @@
 
 What can be set when building a NixOS or Linux ISO, what each setting gives you, and which ones are worth adding to the ISO DAW Builder.
 
-Written 26 December 2026 for ISO DAW Builder 1.7.1 (column "Now": 1.10.0) and the NixOS release that this project pins (26.11, `1fbe61b5b277`). NixOS has 26,323 options in that release. This file lists the ones that matter for an image. All of them can be searched at <https://search.nixos.org/options>.
+Written 26 December 2026 for ISO DAW Builder 1.7.1 (column "Now": 1.11.0) and the NixOS release that this project pins (26.11, `1fbe61b5b277`). NixOS has 26,323 options in that release. This file lists the ones that matter for an image. All of them can be searched at <https://search.nixos.org/options>.
 
 ## The short version
 
@@ -247,7 +247,7 @@ These go in `services.pipewire.extraConfig.pipewire`:
 | Property | Values | What it does | Now | Add? |
 |---|---|---|---|---|
 | `default.clock.rate` | 44100 to 192000 | Sample rate | yes, `audio.rate` | – |
-| `default.clock.allowed-rates` | list | Rates it may switch to without converting | fixed: six rates | **2** `audio.allowedRates` |
+| `default.clock.allowed-rates` | list | Rates it may switch to without converting | yes (1.11.0) | – ; `audio.allowedRates` |
 | `default.clock.quantum` | frames | Normal buffer. 128 at 48 kHz is 2.7 ms | yes, `audio.quantum` | – |
 | `default.clock.min-quantum`, `default.clock.max-quantum` | frames | Limits for programs that ask for another buffer | yes (1.8.0) | – ; `audio.minQuantum`, `audio.maxQuantum` |
 
@@ -255,29 +255,29 @@ And next to it:
 
 | Setting | What it does | Now | Add? |
 |---|---|---|---|
-| `services.pipewire.extraConfig.pipewire` with `context.modules` | Virtual cables, noise removal, an equaliser for your room, 7.1 on headphones, sound over the network | no | **2** `audio.modules` |
+| `services.pipewire.extraConfig.pipewire` with `context.modules` | Virtual cables, noise removal, an equaliser for your room, 7.1 on headphones, sound over the network | yes (1.11.0) | – ; `audio.modules` |
 | `services.pipewire.extraConfig.pipewire-pulse` | Buffers of ordinary desktop programs | no | **3** |
-| `services.pipewire.extraConfig.client` with `resample.quality` | 0 to 14, **4**. Higher is cleaner and costs more processor time | no | **2** `audio.resampleQuality` |
-| `services.pipewire.jack.enable` | JACK programs reach PipeWire without the `pw-jack` command. **Deprecated**: it affects every program. Menu entries that start with `pw-jack` do the same safely | no | **1** `audio.jackByDefault`, through menu entries |
+| `services.pipewire.extraConfig.client` with `resample.quality` | 0 to 14, **4**. Higher is cleaner and costs more processor time | yes (1.11.0) | – ; `audio.resampleQuality` |
+| `services.pipewire.jack.enable` | JACK programs reach PipeWire without the `pw-jack` command. **Deprecated**: it affects every program. Menu entries that start with `pw-jack` do the same safely | through menu entries (1.11.0) | – ; `audio.jackByDefault` |
 | `services.pipewire.raopOpenFirewall` | AirPlay speakers | no | **3** |
 | `security.rtkit.enable` | Realtime priority for PipeWire | fixed: on | – |
 | `security.pam.loginLimits` | Realtime priority and locked memory for the group `audio` | fixed: 95, unlimited | – |
 
 ### Per sound card
 
-These are rules in `services.pipewire.wireplumber.extraConfig`. The builder could offer them as "My sound card":
+These are rules in `services.pipewire.wireplumber.extraConfig`. The builder offers them as "My sound card", on the page Audio:
 
 | Property | Default | What it does | Add? |
 |---|---|---|---|
-| `api.alsa.headroom` | 0 | Extra room in the buffer. Raise it when a card crackles | **1** `audio.card.headroom` |
-| `api.alsa.period-size` | 0 (automatic) | Block size of the card | **1** `audio.card.periodSize` |
-| `api.alsa.period-num` | 0 (as many as possible) | Number of blocks | **2** |
-| `api.alsa.disable-tsched` | false | Follow the card's interrupts, not a timer | **2** `audio.card.irqMode` |
-| `api.alsa.disable-batch` | false | Can lower the delay of USB cards | **2** |
-| `session.suspend-timeout-seconds` | 3 | 0: the card never sleeps, so no click or lost first note | **1** `audio.card.neverSleep` |
-| `audio.rate`, `audio.format` | automatic | Fix one card to one rate or format | **2** |
-| `device.profile` = `pro-audio` | off | All inputs and outputs as they are, without mixing | **1** `audio.card.proAudio` |
-| `node.description` | from the card | A readable name | **2** |
+| `api.alsa.headroom` | 0 | Extra room in the buffer. Raise it when a card crackles | yes (1.11.0); `soundCard.headroom` |
+| `api.alsa.period-size` | 0 (automatic) | Block size of the card | yes (1.11.0); `soundCard.periodSize` |
+| `api.alsa.period-num` | 0 (as many as possible) | Number of blocks | yes (1.11.0); `soundCard.periods` |
+| `api.alsa.disable-tsched` | false | Follow the card's interrupts, not a timer | yes (1.11.0); `soundCard.irqMode` |
+| `api.alsa.disable-batch` | false | Can lower the delay of USB cards | yes (1.11.0); `soundCard.disableBatch` |
+| `session.suspend-timeout-seconds` | 3 | 0: the card never sleeps, so no click or lost first note | yes (1.11.0); `soundCard.neverSleep` |
+| `audio.rate`, `audio.format` | automatic | Fix one card to one rate or format | yes (1.11.0); `soundCard.rate`, `soundCard.format` |
+| `device.profile` = `pro-audio` | off | All inputs and outputs as they are, without mixing | yes (1.11.0); `soundCard.proAudio` |
+| `node.description` | from the card | A readable name | yes (1.11.0); `soundCard.name` |
 
 ### Drivers and older cards
 
@@ -286,10 +286,10 @@ These are rules in `services.pipewire.wireplumber.extraConfig`. The builder coul
 | `snd_hda_intel` `power_save=` | seconds, 0 is off | No sleeping of built-in sound | fixed with `maximum` | – |
 | `snd_hda_intel` `model=` | from the kernel's list | Built-in sound without headphones or microphone | no | **3** |
 | `snd_hda_intel` `enable_msi=`, `position_fix=`, `bdl_pos_adj=` | numbers | Crackles on old chips | no | **3** |
-| `snd_usb_audio` `implicit_fb=1` | 0, 1 | USB interfaces that crackle or drift because of their clock | no | **2** `audio.usb.implicitFeedback` |
+| `snd_usb_audio` `implicit_fb=1` | 0, 1 | USB interfaces that crackle or drift because of their clock | yes (1.11.0) | – ; `soundCard.implicitFeedback` |
 | `snd_usb_audio` `quirk_flags=`, `device_setup=` | numbers | Corrections for one USB device | no | **3** |
 | `snd_usb_audio` `lowlatency=` | **1** | Already on in the kernel | default | – |
-| `hardware.alsa.cardAliases` | names | Fixed order and names of cards | no | **2** `audio.card.name` |
+| `hardware.alsa.cardAliases` | names | Fixed order and names of cards | a name, in PipeWire (1.11.0) | – ; `soundCard.name` |
 | `hardware.alsa.enablePersistence` | true, false | Keeps mixer levels | fixed: on | – |
 | `hardware.alsa.config` | text | Your own `asound.conf` | no | **3** |
 
@@ -297,11 +297,11 @@ These are rules in `services.pipewire.wireplumber.extraConfig`. The builder coul
 
 | Setting | What it does | Now | Add? |
 |---|---|---|---|
-| `services.jack.jackd.enable`, `services.jack.jackd.extraOptions` | A JACK server that owns one card | yes, `audio.server` | **2** periods `-n`, now fixed at 2 |
-| `services.jack.loopback.enable` | Desktop sound beside JACK, through a loopback | no | **2** `audio.jackDesktopSound` |
-| packages `sonobus`, `jacktrip`, `jamulus` | Playing together over the internet | through `packages` | **2** as a tick list |
+| `services.jack.jackd.enable`, `services.jack.jackd.extraOptions` | A JACK server that owns one card | yes (1.11.0) | – ; `audio.jackPeriods` |
+| `services.jack.loopback.enable` | Desktop sound beside JACK, through a loopback | yes (1.11.0) | – ; `audio.jackDesktopSound` |
+| packages `sonobus`, `jacktrip`, `jamulus` | Playing together over the internet | yes (1.11.0) | – ; the choice "Playing together" |
 
-[musnix](https://github.com/musnix/musnix) is a well-known NixOS module for the same purpose. DAW-OS already does most of what it does: governor, swappiness, limits, plug-in folders, realtime kernel. What it has on top is `rtirq`, `rtcqs` (a system check), `das_watchdog`, and access for the audio group to `/dev/cpu_dma_latency`, `rtc0` and `hpet`. `rtcqs` and that access are worth taking over.
+[musnix](https://github.com/musnix/musnix) is a well-known NixOS module for the same purpose. DAW-OS already does most of what it does: governor, swappiness, limits, plug-in folders, realtime kernel. What it has on top is `rtirq`, `rtcqs` (a system check), `das_watchdog`, and access for the audio group to `/dev/cpu_dma_latency`, `rtc0` and `hpet`. `rtcqs` and the access to `cpu_dma_latency` are in since 1.11.0: `audio.systemCheck`.
 
 ## 7. Music software
 
@@ -323,7 +323,7 @@ All are in the pinned release. "Size" is the program with everything it needs, u
 | DJ | `mixxx`, `giada` | search |
 | Video and pictures | `obs-studio` (2059), `kdePackages.kdenlive` (2882), `blender` (4942), `gimp` (1891) | search |
 
-**Add, priority 1:** ready-made bundles in the builder, such as "Recording", "Electronic", "Guitar", "Live coding" and "DJ", with the size shown before you tick them.
+**Since 1.11.0** the builder has ready-made choices, with their size: Recording, Electronic, Guitar, Live coding, DJ and Playing together.
 
 ## 8. Windows programs
 

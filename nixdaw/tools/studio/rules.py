@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 LOOKS = json.loads((Path(__file__).resolve().parents[2] / "lib" / "looks.json").read_text())
+BUNDLES = json.loads((Path(__file__).resolve().parents[2] / "lib" / "bundles.json").read_text())
 
 BRANDING = {
     "name": "DAW-OS",
@@ -36,8 +37,14 @@ DEFAULTS = {
     "locale": {"timeZone": "Europe/Amsterdam", "language": "en_US", "formats": "", "keyboard": "us"},
     "taskbar": {"pinned": ["com.rustyfiles.linux", "firefox", "org.kde.konsole", "systemsettings"]},
     "audio": {
-        "server": "pipewire", "jackDevice": "hw:0", "rate": 48000, "quantum": 128, "minQuantum": 32, "maxQuantum": 2048, "daws": ["ardour"],
+        "server": "pipewire", "jackDevice": "hw:0", "rate": 48000, "quantum": 128, "minQuantum": 32, "maxQuantum": 2048,
+        "allowedRates": [44100, 48000, 88200, 96000, 176400, 192000], "resampleQuality": 4, "jackByDefault": False, "modules": [],
+        "jackPeriods": 2, "jackDesktopSound": False, "systemCheck": False, "daws": ["ardour"],
         "plugins": ["lsp-plugins", "calf", "surge-xt", "x42-plugins", "dragonfly-reverb"],
+    },
+    "soundCard": {
+        "match": "", "name": "", "headroom": 0, "periodSize": 0, "periods": 0, "neverSleep": False, "proAudio": False, "irqMode": False,
+        "disableBatch": False, "rate": 0, "format": "", "implicitFeedback": False,
     },
     "tuning": {"power": "maximum", "idlePolling": False, "dawMode": True, "tickless": False, "extraDaws": []},
     "tray": {"latencyChecker": True},
@@ -172,8 +179,8 @@ def plugins(value):
 
 def some_of(*choices):
     def rule(value):
-        if not isinstance(value, list) or not all(v in choices for v in value) or len(set(value)) != len(value):
-            return "each at most once, from: " + ", ".join(choices)
+        if not isinstance(value, list) or not all(any(type(v) is type(c) and v == c for c in choices) for v in value) or len(set(value)) != len(value):
+            return "each at most once, from: " + ", ".join(map(str, choices))
         return None
     return rule
 
@@ -183,6 +190,8 @@ def colors(value):
         return "none, or sixteen colours such as 1e1e2e"
     return None
 
+
+RATES = (44100, 48000, 88200, 96000, 176400, 192000)
 
 RULES = {
     "theme.colors": colors,
@@ -227,10 +236,29 @@ RULES = {
     "taskbar.pinned": names(PACKAGE, "not a program name", 12),
     "audio.server": one_of("pipewire", "jack2"),
     "audio.jackDevice": text(r"hw:[A-Za-z0-9_]{1,32}(,[0-9]{1,2})?", "a sound card such as hw:0"),
-    "audio.rate": one_of(44100, 48000, 88200, 96000, 176400, 192000),
+    "audio.rate": one_of(*RATES),
     "audio.quantum": number(32, 2048),
     "audio.minQuantum": number(16, 2048),
     "audio.maxQuantum": number(32, 8192),
+    "audio.allowedRates": some_of(*RATES),
+    "audio.resampleQuality": number(0, 14),
+    "audio.jackByDefault": switch,
+    "audio.modules": some_of("noiseRemoval", "virtualCable", "equalizer", "network"),
+    "audio.jackPeriods": number(2, 8),
+    "audio.jackDesktopSound": switch,
+    "audio.systemCheck": switch,
+    "soundCard.match": text(r"[A-Za-z0-9._-]{0,100}", "letters, digits . _ - only, at most 100"),
+    "soundCard.name": text(r"([A-Za-z0-9][A-Za-z0-9 ._+-]{0,39})?", "letters, digits, space . _ + - only, at most 40"),
+    "soundCard.headroom": number(0, 8192),
+    "soundCard.periodSize": one_of(0, 16, 32, 64, 128, 256, 512, 1024, 2048),
+    "soundCard.periods": one_of(0, 2, 3, 4, 6, 8, 16),
+    "soundCard.neverSleep": switch,
+    "soundCard.proAudio": switch,
+    "soundCard.irqMode": switch,
+    "soundCard.disableBatch": switch,
+    "soundCard.rate": one_of(0, *RATES),
+    "soundCard.format": one_of("", "S16LE", "S24LE", "S24_32LE", "S32LE"),
+    "soundCard.implicitFeedback": switch,
     "audio.daws": names(PACKAGE, "not a package name"),
     "audio.plugins": names(PACKAGE, "not a package name"),
     "tuning.power": one_of("maximum", "automatic"),
@@ -303,6 +331,11 @@ def validate(profile):
     audio = merge(DEFAULTS["audio"], profile.get("audio", {})) if not errors else {}
     if audio and not audio["minQuantum"] <= audio["quantum"] <= audio["maxQuantum"]:
         errors["audio.quantum"] = f"between the smallest and the largest buffer, {audio['minQuantum']} and {audio['maxQuantum']}"
+    if audio and audio["rate"] not in audio["allowedRates"]:
+        errors["audio.allowedRates"] = f"the sample rate itself, {audio['rate']}, must be one of them"
+    card = profile.get("soundCard", {})
+    if not errors and card.get("name") and not card.get("match"):
+        errors["soundCard.match"] = "say which card gets that name, or every card gets it"
     icons = profile.get("icons", {})
     if not errors and icons.get("set") == "import" and not (icons.get("theme") and icons.get("sha256")):
         errors["icons.set"] = "import a zip with icons first"

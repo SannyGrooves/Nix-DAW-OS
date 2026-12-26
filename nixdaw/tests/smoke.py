@@ -466,6 +466,69 @@ def check_programs(sh, check, profile):
               f"{len(there or [])} of {len(profile['plugins'])}")
 
 
+def check_sound(sh, check, profile):
+    """The settings for one sound card and the extra parts, as the running sound server reports them."""
+    audio, card = profile["audio"], profile["soundCard"]
+    if audio["systemCheck"]:
+        status, out = sh("test -w /dev/cpu_dma_latency && rtcqs", 120)
+        check("the system check for sound runs", status == 0 and "Power management can be controlled" in " ".join(out.split()),
+              f"{out.count('OK')} OK, {out.count('WARNING')} warnings")
+    if card["implicitFeedback"]:
+        _, out = sh("sudo modprobe snd_usb_audio; cat /sys/module/snd_usb_audio/parameters/implicit_fb")
+        check("USB sound cards take the clock from their inputs", out.strip().startswith("Y"), out.strip()[:40])
+    if audio["server"] == "jack2":
+        _, out = sh("systemctl show -P ExecStart jack | grep -oE -- '-n[0-9]+'")
+        check("JACK has the chosen number of buffers", f"-n{audio['jackPeriods']}" in out, out.strip())
+        if audio["jackDesktopSound"]:
+            # Plays through ALSA's standard output, and looks whether that reaches JACK.
+            status, out = sh("for i in $(seq 30); do jack_lsp -c system:playback_1 | grep cloop && break; sleep 1; done; jack_lsp -c system:playback_1 | grep -q cloop && timeout 20 aplay -q -d 2 -f cd /dev/zero", 120)
+            check("other programs have sound next to JACK", status == 0, " ".join(out.split())[-200:] or sh("systemctl status --no-pager -n 8 jack-session")[1][-400:])
+        return
+
+    # Everything the sound server knows, one property on each line.
+    def known(kind, name, wanted, seconds=20):
+        """The properties of the first thing whose name fits."""
+        command = (f"for i in $(seq {seconds}); do id=$(pw-cli ls {kind} 2>/dev/null | tr -d '\\t\"' | awk '/^id /{{i=$2+0}} /^ *{wanted} = {name}/{{print i; exit}}');"
+                   " [ -z \"$id\" ] || break; sleep 1; done; [ -n \"$id\" ] && pw-cli info $id | tr -d '\"'")
+        return sh(command, 60)[1]
+
+    def holds(text, wanted):
+        return all(re.search(rf"{re.escape(name)} = {re.escape(value)}\s", text) for name, value in wanted.items())
+
+    part = re.escape(card["match"].removeprefix("alsa_card."))
+    wanted = {name: str(value) for name, value in (
+        ("api.alsa.headroom", card["headroom"]), ("api.alsa.period-size", card["periodSize"]), ("api.alsa.period-num", card["periods"]),
+        ("audio.rate", card["rate"]), ("audio.format", card["format"])) if value}
+    wanted.update({name: "true" for name, on in (("api.alsa.disable-tsched", card["irqMode"]), ("api.alsa.disable-batch", card["disableBatch"])) if on})
+    if card["neverSleep"]:
+        wanted["session.suspend-timeout-seconds"] = "0"
+    if wanted:
+        out = known("Node", f"alsa_output[.].*{part}", "node.name")
+        check("the sound card has the chosen settings", holds(out, wanted), str(wanted) if holds(out, wanted) else " ".join(out.split())[-400:])
+    if card["proAudio"]:
+        out = known("Node", f"alsa_output[.].*{part}.*pro-output", "node.name")
+        check("the sound card shows all its outputs as they are", "device.profile.pro = true" in out or "pro-output" in out, " ".join(re.findall(r"node.name = \S+", out)))
+    if card["name"]:
+        out = known("Device", f"alsa_card[.].*{part}", "device.name")
+        check("the sound card has the chosen name", holds(out, {"device.description": card["name"]}), " ".join(re.findall(r"device.description = .*", out)))
+    for part, name in (("noiseRemoval", "daw_os_noise_removal"), ("virtualCable", "daw_os_cable_input"), ("network", "daw_os_network")):
+        if part in audio["modules"]:
+            out = known("Node", f"{name}$", "node.name")
+            check(f"the sound server has {part}", name in out, " ".join(re.findall(r"(?:media.class|node.description) = .*", out)))
+    if "equalizer" in audio["modules"]:
+        check("the equaliser is installed", sh("command -v easyeffects")[0] == 0)
+    if audio["allowedRates"] != rules.DEFAULTS["audio"]["allowedRates"]:
+        _, out = sh("pw-metadata -n settings 0 | grep allowed-rates")
+        check("the card may switch to the chosen rates", re.findall(r"\d{5,6}", out.split("value:")[-1]) == [str(rate) for rate in audio["allowedRates"]], out.strip()[:200])
+    if audio["resampleQuality"] != 4:
+        _, out = sh("(timeout 8 pw-cat -p --raw --rate 44100 /dev/zero >/dev/null 2>&1 &); sleep 3; pw-dump | grep '\"resample.quality\":' | sort -u")
+        check("sample rates are converted with the chosen quality", re.search(rf":\s*\"?{audio['resampleQuality']}\b", out) is not None, out.strip())
+    if audio["jackByDefault"]:
+        _, out = sh("grep -h ^Exec= /run/current-system/sw/share/applications/*rdour*.desktop")
+        if "ardour" in audio["daws"]:
+            check("music programs start with JACK", "/pw-jack " in out, out.strip()[:200])
+
+
 def check_choices(sh, check, profile):
     """Settings about starting, disk space and extra ways to get programs."""
     def has(command):
@@ -797,6 +860,7 @@ def main():
             check("Wine version", status == 0, out.strip().splitlines()[-1] if out else "")
 
         check_programs(sh, check, profile)
+        check_sound(sh, check, profile)
         check_choices(sh, check, profile)
         if profile["customModule"]:
             check_custom(sh, check, args.profile)

@@ -572,6 +572,7 @@ class Handler(BaseHTTPRequestHandler):
             "plugins": project.plugins(),
             "icons": project.icons(),
             "looks": rules.LOOKS,
+            "bundles": rules.BUNDLES,
             "release": {**packages.locked(project.root)},
             "warnings": project.warnings(),
             "history": project_history[:100],

@@ -83,7 +83,7 @@ Where things go for each phase:
 | 1, done | `modules/extras.nix`, `kernel.nix`, `audio.nix`, `base.nix`, `branding.nix`, `hosts/iso.nix` |
 | 2, done | `modules/default.nix`, `tools/studio/custom.py`, `profiles.py`, `share.py`, `pipeline.py`, `installer/linux/` |
 | 3, done | `modules/kernel.nix`, `hosts/iso.nix`, `tests/smoke.py`, `tests/boot-screens.py` |
-| 4 | `modules/audio.nix`, `pkgs/nixdaw-tuning/` |
+| 4, done | `modules/audio.nix`, `modules/audio-extras.nix`, `lib/bundles.json`, `scripts/bundle-sizes.py` |
 | 5 | `modules/windows.nix`, `gnome.nix`, `desktop.nix`, `theme.nix`, `file-manager.nix` |
 | 6 | `modules/hardware.nix`, `performance.nix`, `pipeline.py` |
 | 7, 8 | `pkgs/daw-os-install/`, `hosts/installed.nix`, `tests/install_test.py` |
@@ -195,8 +195,8 @@ An existing test checks that every key in `DEFAULTS` has a rule and is named in 
 Run everything from `nixdaw/`. If Nix says that flakes are off, add `--extra-experimental-features "nix-command flakes"`.
 
 ```bash
-# Unit tests: no Nix needed. On 26 December 2026: 222 tests, all passed
-python3 -m unittest discover -s tools/studio/tests              # 109, builder
+# Unit tests: no Nix needed. On 26 December 2026: 230 tests, all passed
+python3 -m unittest discover -s tools/studio/tests              # 117, builder
 (cd pkgs/nixdaw-tuning && python3 -m unittest discover -s tests)    # 50, DAW mode and Latency Checker
 python3 -m unittest discover -s installer/tests                 # 39, Linux installer
 (cd pkgs/plugin-installer && python3 -m unittest test_plugins)      # 13, Windows plug-ins

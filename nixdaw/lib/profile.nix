@@ -67,6 +67,14 @@ let
       quantum = 128;
       minQuantum = 32; # what programs may ask for
       maxQuantum = 2048;
+      allowedRates = [ 44100 48000 88200 96000 176400 192000 ]; # rates the card may switch to; others are converted
+      resampleQuality = 4; # 0 to 14: cleaner converting for more processor time
+      jackByDefault = false; # start the music programs with pw-jack
+      # noiseRemoval | virtualCable | equalizer (EasyEffects) | network (sound to and from other computers)
+      modules = [ ];
+      jackPeriods = 2; # jack2: number of blocks in the buffer
+      jackDesktopSound = false; # jack2: programs that use ALSA have sound next to JACK, through a loopback
+      systemCheck = false; # rtcqs, and music programs may keep the processor awake
       daws = [ "ardour" ];
       plugins = [
         "lsp-plugins"
@@ -75,6 +83,21 @@ let
         "x42-plugins"
         "dragonfly-reverb"
       ];
+    };
+    # For one sound card, or for all of them when match is empty. 0 and "" leave it to PipeWire.
+    soundCard = {
+      match = ""; # part of the name that "wpctl status -n" shows, such as "Focusrite"
+      name = ""; # a name you recognise
+      headroom = 0; # frames of extra room, against crackles
+      periodSize = 0; # frames in a block
+      periods = 0; # number of blocks
+      neverSleep = false; # no click, and no lost first note
+      proAudio = false; # every input and output as it is, without mixing
+      irqMode = false; # follow the card's own signal in place of a timer
+      disableBatch = false; # treat a USB card like a built-in one
+      rate = 0;
+      format = "";
+      implicitFeedback = false; # for USB cards that drift; for all USB cards at once
     };
     tuning = {
       power = "maximum"; # maximum: full speed, light sleep only, no USB suspend | automatic
@@ -229,6 +252,25 @@ assert check (lib.elem p.audio.rate [ 44100 48000 88200 96000 176400 192000 ]) "
 assert check (between 32 2048 p.audio.quantum) "audio.quantum must be a whole number from 32 to 2048";
 assert check (between 16 2048 p.audio.minQuantum && between 32 8192 p.audio.maxQuantum) "audio.minQuantum must be from 16 to 2048, audio.maxQuantum from 32 to 8192";
 assert check (p.audio.minQuantum <= p.audio.quantum && p.audio.quantum <= p.audio.maxQuantum) "audio.quantum must lie between audio.minQuantum and audio.maxQuantum";
+assert check (builtins.isList p.audio.allowedRates && lib.allUnique p.audio.allowedRates && lib.all (
+  n: lib.elem n [ 44100 48000 88200 96000 176400 192000 ]
+) p.audio.allowedRates) "audio.allowedRates: 44100, 48000, 88200, 96000, 176400 or 192000, each once";
+assert check (lib.elem p.audio.rate p.audio.allowedRates) "audio.rate must be one of audio.allowedRates";
+assert check (between 0 14 p.audio.resampleQuality) "audio.resampleQuality must be from 0 to 14";
+assert check (bool [ "audio" "jackByDefault" ] && bool [ "audio" "jackDesktopSound" ] && bool [ "audio" "systemCheck" ]) "audio.jackByDefault, audio.jackDesktopSound and audio.systemCheck must be true or false";
+assert check (builtins.isList p.audio.modules && lib.allUnique p.audio.modules && lib.all (
+  n: lib.elem n [ "noiseRemoval" "virtualCable" "equalizer" "network" ]
+) p.audio.modules) "audio.modules: noiseRemoval, virtualCable, equalizer or network, each once";
+assert check (between 2 8 p.audio.jackPeriods) "audio.jackPeriods must be from 2 to 8";
+assert check (matches "[A-Za-z0-9._-]{0,100}" p.soundCard.match) "soundCard.match: letters, digits . _ - only, at most 100";
+assert check (matches "([A-Za-z0-9][A-Za-z0-9 ._+-]{0,39})?" p.soundCard.name) "soundCard.name: letters, digits, space . _ + - only, at most 40";
+assert check (p.soundCard.name == "" || p.soundCard.match != "") "soundCard.name needs soundCard.match, or every card gets that name";
+assert check (between 0 8192 p.soundCard.headroom) "soundCard.headroom must be from 0 to 8192";
+assert check (lib.elem p.soundCard.periodSize [ 0 16 32 64 128 256 512 1024 2048 ]) "soundCard.periodSize must be 0, or 16, 32, 64 and so on to 2048";
+assert check (lib.elem p.soundCard.periods [ 0 2 3 4 6 8 16 ]) "soundCard.periods must be 0, 2, 3, 4, 6, 8 or 16";
+assert check (lib.elem p.soundCard.rate [ 0 44100 48000 88200 96000 176400 192000 ]) "soundCard.rate must be 0 or a sample rate such as 48000";
+assert check (lib.elem p.soundCard.format [ "" "S16LE" "S24LE" "S24_32LE" "S32LE" ]) "soundCard.format must be empty, S16LE, S24LE, S24_32LE or S32LE";
+assert check (lib.all (key: bool [ "soundCard" key ]) [ "neverSleep" "proAudio" "irqMode" "disableBatch" "implicitFeedback" ]) "soundCard.neverSleep, proAudio, irqMode, disableBatch and implicitFeedback must be true or false";
 assert check (allNames p.audio.daws && allNames p.audio.plugins && allNames p.packages) "audio.daws, audio.plugins and packages are lists of package names";
 assert check (lib.elem p.tuning.power [ "maximum" "automatic" ]) "tuning.power must be maximum or automatic";
 assert check (bool [ "tuning" "idlePolling" ]) "tuning.idlePolling must be true or false";

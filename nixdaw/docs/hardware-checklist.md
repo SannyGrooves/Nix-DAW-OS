@@ -33,6 +33,9 @@ Computer: ______  Processor: ______  Graphics: ______  Starts through: UEFI / BI
 | B8 | A PCI or FireWire interface, if you have one: B1 and B3 | as above | | |
 | B9 | An ISO with `"server": "jack2"`: B3 | no dropouts | | |
 | B10 | Leave it alone for an hour, then play | sound starts at once, without a click | | |
+| B11 | Only when B2, B3 or B10 fail: one setting of "My sound card" at a time, then the same test | write down which setting helped | | |
+| B12 | With `soundCard.match` set: `wpctl status -n` and `wpctl inspect NUMBER` | the settings are on that card, and not on others | | |
+| B13 | Two computers with "Sound to other computers", on a cable | what one plays into that output is heard on the other | | |
 
 ## C. Installed on a disk (erases that disk)
 

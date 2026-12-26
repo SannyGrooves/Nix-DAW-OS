@@ -6,6 +6,7 @@
     ./kernel.nix
     ./hardware.nix
     ./audio.nix
+    ./audio-extras.nix
     ./performance.nix
     ./tray.nix
     ./windows.nix

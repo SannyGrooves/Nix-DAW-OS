@@ -8,6 +8,20 @@ let
     else
       lib.attrByPath (lib.splitString "." name) (throw "profile.json: no package named ${name}") pkgs;
   jack2 = profile.audio.server == "jack2";
+  daws = map lookup profile.audio.daws;
+  pwJack = lib.getExe' pkgs.pipewire.jack "pw-jack";
+  # The same menu entries, started with pw-jack. Before the originals in the menu, by hiPrio.
+  jackEntries = lib.hiPrio (
+    pkgs.runCommandLocal "daw-os-jack-entries" { inherit daws; } ''
+      mkdir -p $out/share/applications
+      for daw in $daws; do
+        for entry in $daw/share/applications/*.desktop; do
+          [ -e "$entry" ] || continue
+          sed -e 's|^Exec=|&${pwJack} |' -e 's|^DBusActivatable=.*|DBusActivatable=false|' "$entry" > "$out/share/applications/''${entry##*/}"
+        done
+      done
+    ''
+  );
   pluginDirs = dir: "$HOME/.${dir}:/run/current-system/sw/lib/${dir}";
 in
 {
@@ -25,7 +39,7 @@ in
     pulse.enable = true;
     extraConfig.pipewire."92-nixdaw-latency"."context.properties" = {
       "default.clock.rate" = profile.audio.rate;
-      "default.clock.allowed-rates" = [ 44100 48000 88200 96000 176400 192000 ];
+      "default.clock.allowed-rates" = profile.audio.allowedRates;
       "default.clock.quantum" = profile.audio.quantum;
       "default.clock.min-quantum" = profile.audio.minQuantum;
       "default.clock.max-quantum" = profile.audio.maxQuantum;
@@ -42,9 +56,13 @@ in
       "-d${profile.audio.jackDevice}"
       "-r${toString profile.audio.rate}"
       "-p${toString profile.audio.quantum}"
-      "-n2"
+      "-n${toString profile.audio.jackPeriods}"
     ];
   };
+  services.jack.alsa.enable = lib.mkIf (jack2 && profile.audio.jackDesktopSound) false;
+  services.jack.loopback.enable = lib.mkIf (jack2 && profile.audio.jackDesktopSound) true;
+  # NixOS starts the loopback with alsa_in and jack_lsp, but does not tell the service where they are.
+  systemd.services.jack-session = lib.mkIf (jack2 && profile.audio.jackDesktopSound) { path = [ pkgs.jack-example-tools ]; };
 
   security.pam.loginLimits = [
     { domain = "@audio"; type = "-"; item = "rtprio"; value = "95"; }
@@ -70,8 +88,10 @@ in
         pkgs.qpwgraph # patch bay
       ]
   )
-  ++ map lookup (profile.audio.daws ++ profile.audio.plugins)
-  ++ lib.optional (!jack2 && lib.elem "ardour" profile.audio.daws) (
+  ++ daws
+  ++ map lookup profile.audio.plugins
+  ++ lib.optional (!jack2 && profile.audio.jackByDefault) jackEntries
+  ++ lib.optional (!jack2 && !profile.audio.jackByDefault && lib.elem "ardour" profile.audio.daws) (
     pkgs.makeDesktopItem {
       name = "nixdaw-ardour-pipewire";
       desktopName = "Ardour (PipeWire JACK)";

@@ -87,7 +87,14 @@ A flake inside a git repository **only sees files that git tracks**. After addin
 | `audio.rate` | `48000` | 44100, 48000, 88200, 96000, 176400 or 192000 |
 | `audio.quantum` | `128` | buffer size, 32 to 2048 frames |
 | `audio.minQuantum`, `audio.maxQuantum` | `32`, `2048` | the smallest and largest buffer a program may ask for: 16 to 2048, and 32 to 8192. `audio.quantum` must lie between them |
-| `audio.daws` | `["ardour"]` | nixpkgs package names |
+| `audio.allowedRates` | all six | rates the card may switch to; other sound is converted. `audio.rate` must be one of them |
+| `audio.resampleQuality` | `4` | 0 to 14: cleaner converting of sample rates, for more processor time |
+| `audio.jackByDefault` | `false` | the menu entries of `audio.daws` start with `pw-jack` |
+| `audio.modules` | `[]` | extra parts: `noiseRemoval`, `virtualCable`, `equalizer` (EasyEffects), `network` ([guide 07](07-audio.md#extra-parts-of-the-sound-server)) |
+| `audio.jackPeriods`, `audio.jackDesktopSound` | `2`, `false` | for `jack2`: number of buffers, 2 to 8; and sound for programs that use ALSA |
+| `audio.systemCheck` | `false` | the command `rtcqs`, and music programs may keep the processor from sleeping deeply |
+| `soundCard.*` | nothing set | settings for one sound card ([guide 07](07-audio.md#settings-for-one-sound-card)) |
+| `audio.daws` | `["ardour"]` | nixpkgs package names. The page Audio has six ready-made choices, from `lib/bundles.json` |
 | `audio.plugins` | `["lsp-plugins","calf","surge-xt","x42-plugins","dragonfly-reverb"]` | nixpkgs package names |
 | `tuning.power` | `"maximum"` | `maximum`: always full speed, light sleep only, no USB suspend. `automatic`: only while a DAW runs |
 | `tuning.idlePolling` | `false` | no processor sleep at all, not even C1. Hot and loud; try it only when nothing else helps |

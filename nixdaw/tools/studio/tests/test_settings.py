@@ -77,6 +77,12 @@ class Rules(unittest.TestCase):
             ("boot.timeout", 0), ("boot.splashTheme", "../x"), ("boot.memtest", "on"), ("branding.menuPrefix", "a\nb"), ("branding.edition", "'x"),
             ("iso.manuals", 1), ("iso.rescueTools", None), ("storage.filesystems", ["btrfs"]), ("storage.filesystems", ["zfs", "zfs"]),
             ("extras.flatpak", "yes"), ("extras.appimage", 0), ("locale.formats", "nl"), ("audio.minQuantum", 8), ("audio.maxQuantum", 9000),
+            ("audio.allowedRates", [22050]), ("audio.allowedRates", [44100]), ("audio.allowedRates", ["48000"]), ("audio.allowedRates", 48000),
+            ("audio.resampleQuality", 15), ("audio.jackByDefault", "yes"), ("audio.modules", ["reverb"]), ("audio.modules", [True]), ("audio.modules", ["network", "network"]),
+            ("audio.jackPeriods", 1), ("audio.jackDesktopSound", 1), ("audio.systemCheck", None),
+            ("soundCard.match", "a b"), ("soundCard.match", "x\"; y"), ("soundCard.name", "'x"), ("soundCard.headroom", -1), ("soundCard.headroom", True),
+            ("soundCard.periodSize", 100), ("soundCard.periods", 1), ("soundCard.neverSleep", 0), ("soundCard.proAudio", "on"), ("soundCard.irqMode", 1),
+            ("soundCard.disableBatch", None), ("soundCard.rate", 22050), ("soundCard.format", "MP3"), ("soundCard.implicitFeedback", "1"), ("soundCard.volume", 1),
             ("customModule", "../x.nix"), ("customModule", True),
         ]:
             section, _, key = path.partition(".")
@@ -89,6 +95,17 @@ class Rules(unittest.TestCase):
             self.assertEqual(list(errors), [] if good else ["audio.quantum"])
         # Settings from before there was a choice, with a buffer only.
         self.assertEqual(rules.validate({"audio": {"quantum": 64}}), {})
+
+    def test_a_name_for_the_sound_card_needs_to_know_which_card(self):
+        for card, wrong in (({"name": "Studio"}, ["soundCard.match"]), ({"name": "Studio", "match": "Focusrite"}, []), ({"match": "usb-"}, [])):
+            self.assertEqual(list(rules.validate(rules.merge(rules.DEFAULTS, {"soundCard": card}))), wrong)
+
+    def test_the_bundles_name_free_packages_that_the_settings_accept(self):
+        for bundle in rules.BUNDLES.values():
+            changes = {"audio": {"daws": bundle["daws"], "plugins": bundle["plugins"]}, "packages": bundle["packages"]}
+            self.assertEqual(rules.validate(rules.merge(rules.DEFAULTS, changes)), {}, bundle["title"])
+            self.assertGreater(bundle["megabytes"], 0)
+            self.assertFalse({"reaper", "bitwig-studio", "renoise"} & {*bundle["daws"], *bundle["plugins"], *bundle["packages"]})
 
     def test_every_new_setting_has_a_control_on_the_page(self):
         page = (REPO / "tools/studio/static/index.html").read_text()

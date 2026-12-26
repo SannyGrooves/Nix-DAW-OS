@@ -17,7 +17,8 @@ class BuildScript(unittest.TestCase):
         shutil.copy(SCRIPT, root / "scripts")
         shutil.copytree(SCRIPT.parents[1] / "tools/studio", root / "tools/studio", ignore=shutil.ignore_patterns("tests", "__pycache__"))
         (root / "lib").mkdir(exist_ok=True)
-        shutil.copy(SCRIPT.parents[1] / "lib/looks.json", root / "lib")
+        for name in ("looks.json", "bundles.json"):
+            shutil.copy(SCRIPT.parents[1] / "lib" / name, root / "lib")
         (root / "profile.json").write_text('{"schema": 1}')
         self.bin, self.out, self.root = root / "bin", root / "out", root
         self.bin.mkdir()

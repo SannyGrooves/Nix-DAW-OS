@@ -171,6 +171,30 @@ own="p['customModule'] = 'custom.nix'; open(path.replace('profile.json', 'payloa
 try own iso "$own"
 try own-installed installed "$own"
 
+# The settings for sound: what reaches the files of PipeWire, WirePlumber and the kernel.
+if wanted sound; then
+  try sound iso "p['audio'].update(allowedRates=[48000, 96000], resampleQuality=10, jackByDefault=True, modules=['noiseRemoval', 'virtualCable', 'equalizer', 'network'], systemCheck=True); p['soundCard'] = dict(match='alsa_card.usb-X.1', name='Studio', headroom=256, periodSize=512, periods=4, neverSleep=True, proAudio=True, irqMode=True, disableBatch=True, rate=48000, format='S32LE', implicitFeedback=True)"
+  got=$("${nix[@]}" eval --raw "path:$work/sound#nixosConfigurations.iso.config" --apply 'c:
+    let
+      rules = c.services.pipewire.wireplumber.extraConfig."51-daw-os-sound-card"."monitor.alsa.rules";
+      pw = c.services.pipewire.extraConfig;
+      has = name: if builtins.any (p: (p.pname or p.name) == name) c.environment.systemPackages then "1" else "0";
+    in
+    builtins.toJSON (map (r: [ r.matches r.actions.update-props ]) rules)
+    + " rates=${toString pw.pipewire."92-nixdaw-latency"."context.properties"."default.clock.allowed-rates"} quality=${toString pw.client."92-daw-os-resample"."stream.properties"."resample.quality"}"
+    + " parts=${toString (builtins.filter (n: builtins.match "93-.*" n != null) (builtins.attrNames pw.pipewire))} ports=${toString c.networking.firewall.allowedUDPPorts}"
+    + " easyeffects=${has "easyeffects"} rtcqs=${has "rtcqs"} jack=${has "daw-os-jack-entries"} usb=${if builtins.match ".*implicit_fb=1,1.*" (builtins.replaceStrings [ "\n" ] [ " " ] c.boot.extraModprobeConfig) != null then "1" else "0"}"')
+  expected='[[[{"device.name":"~^alsa_card[.].*usb-X\\.1"}],{"device.description":"Studio","device.profile":"pro-audio"}],[[{"node.name":"~^alsa_(input|output)[.].*usb-X\\.1"}],{"api.alsa.disable-batch":true,"api.alsa.disable-tsched":true,"api.alsa.headroom":256,"api.alsa.period-num":4,"api.alsa.period-size":512,"audio.format":"S32LE","audio.rate":48000,"session.suspend-timeout-seconds":0}]] rates=48000 96000 quality=10 parts=93-daw-os-network 93-daw-os-noise-removal 93-daw-os-virtual-cable'
+  [[ "$got" == "$expected"* && "$got" == *"easyeffects=1 rtcqs=1 jack=1 usb=1" && "$got" == *" ports="*9875* ]] || { echo "FAILED  sound: $got"; exit 1; }
+  echo "ok      sound"
+fi
+try sound-jack2 installed "p['audio'].update(server='jack2', jackPeriods=3, jackDesktopSound=True, modules=['equalizer', 'network']); p['soundCard'] = dict(headroom=64, implicitFeedback=True)"
+# Every name in the ready-made choices of music software.
+try bundles iso "
+for b in json.load(open(path.replace('profile.json', 'lib/bundles.json'))).values():
+    for part, names in ((p['audio']['daws'], b['daws']), (p['audio']['plugins'], b['plugins']), (p['packages'], b['packages'])):
+        part.extend(n for n in names if n not in part)"
+
 entries="p['boot'] = dict(textMenu=True, entries=[dict(name='Zen kernel', kernel='zen'), dict(name='Newest', kernel='latest'), dict(name='Safe graphics', parameters=['nomodeset'])])"
 try entries iso "$entries"
 try entries-zen iso "p['kernel'] = 'zen'; p['boot'] = dict(entries=[dict(name='Standard', kernel='default')])"

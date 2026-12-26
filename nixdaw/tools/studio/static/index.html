@@ -529,12 +529,62 @@
         <label>Buffer, in frames<input type="number" data-key="audio.quantum" data-type="int" min="32" max="2048" step="1" list="quanta"></label>
         <label data-when="audio.server=pipewire">Smallest buffer a program may ask for<input type="number" data-key="audio.minQuantum" data-type="int" min="16" max="2048" list="quanta"></label>
         <label data-when="audio.server=pipewire">Largest buffer a program may ask for<input type="number" data-key="audio.maxQuantum" data-type="int" min="32" max="8192" list="quanta"></label>
+        <label data-when="audio.server=jack2">Number of buffers<input type="number" data-key="audio.jackPeriods" data-type="int" min="2" max="8"></label>
         <datalist id="quanta"><option>32</option><option>64</option><option>128</option><option>256</option><option>512</option><option>1024</option><option>2048</option></datalist>
       </div>
       <p class="hint" id="bufferTime"></p>
+      <label class="tick" data-when="audio.server=jack2"><input type="checkbox" data-key="audio.jackDesktopSound"><span><strong>Sound for other programs next to JACK</strong> For programs that use ALSA. Programs that need PulseAudio, such as many web browsers, stay silent. More delay for those programs; JACK itself stays as fast.</span></label>
+    </div>
+    <div class="card"><h3>Ready-made choices</h3>
+      <p class="hint">Each one adds programs to the two lists below. The sizes are estimates, next to the standard programs.</p>
+      <ul class="found" id="bundles" style="max-height:none"></ul>
+      <p class="hint">REAPER, Bitwig Studio and Renoise are proprietary. Turn on “Allow proprietary programs” under Linux programs, then search for <code>reaper</code>, <code>bitwig-studio</code> or <code>renoise</code> below.</p>
     </div>
     <div class="card"><h3>Music programs</h3><div data-list="audio.daws" data-search></div></div>
     <div class="card"><h3>Plug-ins</h3><div data-list="audio.plugins" data-search></div></div>
+    <div class="card" data-when="audio.server=pipewire">
+      <h3>My sound card</h3>
+      <p class="hint">For a card that crackles, clicks or drifts. Change one thing at a time, and leave the rest as it is. An ISO for several computers needs none of this.</p>
+      <div class="grid">
+        <label>Only for the card with this in its name<input type="text" data-key="soundCard.match" maxlength="100" placeholder="Every card"></label>
+        <label>Name to show<input type="text" data-key="soundCard.name" maxlength="40" placeholder="The card's own name"></label>
+        <label>Extra room against crackles, in frames<input type="number" data-key="soundCard.headroom" data-type="int" min="0" max="8192"></label>
+        <label>Block size, in frames<select data-key="soundCard.periodSize" data-type="int"><option value="0">Automatic</option><option>16</option><option>32</option><option>64</option><option>128</option><option>256</option><option>512</option><option>1024</option><option>2048</option></select></label>
+        <label>Number of blocks<select data-key="soundCard.periods" data-type="int"><option value="0">Automatic</option><option>2</option><option>3</option><option>4</option><option>6</option><option>8</option><option>16</option></select></label>
+        <label>Always this sample rate<select data-key="soundCard.rate" data-type="int"><option value="0">Automatic</option><option>44100</option><option>48000</option><option>88200</option><option>96000</option><option>176400</option><option>192000</option></select></label>
+        <label>Always this format<select data-key="soundCard.format"><option value="">Automatic</option><option value="S16LE">16 bits</option><option value="S24LE">24 bits, in 3 bytes</option><option value="S24_32LE">24 bits, in 4 bytes</option><option value="S32LE">32 bits</option></select></label>
+      </div>
+      <p class="hint">To find the name: start DAW-OS with the card connected, open the terminal and type <code>wpctl status -n</code>. In <code>alsa_card.usb-Focusrite_Scarlett_2i2-00</code>, the word <code>Focusrite</code> is enough. Extra room adds delay: 256 frames at 48 kHz is 5.3 ms.</p>
+      <label class="tick"><input type="checkbox" data-key="soundCard.neverSleep"><span><strong>Never let the card sleep</strong> No click and no lost first note after a silence. Uses a little more power.</span></label>
+      <label class="tick"><input type="checkbox" data-key="soundCard.proAudio"><span><strong>All inputs and outputs as they are</strong> The Pro Audio profile: no stereo pairs and no mixing by the system. For an interface with many inputs.</span></label>
+      <label class="tick"><input type="checkbox" data-key="soundCard.irqMode"><span><strong>Follow the card's own signal, not a timer</strong> Can lower the delay, or cure crackles. Costs more processor time.</span></label>
+      <label class="tick"><input type="checkbox" data-key="soundCard.disableBatch"><span><strong>Treat a USB card like a built-in one</strong> Can lower the delay of a USB card. Some cards crackle with it.</span></label>
+    </div>
+    <div class="card">
+      <h3>USB sound cards that drift</h3>
+      <label class="tick"><input type="checkbox" data-key="soundCard.implicitFeedback"><span><strong>Take the clock from the card's inputs</strong> For a USB card that crackles or drifts after a while. For every USB card at once; a card without inputs may stop working.</span></label>
+    </div>
+    <div class="card" data-when="audio.server=pipewire">
+      <h3>More from the sound server</h3>
+      <div data-set="audio.modules">
+        <label class="tick"><input type="checkbox" value="noiseRemoval"><span><strong>Microphone without noise</strong> An extra microphone to choose in calls and recordings. It takes out fans and keyboards, and adds a little delay.</span></label>
+        <label class="tick"><input type="checkbox" value="virtualCable"><span><strong>Virtual cable</strong> What one program plays into “Virtual cable”, another can record.</span></label>
+        <label class="tick"><input type="checkbox" value="equalizer"><span><strong>Equaliser for headphones and room</strong> The program EasyEffects, with sliders and presets.</span></label>
+        <label class="tick"><input type="checkbox" value="network"><span><strong>Sound to other computers</strong> An output that plays on every computer in your network that has this on too. Without a password: everyone in that network can listen, and can send sound to you. Use a cable; most Wi-Fi is too slow for it.</span></label>
+      </div>
+      <div class="grid" style="margin-top:10px">
+        <label>Quality of converting sample rates, 0 to 14<input type="number" data-key="audio.resampleQuality" data-type="int" min="0" max="14"></label>
+      </div>
+      <p class="hint">4 is the standard. 10 is cleaner and uses more of the processor.</p>
+      <div class="label">Sample rates the card may switch to</div>
+      <div data-set="audio.allowedRates" data-type="int" class="row"><label class="tick"><input type="checkbox" value="44100"><span>44100</span></label><label class="tick"><input type="checkbox" value="48000"><span>48000</span></label><label class="tick"><input type="checkbox" value="88200"><span>88200</span></label><label class="tick"><input type="checkbox" value="96000"><span>96000</span></label><label class="tick"><input type="checkbox" value="176400"><span>176400</span></label><label class="tick"><input type="checkbox" value="192000"><span>192000</span></label></div>
+      <p class="hint">Sound in another rate is converted. Your sample rate above must be one of them.</p>
+      <label class="tick"><input type="checkbox" data-key="audio.jackByDefault"><span><strong>Start the music programs with JACK</strong> Their entries in the menu then start with <code>pw-jack</code>, so they find JACK at once. For programs that use JACK, such as Ardour and Hydrogen.</span></label>
+    </div>
+    <div class="card">
+      <h3>Check the computer</h3>
+      <label class="tick"><input type="checkbox" data-key="audio.systemCheck"><span><strong>System check for sound</strong> Type <code>rtcqs</code> in the terminal to see what can be better. Music programs may then also keep the processor from sleeping deeply.</span></label>
+    </div>
   </section>
 
   <section id="p-desktop" hidden>
@@ -848,7 +898,7 @@ function changes() {
   });
   for (const [path, list] of Object.entries(lists)) put(path, list);
   document.querySelectorAll("[data-set]").forEach((box) => {
-    const chosen = [...box.querySelectorAll("input:checked")].map((el) => el.value), old = get(state.profile, box.dataset.set);
+    const chosen = [...box.querySelectorAll("input:checked")].map((el) => box.dataset.type === "int" ? Number(el.value) : el.value), old = get(state.profile, box.dataset.set);
     // The same choices in another order are no change.
     if ([...chosen].sort().join() !== [...old].sort().join()) put(box.dataset.set, chosen);
   });
@@ -863,7 +913,7 @@ function fill() {
     if (el.type === "checkbox") el.checked = Boolean(value); else el.value = el.type === "color" ? value.toLowerCase() : value ?? glassPreset()[el.dataset.glass];
   });
   document.querySelectorAll("[data-list]").forEach((box) => { lists[box.dataset.list] = [...get(state.profile, box.dataset.list)]; drawList(box); });
-  document.querySelectorAll("[data-set] input").forEach((el) => { el.checked = get(state.profile, el.closest("[data-set]").dataset.set).includes(el.value); });
+  document.querySelectorAll("[data-set] input").forEach((el) => { el.checked = get(state.profile, el.closest("[data-set]").dataset.set).map(String).includes(el.value); });
   branding = { ...state.profile.branding };
   lists["theme.colors"] = [...state.profile.theme.colors];
   drawSwatches();
@@ -881,6 +931,7 @@ function touched() {
   $("saved").textContent = dirty() ? "Changes not saved" : "Saved";
   customRules();
   desktopRules();
+  drawBundles();
   overview();
   preview();
   drawLook();
@@ -896,7 +947,7 @@ function showErrors(errors) {
   let first = null;
   for (const [name, text] of Object.entries(errors || {})) {
     const path = LONG[name] || name;
-    const el = path === "out" ? $("out") : key(path) || document.querySelector(`[data-list="${path}"], [data-part="${path}"]`) || key(`branding.${path}`);
+    const el = path === "out" ? $("out") : key(path) || document.querySelector(`[data-list="${path}"], [data-part="${path}"], [data-set="${path}"]`) || key(`branding.${path}`);
     if (!el) { rest.push(text); continue; }
     el.setAttribute("aria-invalid", "true");
     el.after(node("p", { class: "error" }, text));
@@ -975,6 +1026,29 @@ function drawList(box) {
   }
   const line = search ? input : node("div", { class: "row", style: "margin-top:8px;align-items:center" }, node("div", { style: "flex:1 1 240px" }, input), node("button", { type: "button", onclick: () => add(input.value.trim()) }, "Add"));
   box.replaceChildren(...(list.length ? [chips] : [node("p", { class: "hint" }, "None.")]), line, ...(search ? [found] : []));
+}
+
+/* ---- ready-made choices of music programs ---- */
+const BUNDLE = { daws: "audio.daws", plugins: "audio.plugins", packages: "packages" };
+function drawBundles() {
+  const names = (bundle) => Object.entries(BUNDLE).flatMap(([part, path]) => bundle[part].map((name) => [path, name]));
+  const all = Object.values(state.bundles);
+  const whole = (bundle) => names(bundle).every(([path, name]) => lists[path].includes(name));
+  const change = (id) => { document.querySelectorAll("[data-list]").forEach(drawList); touched(); $(id).focus(); };
+  $("bundles").replaceChildren(...Object.entries(state.bundles).map(([key, bundle]) => {
+    const id = `bundle-${key}`, there = whole(bundle);
+    // A name that another chosen bundle also has, stays.
+    const kept = new Set(all.filter((other) => other !== bundle && whole(other)).flatMap((other) => names(other).map(String)));
+    return node("li", {},
+      node("div", {}, node("strong", {}, bundle.title), ` about ${bundle.megabytes} MB`, node("small", {}, bundle.about)),
+      node("button", { type: "button", id, "aria-label": `${there ? "Remove" : "Add"} ${bundle.title}`, onclick: () => {
+        for (const [path, name] of names(bundle)) {
+          if (!there) { if (!lists[path].includes(name)) lists[path].push(name); }
+          else if (!kept.has(String([path, name]))) lists[path] = lists[path].filter((n) => n !== name);
+        }
+        change(id);
+      } }, there ? "Remove" : "Add"));
+  }));
 }
 
 /* ---- more entries in the start menu ---- */

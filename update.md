@@ -14,7 +14,7 @@ Change this table in the same commit as the work.
 | [1](#phase-1-quick-settings) | Quick settings: Zen kernel, menu time, smaller image, Flatpak, date formats | 1.8.0 | M | 0 | **done** in an emulator |
 | [2](#phase-2-your-own-nixos-settings-and-profiles) | A field for your own NixOS settings, and several profiles | 1.9.0 | M | 0 | **done** in an emulator |
 | [3](#phase-3-several-start-entries-on-one-iso) | Several start entries on one ISO | 1.10.0 | M | 1 | **done** in an emulator |
-| [4](#phase-4-sound-card-and-music-software) | Settings for your sound card, music software in bundles | 1.11.0 | L | 1 | open |
+| [4](#phase-4-sound-card-and-music-software) | Settings for your sound card, music software in bundles | 1.11.0 | L | 1 | **done** in an emulator, not yet with a real card |
 | [5](#phase-5-windows-programs-and-desktop) | Larger Windows programs, more desktop and language choices | 1.12.0 | L | 1 | open |
 | [6](#phase-6-graphics-and-devices) | NVIDIA, laptops, extra devices, a cache of your own | 1.13.0 | L | 3 | open |
 | [7](#phase-7-installer) | Installer: encryption, swap, snapshots, answers in a file, Secure Boot | 1.14.0 | L | 1 | open |
@@ -234,6 +234,16 @@ Also: the system check `rtcqs`, and access for the group `audio` to the processo
 **Done when:** each value can be read back in a started ISO with `pw-dump`; every bundle evaluates; and [the hardware checklist](nixdaw/docs/hardware-checklist.md), part B, is filled in for one real card.
 
 **Risk:** medium. Without a real card this phase can be written, but not called tested.
+
+**Found while building it** (26 December 2026)
+
+- NixOS's own "sound next to JACK" waits forever, because its service cannot find `alsa_in` and `jack_lsp`. `modules/audio.nix` gives it the path.
+- `plugdata` is not in the cache of NixOS and would be compiled, so it is not in the bundle Live coding. `scripts/bundle-sizes.py` refuses such names.
+- The equaliser is the program EasyEffects. The one inside PipeWire can only be set by typing numbers in a file.
+- `rtcqs` is not in NixOS; it is in `pkgs/rtcqs.nix`. It and the access to the processor's sleep control are one setting, `audio.systemCheck`, because the standard image had to stay the same.
+- The bundles hold only free programs. The page says how to add REAPER, Bitwig Studio and Renoise.
+
+**Still open:** part B of the hardware checklist, with a real sound card.
 
 ## Phase 5: Windows programs and desktop
 

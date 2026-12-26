@@ -70,7 +70,7 @@ A flake inside a git repository **only sees files that git tracks**. After addin
 | `boot.entries` | `[]` | up to 6 more entries in the start menu of the ISO. [More](#more-entries-in-the-start-menu) |
 | `boot.textMenu` | `false` | a start menu without pictures, for computers that show it wrongly. Only for UEFI |
 | `branding.menuPrefix`, `branding.edition` | `""` | a word before the name in the start menu; the name of an edition, such as `Studio`, in the system information |
-| `desktop` | `"gnome"` | `gnome` or `plasma`. Without this key: `plasma`, so an older `profile.json` keeps its desktop |
+| `desktop` | `"gnome"` | `gnome`, `plasma` or `xfce` (light, for older computers). Without this key: `plasma`, so an older `profile.json` keeps its desktop |
 | `theme.macStyle` | `"off"` | the MacOSStyle theme: `off`, `whitesur` or `tahoe`. The last two need `"desktop": "gnome"` ([guide 06](06-desktop.md#macosstyle-theme)) |
 | `theme.mode` | `"dark"` | `dark`, `light` |
 | `theme.accent` | `"#0078D4"` | `#RRGGBB` |
@@ -81,11 +81,11 @@ A flake inside a git repository **only sees files that git tracks**. After addin
 | `locale.keyboard` | `"us"` | an XKB layout, with an optional variant: `"us:intl"` |
 | `locale.more` | `[]` | more languages to choose on the running system, such as `de_DE` |
 | `locale.keyboardOptions` | `[]` | special keys: `caps:escape`, `caps:ctrl_modifier`, `caps:none`, `ctrl:swapcaps`, `compose:ralt`, `compose:rctrl`, `compose:menu`, `lv3:ralt_switch`, `altwin:swap_alt_win`, `numpad:mac` |
-| `locale.inputMethod` | `[]` | typing `chinese`, `japanese` and `korean`: IBus on GNOME, Fcitx on Plasma |
+| `locale.inputMethod` | `[]` | typing `chinese`, `japanese` and `korean`: IBus on GNOME, Fcitx on Plasma and XFCE |
 | `desktopRemove` | `[]` | programs of the desktop to leave out: names from `lib/desktop-programs.json`. Those of the other desktop do nothing |
 | `desktopSettings.nightLight` | `false` | warmer colours in the evening |
 | `desktopSettings.windowButtons` | `"standard"` | `standard`, `left`, or `close`: only that button |
-| `desktopSettings.screenScale` | `0` | GNOME: 100 or 200 percent; 0 is automatic |
+| `desktopSettings.screenScale` | `0` | GNOME and XFCE: 100 or 200 percent; 0 is automatic, which is 100 on XFCE |
 | `defaultApps.audio`, `.midi`, `.video`, `.web` | `""` | what opens a file: the name of a `.desktop` file. The build stops when there is none |
 | `fonts.extra` | `[]` | `cjk`: Chinese, Japanese and Korean, which GNOME already has. `world`: all other scripts |
 | `browser.homepage` | `""` | the start page of Firefox |
@@ -93,7 +93,7 @@ A flake inside a git repository **only sees files that git tracks**. After addin
 | `browser.noTelemetry` | `false` | no reports to Mozilla, no sponsored tiles and stories |
 | `network.openPorts` | `[]` | openings in the firewall, such as `udp:9000` or `tcp:8000-8010`. Everything else stays closed |
 | `extras.printing` | `false` | printers, over USB and the network |
-| `fileManager` | `"rustyfiles"` | what opens folders and `Meta+E`: `rustyfiles`, `dolphin`, or on GNOME `nautilus` (Files). The desktop's own is always installed ([guide 06](06-desktop.md#file-manager)) |
+| `fileManager` | `"rustyfiles"` | what opens folders and `Meta+E`: `rustyfiles`, `dolphin`, or on GNOME `nautilus` (Files) and on XFCE `thunar`. The desktop's own is always installed ([guide 06](06-desktop.md#file-manager)) |
 | `twinDesk` | `false` | TwinDesk: one mouse and keyboard, clipboard, files and screens for all your computers and your phone ([guide 06](06-desktop.md#twindesk)); also a tick box in the builder |
 | `taskbar.pinned` | file manager, Firefox, terminal, settings | names of `.desktop` files, left to right. The terminal, settings, files and system monitor of the other desktop are replaced by those of this one |
 | `audio.server` | `"pipewire"` | `pipewire`, or `jack2`: then only JACK programs have sound ([guide 07](07-audio.md#pipewire-or-jack2)) |
@@ -168,6 +168,8 @@ The files are in `payload/plugins/`, which git ignores, so they are never pushed
 | `modules/windows.nix` | WineASIO, Wine, fonts for Windows programs, yabridge, `.exe` handling |
 | `modules/desktop.nix` | Plasma: accent colour, shortcuts |
 | `modules/gnome.nix` | GNOME: dock, extensions, settings, shortcuts |
+| `modules/xfce.nix` | XFCE: taskbar, Start menu, settings, shortcuts, login screen |
+| `modules/gtk.nix` | Colours of GTK programs on GNOME and XFCE |
 | `modules/mac-style.nix`, `pkgs/mac-style/` | the MacOSStyle theme |
 | `modules/impossible.nix` | logs, panic screen, watchdog, memory protection |
 | `hosts/iso.nix` | things only the live ISO does (auto-login, no screen lock) |
@@ -250,7 +252,7 @@ Both ISOs are over 4 GiB, so neither can be stored as a file on a FAT32 drive. W
 
 `scripts/check-same.sh` says whether today's settings still give the same image as before your change. It builds nothing. `scripts/check-systems.sh` checks many sets of settings, or only the ones you name.
 
-`scripts/test-iso.sh` boots the test ISO with UEFI firmware and checks it over a serial console, then saves screenshots to `test-output/`. Checks: login, kernel release, example module, `/dev/ntsync`, preemption mode, panic screen setting, `.exe` registration, GNOME or Plasma, the MacOSStyle theme and its extensions, PipeWire and its latency file, plugins, Wine, SDK sample programs (if they are in `payload/`), NTSYNC use, low-latency settings, DAW mode, WineASIO, the Latency Checker and its tray icon, Windows-style shortcuts, and failed services.
+`scripts/test-iso.sh` boots the test ISO with UEFI firmware and checks it over a serial console, then saves screenshots to `test-output/`. Checks: login, kernel release, example module, `/dev/ntsync`, preemption mode, panic screen setting, `.exe` registration, the desktop, the MacOSStyle theme and its extensions, PipeWire and its latency file, plugins, Wine, SDK sample programs (if they are in `payload/`), NTSYNC use, low-latency settings, DAW mode, WineASIO, the Latency Checker and its tray icon, Windows-style shortcuts, and failed services.
 
 DAW mode and the latency check also have unit tests, which run during every build; see [`08-performance.md`](08-performance.md#working-on-it).
 

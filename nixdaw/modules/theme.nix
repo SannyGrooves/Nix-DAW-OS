@@ -148,6 +148,7 @@ let
   ownTerminal = custom || t.terminalOpacity < 100;
 
   icons = pkgs.callPackage ../pkgs/icons {
+    xfce = profile.desktop == "xfce";
     zip =
       if profile.icons.set == "import" then
         pkgs.callPackage ../lib/outside-file.nix {

@@ -1,10 +1,11 @@
-# Choices about the desktop, language, browser and network that both desktops share.
+# Choices about the desktop, language, browser and network that the desktops share.
 # Nothing here is on by default. What only one desktop knows is under its own heading.
 { lib, pkgs, profile, ... }:
 let
   inherit (profile) desktopSettings browser;
   gnome = profile.desktop == "gnome";
   plasma = profile.desktop == "plasma";
+  xfce = profile.desktop == "xfce";
   removable = lib.attrNames (lib.importJSON ../lib/desktop-programs.json).${profile.desktop};
   remove = lib.intersectLists removable profile.desktopRemove;
 
@@ -50,6 +51,7 @@ in
 {
   environment.gnome.excludePackages = lib.mkIf gnome (map (name: pkgs.${name}) remove);
   environment.plasma6.excludePackages = lib.mkIf plasma (map (name: pkgs.kdePackages.${name}) remove);
+  environment.xfce.excludePackages = lib.mkIf xfce (map (name: pkgs.${name}) remove);
 
   xdg.mime.defaultApplications = lib.concatMapAttrs (
     kind: name: lib.genAttrs kinds.${kind} (_: "${name}.desktop")
@@ -97,7 +99,7 @@ in
     lib.concatStringsSep "," profile.locale.keyboardOptions
   );
 
-  # GNOME always has IBus; gnome.nix adds these to its list of keyboards. Plasma works with Fcitx.
+  # GNOME always has IBus; gnome.nix adds these to its list of keyboards. Plasma and XFCE work with Fcitx.
   i18n.inputMethod = lib.mkIf (typing != [ ]) (
     if gnome then
       {
@@ -114,7 +116,7 @@ in
         enable = true;
         type = "fcitx5";
         fcitx5 = {
-          waylandFrontend = true;
+          waylandFrontend = plasma; # XFCE is still on X11
           addons = pick {
             chinese = pkgs.kdePackages.fcitx5-chinese-addons;
             japanese = pkgs.fcitx5-mozc;

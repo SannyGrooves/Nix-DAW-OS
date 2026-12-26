@@ -16,7 +16,7 @@ Change this table in the same commit as the work.
 | [3](#phase-3-several-start-entries-on-one-iso) | Several start entries on one ISO | 1.10.0 | M | 1 | **done** in an emulator |
 | [4](#phase-4-sound-card-and-music-software) | Settings for your sound card, music software in bundles | 1.11.0 | L | 1 | **done** in an emulator, not yet with a real card |
 | [5](#phase-5-windows-programs-and-desktop) | Larger Windows programs, more desktop and language choices | 1.12.0 | L | 1 | **done** in an emulator, XFCE moved to 5b |
-| [5b](#phase-5b-xfce) | XFCE, a light desktop for older computers | – | M | 5 | open |
+| [5b](#phase-5b-xfce) | XFCE, a light desktop for older computers | 1.12.1 | M | 5 | **done** in an emulator |
 | [6](#phase-6-graphics-and-devices) | NVIDIA, laptops, extra devices, a cache of your own | 1.13.0 | L | 3 | open |
 | [7](#phase-7-installer) | Installer: encryption, swap, snapshots, answers in a file, Secure Boot | 1.14.0 | L | 1 | open |
 | [8](#phase-8-next-to-windows) | Installing next to Windows | 1.15.0 | L | 7 | open |
@@ -289,6 +289,14 @@ Also: the system check `rtcqs`, and access for the group `audio` to the processo
 ## Phase 5b: XFCE
 
 `desktop` adds `xfce`: a light desktop for older computers. It needs its own side of the taskbar, theme, icons, shortcuts, file manager and tray icon, next to those of GNOME and Plasma. **Done when** `xfce` passes the whole start test. Needs phase 5.
+
+**Found while building it** (26 December 2026)
+
+- `fileManager` also takes `thunar`, which is the file manager of XFCE.
+- XFCE runs on X11, not on Wayland. `modules/xfce.nix` writes its settings to `/etc/xdg`, so your own changes stay on top of them.
+- In the power manager of XFCE 4.20, 0 stands for never. Older texts say 14, which is now 14 minutes: the computer wanted to go to sleep in the middle of the test. The start test reads both values.
+- XFCE always starts Thunar, and Thunar answers "Show in folder" of all programs. When you choose another file manager, Thunar is built without that name, so that build takes some minutes longer.
+- Windows programs, the tray icon, the four Windows shortcuts and see-through windows work as on the other two desktops.
 
 ## Phase 6: graphics and devices
 

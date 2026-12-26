@@ -12,7 +12,7 @@
 | --- | --- |
 | [![MacOS WhiteSur in light mode, with a file window and the dock](site/img/macos-whitesur.jpg)](#icons-and-theme) | [![MacOS Tahoe in dark mode, with a file window and the dock](site/img/macos-tahoe.jpg)](#icons-and-theme) |
 
-DAW-OS is built on NixOS 26.11. The audio settings are tuned for low latency from the first start, Windows programs run through Wine, and you choose the desktop: GNOME, if you like with a macOS look, or KDE Plasma with a Windows 11 look.
+DAW-OS is built on NixOS 26.11. The audio settings are tuned for low latency from the first start, Windows programs run through Wine, and you choose the desktop: GNOME, if you like with a macOS look, KDE Plasma with a Windows 11 look, or XFCE for older computers.
 
 > [!IMPORTANT]
 > **DAW-OS is an early version.** It is tested in virtual machines only, so not yet on a real PC, with an audio interface or with a commercial DAW. Do not put it on a computer you depend on. [What was tested](#what-was-tested)
@@ -118,7 +118,7 @@ DAW-OS now runs from the stick and leaves your disks alone. What you change is g
 
 ## Icons and theme
 
-**Choose the desktop first:** GNOME (standard) or KDE Plasma. For a macOS look, set **MacOSStyle theme** to one of its two variants:
+**Choose the desktop first:** GNOME (standard), KDE Plasma, or XFCE, which is the lightest. For a macOS look, set **MacOSStyle theme** to one of its two variants:
 
 | MacOSStyle theme | Windows and top bar | Icons and mouse pointer |
 | --- | --- | --- |
@@ -144,7 +144,7 @@ Both variants can be light or dark. You choose that in the builder.
 
 *Choosing it in the builder*
 
-Both need GNOME, because their dock and blur are GNOME extensions. The builder sets GNOME for you and does not let you combine them with KDE Plasma. [Details and limits](nixdaw/docs/06-desktop.md#macosstyle-theme)
+Both need GNOME, because their dock and blur are GNOME extensions. The builder sets GNOME for you and does not let you combine them with another desktop. [Details and limits](nixdaw/docs/06-desktop.md#macosstyle-theme)
 
 Open **Icons and theme** in the builder to change how the desktop looks. The preview follows every change.
 
@@ -182,7 +182,7 @@ Folders open in [RustyFiles](https://github.com/SannyGrooves/NixOS-rustyfiles), 
 
 ![The right-click menu of a video, with nine formats under Convert](site/img/rustyfiles-convert.jpg)
 
-**Prefer Dolphin?** Choose it in the builder on the page **File manager**, under "Search file manager to use". It works on GNOME and on KDE Plasma. The desktop's own file manager is always installed, so you can also [switch later on a running system](nixdaw/docs/06-desktop.md#file-manager).
+**Prefer Dolphin?** Choose it in the builder on the page **File manager**, under "Search file manager to use". It works on every desktop. The desktop's own file manager is always installed, so you can also [switch later on a running system](nixdaw/docs/06-desktop.md#file-manager).
 
 The makers of RustyFiles call its Linux version experimental. Dragging a sample into a DAW was not tried yet. Building an ISO with it compiles it on your computer the first time, which took about 15 minutes on four processor cores.
 

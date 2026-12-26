@@ -6,6 +6,7 @@ Choose it in the builder under **Icons and theme**, or with `desktop` in `profil
 |---|---|
 | `"gnome"` (new ISOs) | GNOME 51 with a dock, minimise and maximise buttons and tray icons. With or without the [MacOSStyle theme](#macosstyle-theme) |
 | `"plasma"` | KDE Plasma 6, arranged [like Windows 11](#look) |
+| `"xfce"` | XFCE 4.20: small and quick, [for older computers](#xfce) |
 
 A `profile.json` without `desktop` gets Plasma, so an older project or an installed system does not change its desktop with an update.
 
@@ -20,7 +21,7 @@ A `profile.json` without `desktop` gets Plasma, so an older project or an instal
 | Mouse pointer | [MacTahoe cursors](https://github.com/vinceliuice/MacTahoe-icon-theme/tree/main/cursors) | the same |
 | GNOME extensions | User Themes, Dash to Dock, Blur my Shell | the same |
 
-**It needs GNOME.** The dock, the blur and the theme of the top bar are GNOME extensions. The builder sets the desktop to GNOME when you choose a variant and keeps KDE Plasma out of reach until you set the theme to Off. A `profile.json` that combines them by hand is refused, by the builder and by Nix.
+**It needs GNOME.** The dock, the blur and the theme of the top bar are GNOME extensions. The builder sets the desktop to GNOME when you choose a variant and keeps the other desktops out of reach until you set the theme to Off. A `profile.json` that combines them by hand is refused, by the builder and by Nix.
 
 The theme decides the icons, mouse pointer, colours, and the place of the dock. `icons.set`, `theme.colors`, `theme.cursor`, `theme.panelPosition`, `theme.panelFloating` and `theme.panelCentred` are kept but not used. `theme.accent` still colours the boot screens, and fonts, dock size and terminal opacity work as usual.
 
@@ -34,6 +35,18 @@ Limits:
 - **RustyFiles** follows light, dark, the accent colour, the icons and the side of the window buttons. The buttons keep the shape of Windows. For round ones, choose Files under **Folders open in**.
 - **Blur** needs a graphics driver to be quick. Turn it off in the program Extensions if a slow computer lags.
 - The themes' wallpapers and Apple's logo are not included. The wallpaper stays the one from the builder.
+
+## XFCE
+
+The lightest of the three. In the emulator, the started desktop used about 780 MB of memory.
+
+- **Taskbar:** the Start button opens a menu with search. Next to it are your pinned programs; one that runs gets a line below its icon ([docklike](https://docs.xfce.org/panel-plugins/xfce4-docklike-plugin/start)). Height, place, middle or left, and transparency work as on the other two. "Floating" makes it as wide as what is on it, without a gap.
+- **Keys:** `Meta` opens the Start menu. `Meta+E`, `Ctrl+Shift+Esc`, `Meta+I`, `Meta+Shift+S`, `Meta+L`, `Meta+D`, `Meta+arrows` and `Meta+1` to `Meta+9` do what they do in Windows.
+- **Your own colours** reach programs made with GTK, the terminal and the taskbar.
+- **Night light** goes by the clock: warmer from 19:30, normal again at 7:30. XFCE has no setting for it. To turn it off: `systemctl --user mask --now daw-os-night-light`.
+- **USB sticks** are ready to use as soon as you plug them in, with an icon on the desktop.
+
+Limits: XFCE still runs on X11. It has no glass effect and no MacOSStyle theme, and the size of the screen is 100 or 200 percent. Defaults are in `modules/xfce.nix`, under `daw.xfconf`; what you change yourself is kept in `~/.config/xfce4`.
 
 ## GNOME and Plasma
 
@@ -127,11 +140,11 @@ The menu also lists **Discover**, KDE's software store. It does not install Nix 
 
 ## File manager
 
-Folders open in [RustyFiles](https://github.com/SannyGrooves/NixOS-rustyfiles), set to look like Windows Explorer. The desktop's own file manager is always installed as well: Files (Nautilus) on GNOME, Dolphin on Plasma. Choose another one in the builder, on the page "File manager", or with `"fileManager": "rustyfiles"`, `"dolphin"` or `"nautilus"` in `profile.json`. You can choose Dolphin on GNOME too: it is then added to the image. Files is for GNOME only. Without `"rustyfiles"`, RustyFiles is not on the image.
+Folders open in [RustyFiles](https://github.com/SannyGrooves/NixOS-rustyfiles), set to look like Windows Explorer. The desktop's own file manager is always installed as well: Files (Nautilus) on GNOME, Dolphin on Plasma, Thunar on XFCE. Choose another one in the builder, on the page "File manager", or with `"fileManager": "rustyfiles"`, `"dolphin"` or `"nautilus"` in `profile.json`. You can choose Dolphin on GNOME too: it is then added to the image. Files is for GNOME only. Without `"rustyfiles"`, RustyFiles is not on the image.
 
 The choice decides what `xdg-open` and other programs open folders with, what `Meta+E` starts, and which one is on the taskbar. If you took the file manager off the taskbar in the builder, it stays off. A `profile.json` from before this setting gets RustyFiles, on the taskbar in the place of Dolphin or Files. To have two file managers there, pin RustyFiles and the other one.
 
-**Switch on a running system**, for your own account only. These steps are for Plasma; on GNOME step 1 is enough, with `org.gnome.Nautilus.desktop`, and `Meta+E` follows it:
+**Switch on a running system**, for your own account only. These steps are for Plasma; on GNOME and XFCE step 1 is enough, with `org.gnome.Nautilus.desktop` or `thunar.desktop`, and `Meta+E` follows it:
 
 1. Folders: run `xdg-mime default org.kde.dolphin.desktop inode/directory`, or choose Dolphin in System Settings, Default Applications, File manager. For RustyFiles the name is `com.rustyfiles.linux.desktop`. "Show in folder" in other programs follows this choice.
 2. `Meta+E`: in System Settings, Keyboard, Shortcuts, remove it from one program and give it to the other.
@@ -172,7 +185,7 @@ What to know about RustyFiles:
 ## Change it
 
 - **File manager, pinned apps, language, keyboard, time zone:** pages in the builder, or `fileManager`, `taskbar` and `locale` in `profile.json`.
-- **Shortcuts:** on GNOME they are in `daw.dconf` in `modules/gnome.nix`. Plasma ignores a system-wide shortcut file in `/etc/xdg`. Add keys to the application's `.desktop` entry, as `taskManagerKey` in `modules/desktop.nix` does, or set them per user in System Settings.
+- **Shortcuts:** on GNOME they are in `daw.dconf` in `modules/gnome.nix`, on XFCE in `shortcuts` in `modules/xfce.nix`. Plasma ignores a system-wide shortcut file in `/etc/xdg`. Add keys to the application's `.desktop` entry, as `taskManagerKey` in `modules/desktop.nix` does, or set them per user in System Settings.
 - **Wallpaper, logo and Start button:** use the ISO DAW Builder (`scripts/studio.sh`) or put the files in `branding/` ([guide 04](04-iso-builder.md#branding)). Use pictures you have the right to share.
 
 These are system defaults. A user who changes a setting keeps their own choice, and an installed user's existing panel layout does not change when you rebuild. To see a new layout, use a fresh account or reset it with `plasma-apply-lookandfeel -a org.nixdaw.win11 --resetLayout`.

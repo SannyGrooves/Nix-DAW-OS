@@ -33,6 +33,7 @@ PY
 }
 
 kde="p['desktop'] = 'plasma'; "
+light="p['desktop'] = 'xfce'; "
 
 # Which file manager a system really gets: the default program for folders, the parts that come
 # with rustyfiles, and the first pin of the taskbar.
@@ -58,6 +59,8 @@ files plasma "$kde" "com.rustyfiles.linux.desktop program=1 keys=1 pin=com.rusty
 old="p.pop('fileManager', None); p['taskbar']['pinned'][0] = 'org.kde.dolphin'; "
 files old-gnome "$old" "com.rustyfiles.linux.desktop program=1 keys=1 pin=com.rustyfiles.linux"
 files old-plasma "$kde$old" "com.rustyfiles.linux.desktop program=1 keys=1 pin=com.rustyfiles.linux"
+files xfce "$light" "com.rustyfiles.linux.desktop program=1 keys=1 pin=com.rustyfiles.linux"
+files xfce-thunar "$light p['fileManager'] = 'nautilus'" "thunar.desktop program=0 keys=0 pin=thunar"
 files dolphin "$kde p['fileManager'] = 'dolphin'" "org.kde.dolphin.desktop program=0 keys=0 pin=org.kde.dolphin"
 # TwinDesk: the program, its source for the installer, its ports, and who may run its input helper.
 twindesk() { # name, system, changes to profile.json as Python, what is wanted
@@ -81,6 +84,7 @@ try live iso "pass"
 try test iso-test "pass"
 try installed installed "pass"
 try plasma-installed installed "$kde"
+try xfce-installed installed "$light"
 
 # The desktop, and the MacOSStyle theme on it: the themes and extensions a new user starts with.
 desktop() { # name, changes to profile.json as Python, what is wanted
@@ -94,6 +98,7 @@ desktop() { # name, changes to profile.json as Python, what is wanted
       extensions = map (e: builtins.head (builtins.split "@" e)) c.daw.dconf."org/gnome/shell".enabled-extensions;
     in
     "gnome=${on c.services.desktopManager.gnome.enable} plasma=${on c.services.desktopManager.plasma6.enable}"
+    + (if c.services.xserver.desktopManager.xfce.enable then " xfce=1 ${c.daw.xfconf.xsettings.Net.ThemeName} ${c.services.displayManager.defaultSession}" else "")
     + (if c.services.desktopManager.gnome.enable then
       " ${look.gtk-theme} ${look.icon-theme} ${look.cursor-theme} ${builtins.concatStringsSep "," extensions}"
     else "")')
@@ -102,6 +107,7 @@ desktop() { # name, changes to profile.json as Python, what is wanted
 }
 desktop gnome "pass" "gnome=1 plasma=0 adw-gtk3-dark daw-os-glass-dark breeze_cursors dash-to-dock,appindicatorsupport"
 desktop kde "$kde" "gnome=0 plasma=1"
+desktop xfce-light "$light p['theme']['mode'] = 'light'" "gnome=0 plasma=0 xfce=1 adw-gtk3 xfce"
 desktop whitesur "p['theme']['macStyle'] = 'whitesur'" "gnome=1 plasma=0 WhiteSur-Dark MacTahoe-dark MacTahoe-cursors dash-to-dock,appindicatorsupport,user-theme,blur-my-shell"
 desktop tahoe "p['theme'].update(macStyle='tahoe', mode='light')" "gnome=1 plasma=0 MacTahoe-Light MacTahoe-light MacTahoe-cursors dash-to-dock,appindicatorsupport,user-theme,blur-my-shell"
 for style in whitesur tahoe; do
@@ -118,6 +124,7 @@ try automatic installed "p['tuning'].update(power='automatic')"
 try plain iso "p['windows']['enable'] = False; p['tuning'].update(power='automatic', dawMode=False); p['tray']['latencyChecker'] = False"
 colours="['1e1e2e','181825','313244','45475a','585b70','cdd6f4','f5e0dc','b4befe','f38ba8','fab387','f9e2af','a6e3a1','94e2d5','89b4fa','cba6f7','f2cdcd']"
 try plasma-theme iso "$kde p['theme'] = {'mode': 'dark', 'accent': '#89B4FA', 'colors': $colours}"
+try xfce-theme installed "$light p['theme'] = {'mode': 'dark', 'accent': '#89B4FA', 'colors': $colours, 'panelPosition': 'top', 'panelFloating': True, 'terminalOpacity': 80}"
 try theme iso "p['theme'] = {'mode': 'dark', 'accent': '#89B4FA', 'colors': $colours, 'font': 'Figtree', 'panelSize': 'large'}; p['icons'] = {'set': 'daw-os'}"
 # The glass effect: which window effect and Plasma style a system starts with.
 glass() { # name, changes to profile.json as Python, what is wanted
@@ -193,6 +200,7 @@ try sound-jack2 installed "p['audio'].update(server='jack2', jackPeriods=3, jack
 more="p['windows'].update(scale=200, wine='staging', asio=False, manager='bottles'); p['locale'].update(more=['nl_NL', 'de_DE'], keyboardOptions=['caps:escape', 'compose:ralt'], inputMethod=['chinese', 'japanese', 'korean']); p['desktopSettings'] = dict(nightLight=True, windowButtons='left', screenScale=200); p['defaultApps'] = dict(web='firefox'); p['fonts'] = dict(extra=['cjk', 'world']); p['browser'] = dict(homepage='https://example.org/', languages=['nl'], noTelemetry=True); p['network'] = dict(openPorts=['udp:9000', 'tcp:8000-8010']); p['extras'] = dict(printing=True); p['desktopRemove'] = sum((list(d) for d in json.load(open(path.replace('profile.json', 'lib/desktop-programs.json'))).values()), [])"
 try choices iso "$more"
 try choices-plasma installed "$kde $more"
+try choices-xfce iso "$light $more"
 if wanted choices; then
   got=$("${nix[@]}" eval --raw "path:$work/choices#nixosConfigurations.iso.config" --apply 'c:
     let has = name: if builtins.any (p: (p.pname or p.name) == name) c.environment.systemPackages then "1" else "0"; in

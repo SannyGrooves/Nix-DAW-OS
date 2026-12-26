@@ -27,5 +27,10 @@
     "okular": "Okular, documents",
     "plasma-browser-integration": "Browser integration",
     "qrca": "QR code scanner"
+  },
+  "xfce": {
+    "mousepad": "Mousepad, text editor",
+    "parole": "Parole, video player",
+    "ristretto": "Ristretto, pictures"
   }
 }

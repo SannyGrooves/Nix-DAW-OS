@@ -47,8 +47,8 @@ class Rules(unittest.TestCase):
     def test_the_page_offers_the_file_managers_and_says_what_a_first_build_costs(self):
         page = (REPO / "tools/studio/static/index.html").read_text()
         choice = re.search(r'<select data-key="fileManager"[^>]*>(.*?)</select>', page, re.S)[1]
-        self.assertEqual(re.findall(r'value="([a-z]+)"', choice), ["rustyfiles", "dolphin", "nautilus"])
-        self.assertEqual(re.findall(r'\{ value: "([a-z]+)", name:', page), ["rustyfiles", "dolphin", "nautilus"])
+        self.assertEqual(re.findall(r'value="([a-z]+)"', choice), list(rules.FOLDERS))
+        self.assertEqual(re.findall(r'\{ value: "([a-z]+)", name:', page), list(rules.FOLDERS))
         self.assertRegex(page, r'data-when="fileManager=rustyfiles">[^<]*compil')
         self.assertIn("Search file manager to use", page)
         source = re.search(r'from: "(github\.com/[^"]+)"', page)[1]
@@ -67,8 +67,8 @@ class Rules(unittest.TestCase):
             ("audio.server", "oss"), ("audio.jackDevice", "hw:0; reboot"), ("audio.daws", "ardour"), ("audio.plugins", ["a b"]),
             ("tuning.power", "turbo"), ("tuning.dawMode", 1), ("tuning.extraDaws", ["a/b"]), ("kernel", "hardened"), ("windows.enable", "yes"),
             ("packages", ["x", "x"]), ("unfree", None), ("iso.compression", "xz"), ("locale.language", "Dutch"),
-            ("locale.keyboard", "us'"), ("locale.timeZone", "../etc/passwd"), ("taskbar.pinned", ["a"] * 13), ("fileManager", "thunar"),
-            ("desktop", "xfce"), ("twinDesk", "yes"), ("theme.macStyle", "sonoma"),
+            ("locale.keyboard", "us'"), ("locale.timeZone", "../etc/passwd"), ("taskbar.pinned", ["a"] * 13), ("fileManager", "nemo"),
+            ("desktop", "mate"), ("twinDesk", "yes"), ("theme.macStyle", "sonoma"),
             ("boot.textMenu", "no"), ("boot.entries", {}), ("boot.entries", [{"name": "x"}]), ("boot.entries", [{"kernel": "zen"}]),
             ("boot.entries", [{"name": "x", "kernel": "hardened"}]), ("boot.entries", [{"name": "x", "parameters": ["a b"]}]),
             ("boot.entries", [{"name": "x'", "kernel": "zen"}]), ("boot.entries", [{"name": "x", "kernel": "zen", "init": "y"}]),
@@ -144,13 +144,13 @@ class Rules(unittest.TestCase):
     def test_the_file_manager_is_the_same_everywhere(self):
         smoke = (REPO / "tests/smoke.py").read_text()
         page = (REPO / "tools/studio/static/index.html").read_text()
-        for choice, entry in {"rustyfiles": "com.rustyfiles.linux", "dolphin": "org.kde.dolphin", "nautilus": "org.gnome.Nautilus"}.items():
+        for choice, entry in rules.FOLDERS.items():
             self.assertIsNone(rules.RULES["fileManager"](choice))
-            self.assertIn(f'"{choice}": "{entry}"', smoke)
             self.assertIn(f'{choice}: "{entry}"', page)
         self.assertEqual(rules.DEFAULTS["taskbar"]["pinned"][0], "com.rustyfiles.linux")
         pinned = json.dumps(rules.DEFAULTS["taskbar"]["pinned"])
         self.assertIn("rules.merge(rules.DEFAULTS, given)", smoke)
+        self.assertIn("FOLDERS = rules.FOLDERS", smoke)
         nix = " ".join((REPO / "lib/profile.nix").read_text().split())
         self.assertIn(" ".join(f'"{name}"' for name in rules.DEFAULTS["taskbar"]["pinned"]), nix)
 
@@ -175,6 +175,11 @@ class Rules(unittest.TestCase):
             ("gnome", "rustyfiles", [files], "rustyfiles", [ours]),
             ("gnome", "dolphin", [files, dolphin], "dolphin", [files, dolphin]),
             ("plasma", "nautilus", [files], "dolphin", [dolphin]),
+            ("plasma", "thunar", ["thunar"], "dolphin", [dolphin]),
+            ("gnome", "thunar", ["thunar"], "nautilus", [files]),
+            ("xfce", "nautilus", [files], "thunar", ["thunar"]),
+            ("xfce", "dolphin", ["thunar"], "dolphin", [dolphin]),
+            ("xfce", "rustyfiles", ["thunar"], "rustyfiles", [ours]),
         ):
             done = rules.complete({"desktop": desktop, "fileManager": chosen, "taskbar": {"pinned": pins}})
             self.assertEqual((done["fileManager"], done["taskbar"]["pinned"]), (manager, wanted), (desktop, chosen, pins))
@@ -189,7 +194,7 @@ class Rules(unittest.TestCase):
         for style in ("whitesur", "tahoe"):
             theme = {"theme": {"macStyle": style}}
             self.assertEqual(rules.validate(rules.merge(rules.DEFAULTS, {"desktop": "gnome", **theme})), {})
-            for other in ({"desktop": "plasma"}, {}):
+            for other in ({"desktop": "plasma"}, {"desktop": "xfce"}, {}):
                 errors = rules.validate(rules.merge(rules.DEFAULTS, {**other, **theme}))
                 self.assertEqual(list(errors), ["desktop"])
                 self.assertIn("GNOME", errors["desktop"])
@@ -198,7 +203,7 @@ class Rules(unittest.TestCase):
     def test_the_page_offers_the_desktops_and_the_macos_style_theme(self):
         page = (REPO / "tools/studio/static/index.html").read_text()
         desktops = re.search(r'<select data-key="desktop"[^>]*>(.*?)</select>', page, re.S)[1]
-        self.assertEqual(re.findall(r'value="([a-z]+)"', desktops), ["gnome", "plasma"])
+        self.assertEqual(re.findall(r'value="([a-z]+)"', desktops), ["gnome", "plasma", "xfce"])
         styles = re.search(r'<label>MacOSStyle theme<select data-key="theme.macStyle"[^>]*>(.*?)</select>', page, re.S)[1]
         self.assertEqual(re.findall(r'value="([a-z]+)">([^<]+)<', styles), [("off", "Off"), ("whitesur", "MacOS WhiteSur"), ("tahoe", "MacOS Tahoe")])
 

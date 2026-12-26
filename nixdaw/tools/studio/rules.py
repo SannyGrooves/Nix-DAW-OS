@@ -5,6 +5,8 @@ from pathlib import Path
 
 LOOKS = json.loads((Path(__file__).resolve().parents[2] / "lib" / "looks.json").read_text())
 DESKTOP_PROGRAMS = json.loads((Path(__file__).resolve().parents[2] / "lib" / "desktop-programs.json").read_text())
+# The file managers to choose from, with the names of their .desktop files
+FOLDERS = {"rustyfiles": "com.rustyfiles.linux", "dolphin": "org.kde.dolphin", "nautilus": "org.gnome.Nautilus", "thunar": "thunar"}
 BUNDLES = json.loads((Path(__file__).resolve().parents[2] / "lib" / "bundles.json").read_text())
 
 BRANDING = {
@@ -265,8 +267,8 @@ RULES = {
     "browser.languages": some_of(*FIREFOX),
     "browser.noTelemetry": switch,
     "network.openPorts": ports,
-    "desktop": one_of("gnome", "plasma"),
-    "fileManager": one_of("rustyfiles", "dolphin", "nautilus"),
+    "desktop": one_of("gnome", "plasma", "xfce"),
+    "fileManager": one_of(*FOLDERS),
     "twinDesk": switch,
     "taskbar.pinned": names(PACKAGE, "not a program name", 12),
     "audio.server": one_of("pipewire", "jack2"),
@@ -386,12 +388,11 @@ def complete(profile):
     done = merge(DEFAULTS, profile)
     # The pinned file manager is the chosen one: settings from before RustyFiles still pin Dolphin.
     # modules/file-manager.nix does the same for the ISO.
-    names = {"rustyfiles": "com.rustyfiles.linux", "dolphin": "org.kde.dolphin", "nautilus": "org.gnome.Nautilus"}
     pins = done["taskbar"]["pinned"]
-    if done["fileManager"] == "nautilus" and done["desktop"] == "plasma":
-        done["fileManager"] = "dolphin"  # GNOME's Files is not on Plasma
-    chosen = names.get(str(done["fileManager"]))
+    if done["fileManager"] in ("nautilus", "thunar"):  # these two work on their own desktop only
+        done["fileManager"] = {"gnome": "nautilus", "plasma": "dolphin", "xfce": "thunar"}.get(done["desktop"], done["fileManager"])
+    chosen = FOLDERS.get(str(done["fileManager"]))
     if chosen and chosen not in pins:
-        named = [chosen if pin in names.values() else pin for pin in pins]
+        named = [chosen if pin in FOLDERS.values() else pin for pin in pins]
         done["taskbar"] = {**done["taskbar"], "pinned": list(dict.fromkeys(named))}
     return done

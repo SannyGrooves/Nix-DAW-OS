@@ -378,10 +378,11 @@
         <div class="card">
           <h3>Desktop and theme</h3>
           <div class="pair">
-            <label>Desktop<select data-key="desktop" id="desktop" aria-describedby="desktopNote"><option value="gnome">GNOME</option><option value="plasma">KDE Plasma</option></select></label>
+            <label>Desktop<select data-key="desktop" id="desktop" aria-describedby="desktopNote"><option value="gnome">GNOME</option><option value="plasma">KDE Plasma</option><option value="xfce">XFCE</option></select></label>
             <label>MacOSStyle theme<select data-key="theme.macStyle" id="macStyle" aria-describedby="desktopNote"><option value="off">Off</option><option value="whitesur">MacOS WhiteSur</option><option value="tahoe">MacOS Tahoe</option></select></label>
           </div>
           <p class="result" id="desktopNote" role="status"></p>
+          <p class="hint" data-when="desktop=xfce">XFCE is the lightest of the three, for older computers. It still uses X11, the older way to draw the screen, and has no glass effect.</p>
           <p class="hint">The MacOSStyle theme brings its own windows, icons, cursor, colours, dock and blur. Both variants have the <a href="https://github.com/SannyGrooves/NixOS-MacTahoe-icon-theme" target="_blank" rel="noreferrer">MacTahoe icons</a> and cursors. Based on <a href="https://github.com/vinceliuice/WhiteSur-gtk-theme" target="_blank" rel="noreferrer">WhiteSur</a> and <a href="https://github.com/vinceliuice/MacTahoe-gtk-theme" target="_blank" rel="noreferrer">MacTahoe</a> by Vince Liuice. Not made by Apple.</p>
         </div>
         <div class="card">
@@ -452,8 +453,8 @@
             <label>Cursor<select data-key="theme.cursor" id="cursor"></select></label>
             <label>Cursor size<input type="number" data-key="theme.cursorSize" data-type="int" min="16" max="64" step="8"></label>
           </div>
-          <label class="tick"><input type="checkbox" data-key="theme.panelCentred"><span><strong>Programs in the middle of the taskbar</strong> Off: on the left. On KDE Plasma this includes the Start button.</span></label>
-          <label class="tick"><input type="checkbox" data-key="theme.panelFloating"><span><strong>Floating taskbar</strong> With a gap around it and round corners. On GNOME: only as wide as its programs.</span></label>
+          <label class="tick"><input type="checkbox" data-key="theme.panelCentred"><span><strong>Programs in the middle of the taskbar</strong> Off: on the left. On KDE Plasma and XFCE this includes the Start button.</span></label>
+          <label class="tick"><input type="checkbox" data-key="theme.panelFloating"><span><strong>Floating taskbar</strong> With a gap around it and round corners. On GNOME and XFCE: only as wide as its programs.</span></label>
         </div>
       </div>
       <div class="beside">
@@ -622,7 +623,7 @@
         <label class="tick"><input type="checkbox" value="japanese"><span><strong>Japanese</strong> Mozc.</span></label>
         <label class="tick"><input type="checkbox" value="korean"><span><strong>Korean</strong> Hangul.</span></label>
       </div>
-      <p class="hint">Switch between keyboards with the Windows key and Space on GNOME, and with Ctrl and Space on KDE Plasma.</p>
+      <p class="hint">Switch between keyboards with the Windows key and Space on GNOME, and with Ctrl and Space on KDE Plasma and XFCE.</p>
       </details>
     </div>
     <div class="card">
@@ -643,9 +644,9 @@
       <h3>How the desktop behaves</h3>
       <div class="grid">
         <label>Window buttons<select data-key="desktopSettings.windowButtons"><option value="standard">As in the theme</option><option value="left">On the left</option><option value="close">Only a close button</option></select></label>
-        <label data-when="desktop=gnome">Size of everything on the screen<select data-key="desktopSettings.screenScale" data-type="int"><option value="0">Automatic</option><option value="100">100 percent</option><option value="200">200 percent</option></select></label>
+        <label data-when="desktop=gnome|xfce">Size of everything on the screen<select data-key="desktopSettings.screenScale" data-type="int"><option value="0">Automatic</option><option value="100">100 percent</option><option value="200">200 percent</option></select></label>
       </div>
-      <label class="tick"><input type="checkbox" data-key="desktopSettings.nightLight"><span><strong>Night light</strong> Warmer colours in the evening.</span></label>
+      <label class="tick"><input type="checkbox" data-key="desktopSettings.nightLight"><span><strong>Night light</strong> Warmer colours in the evening. On XFCE it goes by the clock, from half past seven.</span></label>
       <p class="hint">These are the first choices on DAW-OS. You can change them there in the settings.</p>
     </div>
     <div class="card">
@@ -653,7 +654,7 @@
       <div class="grid">
         <label>Sound files<input type="text" data-key="defaultApps.audio" list="apps-audio" placeholder="The desktop's own choice"></label><datalist id="apps-audio"><option value="org.gnome.Decibels">Audio Player, on GNOME</option><option value="org.kde.elisa">Elisa, on KDE Plasma</option><option value="org.audacityteam.Audacity">Audacity, when you added it</option></datalist>
         <label>MIDI files<input type="text" data-key="defaultApps.midi" list="apps-midi" placeholder="The desktop's own choice"></label><datalist id="apps-midi"><option value="lmms">LMMS, when you added it</option><option value="org.musescore.MuseScore">MuseScore, when you added it</option></datalist>
-        <label>Videos<input type="text" data-key="defaultApps.video" list="apps-video" placeholder="The desktop's own choice"></label><datalist id="apps-video"><option value="org.gnome.Showtime">Video Player, on GNOME</option><option value="mpv">mpv, when you added it</option></datalist>
+        <label>Videos<input type="text" data-key="defaultApps.video" list="apps-video" placeholder="The desktop's own choice"></label><datalist id="apps-video"><option value="org.gnome.Showtime">Video Player, on GNOME</option><option value="org.xfce.Parole">Parole, on XFCE</option><option value="mpv">mpv, when you added it</option></datalist>
         <label>Web pages<input type="text" data-key="defaultApps.web" list="apps-web" placeholder="The desktop's own choice"></label><datalist id="apps-web"><option value="firefox">Firefox</option></datalist>
       </div>
       <p class="hint">The name of the program's .desktop file, without ".desktop". The build stops with a message when there is no such program.</p>
@@ -696,7 +697,7 @@
     <div class="card">
       <label>Search file manager to use<input type="search" id="fileSearch" placeholder="RustyFiles, Dolphin" autocomplete="off"></label>
       <ul class="found" id="fileChoices" aria-label="File managers"></ul>
-      <select data-key="fileManager" aria-label="File manager" hidden><option value="rustyfiles">RustyFiles</option><option value="dolphin">Dolphin</option><option value="nautilus">Files</option></select>
+      <select data-key="fileManager" aria-label="File manager" hidden><option value="rustyfiles">RustyFiles</option><option value="dolphin">Dolphin</option><option value="nautilus">Files</option><option value="thunar">Thunar</option></select>
       <p class="hint" data-when="fileManager=rustyfiles">The first build compiles RustyFiles, which can take half an hour or more. Its makers call the Linux version experimental, and dragging a sample into a DAW was not tried.</p>
       <p class="hint" id="fileOwn"></p>
     </div>
@@ -1008,7 +1009,7 @@ function fill() {
 function touched() {
   document.querySelectorAll("[data-when]").forEach((el) => {
     const [path, wanted] = el.dataset.when.split("=");
-    el.hidden = String(read(key(path))) !== wanted;
+    el.hidden = !wanted.split("|").includes(String(read(key(path))));
   });
   const frames = Number(key("audio.quantum").value), rate = Number(key("audio.rate").value);
   $("bufferTime").textContent = frames > 0 ? `One buffer lasts ${(frames / rate * 1000).toFixed(1)} ms. Smaller answers faster; larger is safer against dropouts.` : "";
@@ -1218,7 +1219,7 @@ function palette() {
   const mode = key("theme.mode").value, mac = MACOS[macStyle()];
   if (mac) return [...mac[mode], ...ADWAITA[mode].slice(3)];
   if (lists["theme.colors"]?.length) return lists["theme.colors"];
-  return (key("desktop").value === "gnome" ? ADWAITA : BREEZE)[mode];
+  return (key("desktop").value === "plasma" ? BREEZE : ADWAITA)[mode];
 }
 const parts = (hex) => [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const luminance = (hex) => { const [r, g, b] = parts(hex).map((v) => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
@@ -1316,7 +1317,7 @@ function drawGlass(cover, optics, blur, preset) {
 }
 async function drawLook() {
   if (!state) return;
-  const gnome = key("desktop").value === "gnome", mac = macStyle() !== "off";
+  const desktop = key("desktop").value, gnome = desktop === "gnome", mac = macStyle() !== "off";
   const c = palette(), look = $("look").style, value = (name) => key("theme." + name).value;
   for (const box of [$("look"), $("s-desktop")]) {
     box.classList.toggle("gnome", gnome); box.classList.toggle("mac", mac); box.classList.toggle("tahoe", macStyle() === "tahoe");
@@ -1328,7 +1329,7 @@ async function drawLook() {
   look.setProperty("--scale", Math.min(Math.max(value("fontSize") / 10, .7), 1.6)); look.setProperty("--mscale", Math.min(Math.max(value("monoSize") / 10, .7), 1.6));
   look.setProperty("--bar", { small: .8, normal: 1, large: 1.27 }[value("panelSize")]);
   const back = `color-mix(in srgb, #${c[0]} ${{ adaptive: 80, translucent: 60, opaque: 100 }[value("panelOpacity")]}%, transparent)`;
-  const glass = gnome ? "off" : value("glassEffect"), clear = GLASS[glass]?.clear;
+  const glass = desktop === "plasma" ? value("glassEffect") : "off", clear = GLASS[glass]?.clear;
   $("glassTune").hidden = !clear;
   $("opticsNow").value = `${value("glassOptics")}%`; $("blurNow").value = value("glassBlur");
   if (clear) drawGlass(c[0], Number(value("glassOptics")), Number(value("glassBlur")), GLASS[glass]);
@@ -1349,14 +1350,14 @@ async function drawLook() {
     (luminance(c[0]) < luminance(c[5])) !== (value("mode") === "dark") && `These colours are for a ${value("mode") === "dark" ? "light" : "dark"} desktop. Change Dark or light to match.`,
   ].filter(Boolean);
   $("contrast").replaceChildren(...weak.map((text) => node("li", {}, text)));
-  const set = value2("icons.set"), theme = set === "import" ? value2("icons.theme") : set + (value("mode") === "dark" ? "-dark" : ""), wanted = `${set}/${theme}/${state.profile.icons.sha256}/${gnome}/${mac}`;
+  const set = value2("icons.set"), theme = set === "import" ? value2("icons.theme") : set + (value("mode") === "dark" ? "-dark" : ""), wanted = `${set}/${theme}/${state.profile.icons.sha256}/${desktop}/${mac}`;
   if (wanted !== sampled) {
     sampled = wanted;
     const { ok, data } = await call("GET", `/api/icons/samples?set=${set}&theme=${encodeURIComponent(theme)}`);
     if (sampled !== wanted) return;
     samples = ok ? data : {};
     $("iconGrid").replaceChildren(...Object.entries(samples).map(([name, src]) => node("img", { src, alt: name, title: name })));
-    $("iconNote").textContent = mac ? "The MacOSStyle theme has the MacTahoe icons. This set is for when that theme is off." : set === "fluent" ? "Fluent is downloaded during the build, so there is no preview." : set === "import" ? "" : gnome ? "Both DAW-OS sets are always on the system." : "Both DAW-OS sets are always on the system. Change them later under System Settings, Icons.";
+    $("iconNote").textContent = mac ? "The MacOSStyle theme has the MacTahoe icons. This set is for when that theme is off." : set === "fluent" ? "Fluent is downloaded during the build, so there is no preview." : set === "import" ? "" : "Both DAW-OS sets are always on the system." + ({ plasma: " Change them later under System Settings, Icons.", xfce: " Change them later under Settings, Appearance." }[desktop] ?? "");
     document.querySelectorAll("[data-icon]").forEach((el) => { const src = samples[el.dataset.icon]; el.style.visibility = src ? "" : "hidden"; if (src) el.src = src; });
   }
 }
@@ -1684,7 +1685,7 @@ function drawProfiles() {
       field.select();
     };
     return node("tr", {}, title,
-      node("td", {}, p.good ? `${p.title}, ${p.desktop === "gnome" ? "GNOME" : "KDE Plasma"}, kernel: ${KERNELS[p.kernel]}` : "This file cannot be read"), node("td", {}, when(p.when)),
+      node("td", {}, p.good ? `${p.title}, ${DESKTOPS[p.desktop] ?? p.desktop}, kernel: ${KERNELS[p.kernel]}` : "This file cannot be read"), node("td", {}, when(p.when)),
       node("td", {}, p.good && !p.same ? button("Open", async () => {
         const text = "Its settings replace the current ones, which go into the history under Maintain." + (dirty() ? "\nChanges that you did not save are lost." : "");
         if (await ask(`Open ${p.name}?`, text, "Open")) profileCall("open", { name: p.name }, `${p.name} is open.`);
@@ -1963,19 +1964,21 @@ tabs.forEach((tab, i) => {
 const MAC_OWN = ["#iconSet", "#iconTheme", "#iconChoose", "#scheme", "#schemeEdit", "#schemePicture", "#schemeImport", "#swatches input", "#cursor",
   '[data-key="theme.panelPosition"]', '[data-key="theme.panelCentred"]', '[data-key="theme.panelFloating"]'];
 function desktopRules() {
-  const gnome = key("desktop").value === "gnome", mac = macStyle() !== "off", name = $("macStyle").selectedOptions[0]?.text;
-  $("desktop").querySelector("[value=plasma]").disabled = mac;
+  const mac = macStyle() !== "off", name = $("macStyle").selectedOptions[0]?.text;
+  for (const other of $("desktop").options) other.disabled = mac && other.value !== "gnome";
   document.querySelectorAll(MAC_OWN.join()).forEach((el) => { el.disabled = mac; });
-  document.querySelectorAll('#glassEffect, [data-glass]').forEach((el) => { el.disabled = gnome; });
+  document.querySelectorAll('#glassEffect, [data-glass]').forEach((el) => { el.disabled = key("desktop").value !== "plasma"; });
   drawFileManagers();
-  $("desktopNote").textContent = !mac ? "" : `${name} is made for GNOME: its dock and blur are GNOME extensions. For KDE Plasma, first set MacOSStyle theme to Off.`;
+  $("desktopNote").textContent = !mac ? "" : `${name} is made for GNOME: its dock and blur are GNOME extensions. For another desktop, first set MacOSStyle theme to Off.`;
 }
-/* The other desktop has its own terminal, settings and file manager, under other names. */
+/* Each desktop has its own terminal, settings and file manager, under other names. */
+const DESKTOPS = { gnome: "GNOME", plasma: "KDE Plasma", xfce: "XFCE" };
+const OWN_FILES = { gnome: "nautilus", plasma: "dolphin", xfce: "thunar" };
 function useDesktop(name) {
-  const gnome = name === "gnome", files = key("fileManager");
+  const files = key("fileManager"), place = ["plasma", "gnome", "xfce"].indexOf(name);
   key("desktop").value = name;
-  if (files.value === "nautilus" && !gnome) files.value = "dolphin";
-  const twin = Object.fromEntries(state.looks.twins.map(([kde, gtk]) => gnome ? [kde, gtk] : [gtk, kde]));
+  if (files.value === "nautilus" || files.value === "thunar") files.value = OWN_FILES[name];
+  const twin = Object.fromEntries(state.looks.twins.flatMap((same) => same.map((pin) => [pin, same[place]])));
   lists["taskbar.pinned"] = [...new Set(lists["taskbar.pinned"].map((pin) => pin === FOLDERS[files.value] ? pin : twin[pin] ?? pin))];
   drawList(document.querySelector('[data-list="taskbar.pinned"]'));
 }
@@ -1985,12 +1988,13 @@ $("macStyle").addEventListener("change", () => { if (macStyle() !== "off") useDe
 /* The file managers to choose from. "words" is what else you can search for. */
 const FILE_MANAGERS = [
   { value: "rustyfiles", name: "RustyFiles", words: "windows explorer standard default", about: "The standard choice. Looks like Windows Explorer.", from: "github.com/SannyGrooves/NixOS-rustyfiles" },
-  { value: "dolphin", name: "Dolphin", words: "kde plasma", about: "The file manager of KDE Plasma. Works on GNOME too." },
-  { value: "nautilus", name: "Files", words: "gnome nautilus", about: "The file manager of GNOME, also called Nautilus.", gnome: true },
+  { value: "dolphin", name: "Dolphin", words: "kde plasma", about: "The file manager of KDE Plasma. Works on the others too." },
+  { value: "nautilus", name: "Files", words: "gnome nautilus", about: "The file manager of GNOME, also called Nautilus.", only: "gnome" },
+  { value: "thunar", name: "Thunar", words: "xfce", about: "The file manager of XFCE. Small and quick.", only: "xfce" },
 ];
 function drawFileManagers() {
-  const gnome = key("desktop").value === "gnome", select = key("fileManager"), text = $("fileSearch").value.trim().toLowerCase();
-  const fits = FILE_MANAGERS.filter((f) => (gnome || !f.gnome) && `${f.name} ${f.words} ${f.about} ${f.from ?? ""}`.toLowerCase().includes(text));
+  const desktop = key("desktop").value, select = key("fileManager"), text = $("fileSearch").value.trim().toLowerCase();
+  const fits = FILE_MANAGERS.filter((f) => (!f.only || f.only === desktop) && `${f.name} ${f.words} ${f.about} ${f.from ?? ""}`.toLowerCase().includes(text));
   $("fileChoices").replaceChildren(...(fits.length ? fits.map((f) => node("li", {},
     node("div", {}, node("strong", {}, f.name), node("small", {}, f.about), f.from ? node("small", {}, "From ", node("a", { href: `https://${f.from}`, target: "_blank", rel: "noreferrer" }, f.from)) : null),
     f.value === select.value ? node("strong", {}, "In use") : node("button", { type: "button", "aria-label": `Use ${f.name}`, onclick: () => {
@@ -1999,12 +2003,12 @@ function drawFileManagers() {
       touched();
       $("fileSearch").focus();
     } }, "Use"))) : [node("li", {}, `No file manager to choose for “${$("fileSearch").value.trim()}”. You can add others under Linux programs; folders keep opening in ${select.selectedOptions[0]?.text}.`)]));
-  $("fileOwn").textContent = `${gnome ? "Files, GNOME's own," : "Dolphin, KDE Plasma's own,"} is always installed as well.`;
+  $("fileOwn").textContent = `${{ gnome: "Files, GNOME's own,", plasma: "Dolphin, KDE Plasma's own,", xfce: "Thunar, XFCE's own," }[desktop]} is always installed as well.`;
 }
 $("fileSearch").addEventListener("input", (event) => { event.stopPropagation(); drawFileManagers(); });
 
 /* The file manager's place on the taskbar follows the choice. Taken off the taskbar, or both on it: nothing changes. */
-const FOLDERS = { rustyfiles: "com.rustyfiles.linux", dolphin: "org.kde.dolphin", nautilus: "org.gnome.Nautilus" };
+const FOLDERS = { rustyfiles: "com.rustyfiles.linux", dolphin: "org.kde.dolphin", nautilus: "org.gnome.Nautilus", thunar: "thunar" };
 key("fileManager").addEventListener("change", (event) => {
   const list = lists["taskbar.pinned"], now = FOLDERS[event.target.value];
   const at = list.findIndex((name) => name !== now && Object.values(FOLDERS).includes(name));

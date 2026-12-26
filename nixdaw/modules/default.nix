@@ -12,6 +12,8 @@
     ./windows.nix
     ./desktop.nix
     ./gnome.nix
+    ./xfce.nix
+    ./gtk.nix
     ./mac-style.nix
     ./file-manager.nix
     ./file-manager-extras.nix

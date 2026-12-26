@@ -2,7 +2,7 @@
 
 What can be set when building a NixOS or Linux ISO, what each setting gives you, and which ones are worth adding to the ISO DAW Builder.
 
-Written 26 December 2026 for ISO DAW Builder 1.7.1 (column "Now": 1.12.0) and the NixOS release that this project pins (26.11, `1fbe61b5b277`). NixOS has 26,323 options in that release. This file lists the ones that matter for an image. All of them can be searched at <https://search.nixos.org/options>.
+Written 26 December 2026 for ISO DAW Builder 1.7.1 (column "Now": 1.12.1) and the NixOS release that this project pins (26.11, `1fbe61b5b277`). NixOS has 26,323 options in that release. This file lists the ones that matter for an image. All of them can be searched at <https://search.nixos.org/options>.
 
 ## The short version
 
@@ -345,14 +345,14 @@ All are in the pinned release. "Size" is the program with everything it needs, u
 
 | Setting | Values | What it does | Now | Add? |
 |---|---|---|---|---|
-| `services.desktopManager.gnome.enable`, `services.desktopManager.plasma6.enable` | | The two desktops of DAW-OS | yes, `desktop` | – |
-| `services.desktopManager.cosmic.enable`, `services.xserver.desktopManager.xfce.enable`, `services.xserver.desktopManager.cinnamon.enable`, `services.xserver.desktopManager.mate.enable`, `services.xserver.desktopManager.lxqt.enable`, `services.desktopManager.budgie.enable`, `services.desktopManager.pantheon.enable` | true, **false** | Other desktops. XFCE and LXQt are the light ones, for older computers | no | **2** `desktop: xfce`, as a light edition |
+| `services.desktopManager.gnome.enable`, `services.desktopManager.plasma6.enable`, `services.xserver.desktopManager.xfce.enable` | | The three desktops of DAW-OS. XFCE is the lightest | yes, `desktop` (XFCE: 1.12.1) | – |
+| `services.desktopManager.cosmic.enable`, `services.xserver.desktopManager.cinnamon.enable`, `services.xserver.desktopManager.mate.enable`, `services.xserver.desktopManager.lxqt.enable`, `services.desktopManager.budgie.enable`, `services.desktopManager.pantheon.enable` | true, **false** | Other desktops. LXQt is as light as XFCE | no | **3** |
 | `programs.hyprland.enable`, `programs.niri.enable`, `programs.sway.enable`, `programs.labwc.enable` | true, **false** | Window managers for the keyboard. They come without settings or a look | no | **3** |
 | Colours, fonts, icons, pointer, panel, glass, macOS style | | | yes, `theme.*`, `icons.*` | – |
 | `services.displayManager.autoLogin.enable` | true, false | Sign in without a password. On for the live system | fixed | **2** `installed.autoLogin` |
 | `services.displayManager.defaultSession` | name | Which session starts | no | – |
 | `services.desktopManager.gnome.extraGSettingsOverrides`, `programs.dconf.profiles` | any GNOME setting | Night light, scaling, window buttons, hot corner | a short list (1.12.0) | – ; `desktopSettings` |
-| `environment.gnome.excludePackages`, `environment.plasma6.excludePackages` | packages | Leaves out programs of the desktop | yes (1.12.0) | – ; `desktopRemove` |
+| `environment.gnome.excludePackages`, `environment.plasma6.excludePackages`, `environment.xfce.excludePackages` | packages | Leaves out programs of the desktop | yes (1.12.0) | – ; `desktopRemove` |
 | `fonts.packages`, `fonts.enableDefaultPackages` | packages | More scripts. `noto-fonts-cjk-sans` for Chinese, Japanese and Korean is 62 MiB | yes (1.12.0) | – ; `fonts.extra` |
 | `fonts.fontconfig.hinting.style`, `fonts.fontconfig.subpixel.rgba` | **`slight`**, **`none`** | Sharpness of text | no | **3** |
 | `xdg.mime.defaultApplications` | program per file type | What opens a WAV, MP3 or MIDI file | yes (1.12.0) | – ; `defaultApps` |

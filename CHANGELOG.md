@@ -35,6 +35,7 @@ Not released yet. The first version that is meant for other people.
 - A field for your own NixOS settings, on the page "Expert": every option of NixOS, on the live and the installed system. The builder shows what NixOS says about a mistake. Settings of someone else stay off until you have read and allowed them (builder 1.9.0).
 - More entries in the start menu of the ISO: the same system with another kernel, with safe graphics, or completely in memory. The full start test starts each of them (builder 1.10.0).
 - More choices for Windows programs and the desktop (builder 1.12.0): larger Windows programs on sharp screens, a newer Wine, Bottles, Lutris or Heroic; leaving out programs of the desktop, night light, window buttons and screen size; what opens a file; Firefox with your start page and language; printers; openings in the firewall; more languages and fonts, special keys, and typing Chinese, Japanese and Korean.
+- XFCE is a third desktop: small and quick, for older computers. It has the same taskbar, Start menu, keys, icons and colours as far as it can, with Thunar as its file manager (builder 1.12.1).
 - Settings for your own sound card, against crackles, clicks and drifting; six ready-made choices of music software with their size (Recording, Electronic, Guitar, Live coding, DJ, Playing together); a microphone without noise, a virtual cable, an equaliser and sound to other computers; and a system check for sound (builder 1.11.0).
 - Profiles: save your settings under a name and make several editions side by side (builder 1.9.0).
 

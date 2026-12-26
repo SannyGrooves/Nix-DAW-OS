@@ -106,7 +106,7 @@ in
 
   # A live session must not lock or blank itself: its user has no password, and a
   # screen that turns off in the middle of a take or an install looks like a crash.
-  # These two files are Plasma's; GNOME's settings follow below.
+  # These two files are Plasma's; the settings of GNOME and XFCE follow below.
   environment.etc."xdg/kscreenlockerrc".text = ''
     [Daemon]
     Autolock=false
@@ -131,6 +131,23 @@ in
     };
   };
   services.displayManager.gdm.autoSuspend = false;
+  daw.xfconf = {
+    xfce4-power-manager.xfce4-power-manager = {
+      dpms-enabled = false;
+      lock-screen-suspend-hibernate = false; # there is no password to unlock it with
+      inactivity-on-battery = {
+        _type = "uint";
+        _value = 0; # never
+      };
+    };
+  };
+  services.xserver.desktopManager.xfce.enableScreensaver = false;
+  services.xserver.serverFlagsSection = lib.mkIf (profile.desktop == "xfce") ''
+    Option "BlankTime" "0"
+    Option "StandbyTime" "0"
+    Option "SuspendTime" "0"
+    Option "OffTime" "0"
+  '';
 
   # The base ISO profile enables guest agents for several hypervisors. The Xen one
   # fails on every other machine and leaves a red "failed unit" behind.

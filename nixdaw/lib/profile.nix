@@ -15,7 +15,7 @@ let
       entries = [ ];
       textMenu = false; # a start menu without pictures (UEFI)
     };
-    # gnome | plasma. The profile.json that comes with the builder says gnome. One that says nothing
+    # gnome | plasma | xfce. The profile.json that comes with the builder says gnome. One that says nothing
     # is from before there was a choice, and keeps the desktop it had.
     desktop = "plasma";
     theme = {
@@ -60,7 +60,7 @@ let
     desktopSettings = {
       nightLight = false; # warmer colours in the evening
       windowButtons = "standard"; # standard | left | close (only that button)
-      screenScale = 0; # GNOME: 0 (automatic), 100 or 200 percent
+      screenScale = 0; # GNOME and XFCE: 0 (automatic), 100 or 200 percent
     };
     defaultApps = { # what opens a file: names of .desktop files, or "" for the desktop's own choice
       audio = "";
@@ -255,7 +255,7 @@ assert check (builtins.isList p.boot.entries && builtins.length p.boot.entries <
 assert check (lib.allUnique (map (e: lib.toLower e.name) p.boot.entries)) "two entries of the start menu have the same name";
 assert check (bool [ "boot" "memtest" ] && bool [ "boot" "splash" ] && bool [ "boot" "messages" ]) "boot.memtest, boot.splash and boot.messages must be true or false";
 assert check (lib.elem p.boot.splashTheme [ "bgrt" "spinner" ]) "boot.splashTheme must be bgrt or spinner";
-assert check (lib.elem p.desktop [ "gnome" "plasma" ]) "desktop must be gnome or plasma";
+assert check (lib.elem p.desktop [ "gnome" "plasma" "xfce" ]) "desktop must be gnome, plasma or xfce";
 assert check (lib.elem p.theme.macStyle [ "off" "whitesur" "tahoe" ]) "theme.macStyle must be off, whitesur or tahoe";
 assert check (p.theme.macStyle == "off" || p.desktop == "gnome") "the MacOSStyle theme is made for GNOME: set desktop to gnome, or theme.macStyle to off";
 assert check (lib.elem p.theme.mode [ "dark" "light" ]) "theme.mode must be dark or light";
@@ -298,7 +298,7 @@ assert check (lib.elem p.windows.scale [ 100 125 150 175 200 ]) "windows.scale m
 assert check (lib.elem p.windows.wine [ "stable" "staging" ]) "windows.wine must be stable or staging";
 assert check (bool [ "windows" "asio" ]) "windows.asio must be true or false";
 assert check (lib.elem p.windows.manager [ "" "bottles" "lutris" "heroic" ]) "windows.manager must be empty, bottles, lutris or heroic";
-assert check (lib.elem p.fileManager [ "rustyfiles" "dolphin" "nautilus" ]) "fileManager must be rustyfiles, dolphin or nautilus";
+assert check (lib.elem p.fileManager [ "rustyfiles" "dolphin" "nautilus" "thunar" ]) "fileManager must be rustyfiles, dolphin, nautilus or thunar";
 assert check (bool [ "twinDesk" ]) "twinDesk must be true or false";
 assert check (allNames p.taskbar.pinned && builtins.length p.taskbar.pinned <= 12) "taskbar.pinned: at most 12 program names, such as firefox";
 assert check (lib.elem p.audio.server [ "pipewire" "jack2" ]) "audio.server must be pipewire or jack2";

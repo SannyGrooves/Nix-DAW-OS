@@ -189,6 +189,17 @@ if wanted sound; then
   echo "ok      sound"
 fi
 try sound-jack2 installed "p['audio'].update(server='jack2', jackPeriods=3, jackDesktopSound=True, modules=['equalizer', 'network']); p['soundCard'] = dict(headroom=64, implicitFeedback=True)"
+# The choices about the desktop, language, browser, network and Wine, with everything on.
+more="p['windows'].update(scale=200, wine='staging', asio=False, manager='bottles'); p['locale'].update(more=['nl_NL', 'de_DE'], keyboardOptions=['caps:escape', 'compose:ralt'], inputMethod=['chinese', 'japanese', 'korean']); p['desktopSettings'] = dict(nightLight=True, windowButtons='left', screenScale=200); p['defaultApps'] = dict(web='firefox'); p['fonts'] = dict(extra=['cjk', 'world']); p['browser'] = dict(homepage='https://example.org/', languages=['nl'], noTelemetry=True); p['network'] = dict(openPorts=['udp:9000', 'tcp:8000-8010']); p['extras'] = dict(printing=True); p['desktopRemove'] = sum((list(d) for d in json.load(open(path.replace('profile.json', 'lib/desktop-programs.json'))).values()), [])"
+try choices iso "$more"
+try choices-plasma installed "$kde $more"
+if wanted choices; then
+  got=$("${nix[@]}" eval --raw "path:$work/choices#nixosConfigurations.iso.config" --apply 'c:
+    let has = name: if builtins.any (p: (p.pname or p.name) == name) c.environment.systemPackages then "1" else "0"; in
+    "ports=${builtins.toJSON c.networking.firewall.allowedUDPPortRanges}${builtins.toJSON c.networking.firewall.allowedTCPPortRanges} calculator=${has "gnome-calculator"} monitor=${has "gnome-system-monitor"} bottles=${has "bottles"} asio=${has "wineasio"} cups=${if c.services.printing.enable then "1" else "0"} web=${toString c.xdg.mime.defaultApplications."x-scheme-handler/https"} keys=${c.services.xserver.xkb.options} staging=${toString (builtins.length (builtins.filter (p: builtins.match ".*staging.*" (p.name or "") != null) c.environment.systemPackages))}"')
+  expected='ports=[{"from":9000,"to":9000}][{"from":8000,"to":8010}] calculator=0 monitor=1 bottles=1 asio=0 cups=1 web=firefox.desktop keys=caps:escape,compose:ralt staging=1'
+  [ "$got" = "$expected" ] || { echo "FAILED  choices: $got"; exit 1; }
+fi
 # Every name in the ready-made choices of music software.
 try bundles iso "
 for b in json.load(open(path.replace('profile.json', 'lib/bundles.json'))).values():

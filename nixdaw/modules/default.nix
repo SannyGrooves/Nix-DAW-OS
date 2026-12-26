@@ -18,6 +18,7 @@
     ./theme.nix
     ./twindesk.nix
     ./extras.nix
+    ./choices.nix
     ./impossible.nix
   ]
   # The person's own NixOS settings, on the ISO and on the installed system.

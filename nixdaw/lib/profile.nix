@@ -49,10 +49,32 @@ let
       language = "en_US"; # en_US, nl_NL, de_DE and so on; always UTF-8
       formats = ""; # dates, paper and money of another country, such as "nl_NL"; empty: as the language
       keyboard = "us"; # an XKB layout, with an optional variant: "us:intl"
+      more = [ ]; # more languages to choose on the running system, such as "de_DE"
+      keyboardOptions = [ ]; # special keys, such as "caps:escape"
+      inputMethod = [ ]; # chinese | japanese | korean: typing with an input method
     };
     # rustyfiles | dolphin | nautilus: what opens folders. nautilus is GNOME's Files; on Plasma it
     # means Dolphin. The desktop's own is always installed too.
     fileManager = "rustyfiles";
+    desktopRemove = [ ]; # programs of the desktop to leave out: names from lib/desktop-programs.json
+    desktopSettings = {
+      nightLight = false; # warmer colours in the evening
+      windowButtons = "standard"; # standard | left | close (only that button)
+      screenScale = 0; # GNOME: 0 (automatic), 100 or 200 percent
+    };
+    defaultApps = { # what opens a file: names of .desktop files, or "" for the desktop's own choice
+      audio = "";
+      midi = "";
+      video = "";
+      web = "";
+    };
+    fonts.extra = [ ]; # cjk (Chinese, Japanese, Korean) | world (all other scripts)
+    browser = {
+      homepage = "";
+      languages = [ ]; # of Firefox itself, such as "nl"; fetched from Mozilla at the first start
+      noTelemetry = false;
+    };
+    network.openPorts = [ ]; # openings in the firewall: "udp:9000", "tcp:8000-8010"
     twinDesk = false; # share mouse, keyboard, clipboard, files and screens with your other computers and phone
     taskbar.pinned = [ # .desktop names, left to right
       "com.rustyfiles.linux"
@@ -113,6 +135,10 @@ let
       enable = true;
       vstBridge = true;
       parts = [ ]; # winetricks names, such as "vcrun2022"; fetched from their makers at the first start
+      scale = 100; # percent: 100, 125, 150, 175 or 200. Larger Windows programs on a sharp screen
+      wine = "stable"; # stable | staging (newer, more fixes, more risk)
+      asio = true; # an ASIO driver for Windows music programs
+      manager = ""; # bottles | lutris | heroic: a separate Wine for each program
       installLive = true; # do the first-start installations on the live system too
     };
     branding = {
@@ -144,6 +170,7 @@ let
     # Disks the live system can work with, next to ext4, Btrfs and FAT, which are always there.
     storage.filesystems = [ "cifs" "f2fs" "ntfs" "xfs" "zfs" ];
     extras = {
+      printing = false;
       flatpak = false; # programs from Flathub
       appimage = false; # start AppImage files with a double click
     };
@@ -151,6 +178,17 @@ let
   };
 
   looks = lib.importJSON ./looks.json;
+  desktopPrograms = lib.importJSON ./desktop-programs.json;
+  each = choices: list: builtins.isList list && lib.allUnique list && lib.all (n: lib.elem n choices) list;
+  # "udp:9000" or "udp:9000-9010", from a low to a high port.
+  port =
+    text:
+    let
+      found = if builtins.isString text then builtins.match "(tcp|udp):([1-9][0-9]{0,4})(-([1-9][0-9]{0,4}))?" text else null;
+      first = lib.toInt (builtins.elemAt found 1);
+      last = if builtins.elemAt found 3 == null then first else lib.toInt (builtins.elemAt found 3);
+    in
+    found != null && first <= last && last <= 65535;
   user = builtins.fromJSON (builtins.readFile file);
 
   # Fail on a misspelled key instead of silently ignoring it.
@@ -243,6 +281,23 @@ assert check (matches "[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+){0,2}" p.locale.timeZone
 assert check (matches "[a-z]{2,3}_[A-Z]{2}" p.locale.language) "locale.language must look like en_US";
 assert check (matches "([a-z]{2,3}_[A-Z]{2})?" p.locale.formats) "locale.formats must be empty or look like nl_NL";
 assert check (matches "[a-z]{2,8}(:[a-z0-9_-]{1,24})?" p.locale.keyboard) "locale.keyboard must look like us or us:intl";
+assert check (builtins.isList p.locale.more && lib.allUnique p.locale.more && builtins.length p.locale.more <= 40 && lib.all (matches "[a-z]{2,3}_[A-Z]{2}") p.locale.more) "locale.more: codes such as de_DE, each once, at most 40";
+assert check (each [ "caps:escape" "caps:ctrl_modifier" "caps:none" "ctrl:swapcaps" "compose:ralt" "compose:rctrl" "compose:menu" "lv3:ralt_switch" "altwin:swap_alt_win" "numpad:mac" ] p.locale.keyboardOptions) "locale.keyboardOptions: a name that is not in the list of docs/04-iso-builder.md";
+assert check (each [ "chinese" "japanese" "korean" ] p.locale.inputMethod) "locale.inputMethod: chinese, japanese or korean, each once";
+assert check (each (lib.concatMap lib.attrNames (lib.attrValues desktopPrograms)) p.desktopRemove) "desktopRemove: only programs from lib/desktop-programs.json, each once";
+assert check (bool [ "desktopSettings" "nightLight" ]) "desktopSettings.nightLight must be true or false";
+assert check (lib.elem p.desktopSettings.windowButtons [ "standard" "left" "close" ]) "desktopSettings.windowButtons must be standard, left or close";
+assert check (lib.elem p.desktopSettings.screenScale [ 0 100 200 ]) "desktopSettings.screenScale must be 0, 100 or 200";
+assert check (lib.all (name: name == "" || packageName name) (lib.attrValues p.defaultApps)) "defaultApps: names of .desktop files, without .desktop";
+assert check (each [ "cjk" "world" ] p.fonts.extra) "fonts.extra: cjk or world, each once";
+assert check (matches "(https?://[A-Za-z0-9._~:/?#&=%+-]{1,200})?" p.browser.homepage) "browser.homepage must be empty or an address that starts with https://";
+assert check (each [ "cs" "da" "de" "el" "es-ES" "fi" "fr" "hu" "it" "ja" "ko" "nb-NO" "nl" "pl" "pt-BR" "pt-PT" "ro" "ru" "sv-SE" "tr" "uk" "zh-CN" "zh-TW" ] p.browser.languages) "browser.languages: a language that is not in the list of docs/04-iso-builder.md";
+assert check (bool [ "browser" "noTelemetry" ] && bool [ "extras" "printing" ]) "browser.noTelemetry and extras.printing must be true or false";
+assert check (builtins.isList p.network.openPorts && lib.allUnique p.network.openPorts && builtins.length p.network.openPorts <= 40 && lib.all port p.network.openPorts) "network.openPorts: such as udp:9000 or tcp:8000-8010, each once, at most 40";
+assert check (lib.elem p.windows.scale [ 100 125 150 175 200 ]) "windows.scale must be 100, 125, 150, 175 or 200";
+assert check (lib.elem p.windows.wine [ "stable" "staging" ]) "windows.wine must be stable or staging";
+assert check (bool [ "windows" "asio" ]) "windows.asio must be true or false";
+assert check (lib.elem p.windows.manager [ "" "bottles" "lutris" "heroic" ]) "windows.manager must be empty, bottles, lutris or heroic";
 assert check (lib.elem p.fileManager [ "rustyfiles" "dolphin" "nautilus" ]) "fileManager must be rustyfiles, dolphin or nautilus";
 assert check (bool [ "twinDesk" ]) "twinDesk must be true or false";
 assert check (allNames p.taskbar.pinned && builtins.length p.taskbar.pinned <= 12) "taskbar.pinned: at most 12 program names, such as firefox";

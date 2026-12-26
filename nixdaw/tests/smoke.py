@@ -194,7 +194,7 @@ def check_tuning(sh, check, profile):
 
     # The ASIO test program stands in for FL Studio, under its file name, through Wine.
     status, _ = sh("test -e /etc/nixdaw-test/asio-probe.exe")
-    if status != 0 or sh("command -v nixdaw-wine")[0] != 0:
+    if status != 0 or not profile["windows"]["enable"] or not profile["windows"]["asio"]:
         return
     # The first Wine program creates the Wine folder, which takes minutes without KVM.
     # Do that first, so the waits below are only for the test program.
@@ -529,6 +529,79 @@ def check_sound(sh, check, profile):
             check("music programs start with JACK", "/pw-jack " in out, out.strip()[:200])
 
 
+def check_more(sh, check, qmp, out_dir, slow, profile):
+    """Choices about the desktop, language, browser, network and Wine. Only what differs from the standard."""
+    gnome = profile["desktop"] == "gnome"
+    standard = rules.DEFAULTS
+
+    def holds(name, command, *wanted, seconds=60):
+        _, out = sh(command, seconds)
+        check(name, all(w in out for w in wanted), " ".join(out.split())[-300:])
+
+    def kwin(group, key):
+        return f"kreadconfig6 --file kwinrc --group {group} --key {key}"
+
+    desk, locale, windows = profile["desktopSettings"], profile["locale"], profile["windows"]
+    if desk["nightLight"]:
+        holds("night light is on", "gsettings get org.gnome.settings-daemon.plugins.color night-light-enabled" if gnome else kwin("NightColor", "Active"), "true")
+    if desk["windowButtons"] != "standard":
+        left = desk["windowButtons"] == "left"
+        if gnome:
+            holds("the window buttons are as chosen", "gsettings get org.gnome.desktop.wm.preferences button-layout", "'close,minimize,maximize:'" if left else "':close'")
+        else:
+            holds("the window buttons are as chosen", kwin("org.kde.kdecoration2", "ButtonsOnLeft" if left else "ButtonsOnRight"), "XIA" if left else "X")
+    if desk["screenScale"] and gnome:
+        holds("the size of the screen is as chosen", "gdbus call --session --dest org.gnome.Mutter.DisplayConfig --object-path /org/gnome/Mutter/DisplayConfig "
+              "--method org.gnome.Mutter.DisplayConfig.GetCurrentState | grep -oE \"\\(0, 0, [0-9.]+, uint32\"", f"0, 0, {desk['screenScale'] / 100},")
+    removed = [name for name in profile["desktopRemove"] if name in rules.DESKTOP_PROGRAMS[profile["desktop"]]]
+    if removed:
+        programs = " ".join({"decibels": "org.gnome.Decibels", "gnome-disk-utility": "gnome-disks"}.get(name, name) for name in removed)
+        _, out = sh(f"for p in {programs}; do command -v $p; done")
+        check("the programs to leave out are not there", "/" not in out, out.strip() or programs)
+    kinds = {"audio": ("audio/x-wav", "audio/flac", "audio/mpeg"), "midi": ("audio/midi",), "video": ("video/mp4",), "web": ("x-scheme-handler/https",)}
+    for kind, name in profile["defaultApps"].items():
+        if name:
+            _, out = sh("; ".join(f"xdg-mime query default {mime}" for mime in kinds[kind]))
+            check(f"{kind} files open in {name}", out.split() == [f"{name}.desktop"] * len(kinds[kind]), " ".join(out.split()))
+    for name, font in (("cjk", "Noto Sans CJK"), ("world", "Noto Sans Arabic")):
+        if name in profile["fonts"]["extra"]:
+            holds(f"fonts for more scripts: {name}", f"fc-list | grep -m1 '{font}'", font)
+    if profile["browser"] != standard["browser"]:
+        holds("Firefox has the chosen settings", "command -v firefox; cat /etc/firefox/policies/policies.json", "firefox", *profile["browser"]["languages"],
+              *([profile["browser"]["homepage"]] if profile["browser"]["homepage"] else []), *(["DisableTelemetry"] if profile["browser"]["noTelemetry"] else []))
+    if locale["more"]:
+        holds("more languages to choose", "locale -a", *(f"{language}.utf8" for language in locale["more"]))
+    if locale["keyboardOptions"]:
+        holds("the special keys are set", "gsettings get org.gnome.desktop.input-sources xkb-options" if gnome else "cat /etc/xdg/kxkbrc", *locale["keyboardOptions"])
+    if locale["inputMethod"]:
+        engines = {"chinese": "libpinyin", "japanese": "mozc-on", "korean": "hangul"} if gnome else {"chinese": "pinyin", "japanese": "mozc", "korean": "hangul"}
+        command = "gsettings get org.gnome.desktop.input-sources sources; for i in $(seq 30); do ibus list-engine 2>/dev/null | grep -qE 'pinyin|mozc|hangul' && break; sleep 2; done; ibus list-engine" \
+            if gnome else "for i in $(seq 30); do pgrep fcitx5 >/dev/null && break; sleep 2; done; pgrep -a fcitx5; cat /etc/xdg/fcitx5/profile"
+        holds("typing with an input method", command, *(engines[language] for language in locale["inputMethod"]), *([] if gnome else ["bin/fcitx5"]), seconds=200)
+    if profile["extras"]["printing"]:
+        holds("printing is ready", "systemctl is-active cups.socket; lpstat -r", "active", "scheduler is running")
+    if profile["network"]["openPorts"]:
+        _, out = sh("sudo iptables -S nixos-fw")
+        wanted = [f"-p {kind} -m {kind} --dport {numbers.replace('-', ':')} " for kind, numbers in (item.split(":") for item in profile["network"]["openPorts"])]
+        check("the chosen ports are open", all(w in out for w in wanted), "; ".join(wanted))
+    if not windows["enable"]:
+        return
+    if windows["wine"] == "staging":
+        holds("Wine is the newer one", "wine --version", "Staging")
+    if windows["manager"]:
+        check(f"{windows['manager']} is installed", sh(f"command -v {windows['manager']}")[0] == 0)
+    if not windows["asio"]:
+        check("there is no ASIO driver", sh("command -v wineasio-settings")[0] != 0)
+    if windows["scale"] != 100:
+        quiet = "export WINEDEBUG=-all WINEDLLOVERRIDES=mscoree,mshtml=; "
+        _, out = sh(quiet + "nixdaw-wine reg query 'HKCU\\Control Panel\\Desktop' /v LogPixels", 900)
+        check(f"Windows programs are {windows['scale']} percent", f"0x{96 * windows['scale'] // 100:x}" in out, " ".join(out.split())[-120:])
+        sh("systemd-run --user --collect --unit=scaled --setenv=WINEDEBUG=-all --setenv=WINEDLLOVERRIDES=mscoree,mshtml= /run/current-system/sw/bin/nixdaw-wine winecfg", 60)
+        time.sleep(30 * slow)
+        qmp.screenshot(os.path.join(out_dir, "windows-scale.png"))
+        sh("systemctl --user stop scaled", 60)
+
+
 def check_choices(sh, check, profile):
     """Settings about starting, disk space and extra ways to get programs."""
     def has(command):
@@ -861,6 +934,7 @@ def main():
 
         check_programs(sh, check, profile)
         check_sound(sh, check, profile)
+        check_more(sh, check, qmp, args.out, slow, profile)
         check_choices(sh, check, profile)
         if profile["customModule"]:
             check_custom(sh, check, args.profile)

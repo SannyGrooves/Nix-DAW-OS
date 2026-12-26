@@ -56,6 +56,10 @@ lib.mkIf (profile.desktop == "plasma") {
       Use=true
       LayoutList=${config.services.xserver.xkb.layout}
       VariantList=${config.services.xserver.xkb.variant}
+    ''
+    + lib.optionalString (profile.locale.keyboardOptions != [ ]) ''
+      ResetOldOptions=true
+      Options=${config.services.xserver.xkb.options}
     '';
     "xdg/kdeglobals".source =
       pkgs.runCommandLocal "kdeglobals"

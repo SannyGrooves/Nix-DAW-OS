@@ -83,6 +83,13 @@ class Rules(unittest.TestCase):
             ("soundCard.match", "a b"), ("soundCard.match", "x\"; y"), ("soundCard.name", "'x"), ("soundCard.headroom", -1), ("soundCard.headroom", True),
             ("soundCard.periodSize", 100), ("soundCard.periods", 1), ("soundCard.neverSleep", 0), ("soundCard.proAudio", "on"), ("soundCard.irqMode", 1),
             ("soundCard.disableBatch", None), ("soundCard.rate", 22050), ("soundCard.format", "MP3"), ("soundCard.implicitFeedback", "1"), ("soundCard.volume", 1),
+            ("locale.more", ["Dutch"]), ("locale.more", ["nl_NL", "nl_NL"]), ("locale.keyboardOptions", ["caps:x"]), ("locale.inputMethod", ["thai"]),
+            ("desktopRemove", ["gnome-shell"]), ("desktopRemove", ["ptyxis"]), ("desktopSettings.nightLight", 1), ("desktopSettings.windowButtons", "top"), ("desktopSettings.screenScale", 150),
+            ("defaultApps.audio", "a b"), ("defaultApps.web", "../x"), ("defaultApps.midi", None), ("fonts.extra", ["comic"]),
+            ("browser.homepage", "javascript:x"), ("browser.homepage", "https://a.b/'"), ("browser.languages", ["xx"]), ("browser.noTelemetry", "yes"),
+            ("network.openPorts", ["9000"]), ("network.openPorts", ["udp:0"]), ("network.openPorts", ["udp:70000"]), ("network.openPorts", ["tcp:20-10"]),
+            ("network.openPorts", ["tcp:1; reboot"]), ("network.openPorts", ["udp:1", "udp:1"]), ("network.openPorts", [9000]), ("extras.printing", None),
+            ("windows.scale", 110), ("windows.scale", "200"), ("windows.wine", "devel"), ("windows.asio", 1), ("windows.manager", "steam"),
             ("customModule", "../x.nix"), ("customModule", True),
         ]:
             section, _, key = path.partition(".")
@@ -99,6 +106,21 @@ class Rules(unittest.TestCase):
     def test_a_name_for_the_sound_card_needs_to_know_which_card(self):
         for card, wrong in (({"name": "Studio"}, ["soundCard.match"]), ({"name": "Studio", "match": "Focusrite"}, []), ({"match": "usb-"}, [])):
             self.assertEqual(list(rules.validate(rules.merge(rules.DEFAULTS, {"soundCard": card}))), wrong)
+
+    def test_the_page_offers_what_the_settings_accept(self):
+        page = (REPO / "tools/studio/static/index.html").read_text()
+        for path, all_of_them in (("locale.keyboardOptions", rules.KEYS), ("browser.languages", rules.FIREFOX), ("locale.inputMethod", None), ("fonts.extra", None), ("audio.modules", None)):
+            box = re.search(rf'data-set="{re.escape(path)}".*?</div>', page, re.S)[0]
+            offered = re.findall(r'type="checkbox" value="([^"]+)"', box)
+            self.assertIsNone(rules.RULES[path](offered), path)
+            if all_of_them:
+                self.assertEqual(sorted(offered), sorted(all_of_them))
+        nix = (REPO / "lib/profile.nix").read_text()
+        for name in (*rules.KEYS, *rules.FIREFOX):
+            self.assertIn(f'"{name}"', nix)
+
+    def test_openings_in_the_firewall(self):
+        self.assertIsNone(rules.RULES["network.openPorts"](["udp:9000", "tcp:8000-8010", "udp:65535"]))
 
     def test_the_bundles_name_free_packages_that_the_settings_accept(self):
         for bundle in rules.BUNDLES.values():

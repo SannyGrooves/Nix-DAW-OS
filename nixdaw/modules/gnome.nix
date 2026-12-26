@@ -218,7 +218,10 @@ in
           "xkb"
           (keyboard.layout + lib.optionalString (keyboard.variant != "") "+${keyboard.variant}")
         ])
-      ];
+      ]
+      ++ map (
+        language: mkTuple [ "ibus" { chinese = "libpinyin"; japanese = "mozc-on"; korean = "hangul"; }.${language} ]
+      ) profile.locale.inputMethod;
       # Never asleep in the middle of a take. On battery it still saves power.
       "org/gnome/settings-daemon/plugins/power".sleep-inactive-ac-type = lib.mkDefault "nothing";
 

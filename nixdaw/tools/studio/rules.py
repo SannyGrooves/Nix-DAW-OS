@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 LOOKS = json.loads((Path(__file__).resolve().parents[2] / "lib" / "looks.json").read_text())
+DESKTOP_PROGRAMS = json.loads((Path(__file__).resolve().parents[2] / "lib" / "desktop-programs.json").read_text())
 BUNDLES = json.loads((Path(__file__).resolve().parents[2] / "lib" / "bundles.json").read_text())
 
 BRANDING = {
@@ -27,6 +28,12 @@ DEFAULTS = {
     "boot": {"timeout": 10, "memtest": True, "splash": True, "splashTheme": "bgrt", "messages": False, "entries": [], "textMenu": False},
     "desktop": "plasma",  # a settings file without a desktop is from before there was a choice
     "fileManager": "rustyfiles",
+    "desktopRemove": [],
+    "desktopSettings": {"nightLight": False, "windowButtons": "standard", "screenScale": 0},
+    "defaultApps": {"audio": "", "midi": "", "video": "", "web": ""},
+    "fonts": {"extra": []},
+    "browser": {"homepage": "", "languages": [], "noTelemetry": False},
+    "network": {"openPorts": []},
     "twinDesk": False,
     "theme": {
         "macStyle": "off", "mode": "dark", "accent": "#0078D4", "colors": [], "font": "Inter", "fontSize": 10, "mono": "Cascadia Code", "monoSize": 10,
@@ -34,7 +41,7 @@ DEFAULTS = {
         "panelPosition": "bottom", "panelSize": "normal", "panelFloating": False, "panelCentred": True, "panelOpacity": "adaptive", "glassEffect": "off", "glassOptics": None, "glassBlur": None,
     },
     "icons": {"set": "daw-os-glass", "theme": "", "sha256": ""},
-    "locale": {"timeZone": "Europe/Amsterdam", "language": "en_US", "formats": "", "keyboard": "us"},
+    "locale": {"timeZone": "Europe/Amsterdam", "language": "en_US", "formats": "", "keyboard": "us", "more": [], "keyboardOptions": [], "inputMethod": []},
     "taskbar": {"pinned": ["com.rustyfiles.linux", "firefox", "org.kde.konsole", "systemsettings"]},
     "audio": {
         "server": "pipewire", "jackDevice": "hw:0", "rate": 48000, "quantum": 128, "minQuantum": 32, "maxQuantum": 2048,
@@ -48,7 +55,7 @@ DEFAULTS = {
     },
     "tuning": {"power": "maximum", "idlePolling": False, "dawMode": True, "tickless": False, "extraDaws": []},
     "tray": {"latencyChecker": True},
-    "windows": {"enable": True, "vstBridge": True, "parts": [], "installLive": True},
+    "windows": {"enable": True, "vstBridge": True, "parts": [], "scale": 100, "wine": "stable", "asio": True, "manager": "", "installLive": True},
     "branding": BRANDING,
     "packages": [],
     "unfree": False,
@@ -56,7 +63,7 @@ DEFAULTS = {
     "plugins": [],
     "iso": {"compression": "release", "manuals": True, "rescueTools": True},
     "storage": {"filesystems": ["cifs", "f2fs", "ntfs", "xfs", "zfs"]},
-    "extras": {"flatpak": False, "appimage": False},
+    "extras": {"printing": False, "flatpak": False, "appimage": False},
     "customModule": "",
 }
 
@@ -191,6 +198,21 @@ def colors(value):
     return None
 
 
+def ports(value):
+    """Openings in the firewall."""
+    if not isinstance(value, list) or len(value) > 40:
+        return "at most 40 openings"
+    for item in value:
+        found = re.fullmatch(r"(tcp|udp):([1-9][0-9]{0,4})(?:-([1-9][0-9]{0,4}))?", item) if isinstance(item, str) else None
+        if not found or not int(found[2]) <= int(found[3] or found[2]) <= 65535:
+            return f"such as udp:9000 or tcp:8000-8010, up to 65535, not: {item}"
+    return "the same opening is in the list twice" if len(set(value)) != len(value) else None
+
+
+KEYS = ("caps:escape", "caps:ctrl_modifier", "caps:none", "ctrl:swapcaps", "compose:ralt", "compose:rctrl", "compose:menu", "lv3:ralt_switch",
+        "altwin:swap_alt_win", "numpad:mac")
+FIREFOX = ("cs", "da", "de", "el", "es-ES", "fi", "fr", "hu", "it", "ja", "ko", "nb-NO", "nl", "pl", "pt-BR", "pt-PT", "ro", "ru", "sv-SE", "tr", "uk",
+           "zh-CN", "zh-TW")
 RATES = (44100, 48000, 88200, 96000, 176400, 192000)
 
 RULES = {
@@ -230,6 +252,19 @@ RULES = {
     "locale.language": text(r"[a-z]{2,3}_[A-Z]{2}", "a code such as en_US or nl_NL"),
     "locale.formats": text(r"([a-z]{2,3}_[A-Z]{2})?", "empty, or a code such as nl_NL"),
     "locale.keyboard": text(r"[a-z]{2,8}(:[a-z0-9_-]{1,24})?", "a layout such as us, de or us:intl"),
+    "locale.more": names(r"[a-z]{2,3}_[A-Z]{2}", "a code such as de_DE, not", 40),
+    "locale.keyboardOptions": some_of(*KEYS),
+    "locale.inputMethod": some_of("chinese", "japanese", "korean"),
+    "desktopRemove": some_of(*(name for programs in DESKTOP_PROGRAMS.values() for name in programs)),
+    "desktopSettings.nightLight": switch,
+    "desktopSettings.windowButtons": one_of("standard", "left", "close"),
+    "desktopSettings.screenScale": one_of(0, 100, 200),
+    **{f"defaultApps.{kind}": text(rf"({PACKAGE})?", "the name of a program's .desktop file, such as firefox") for kind in ("audio", "midi", "video", "web")},
+    "fonts.extra": some_of("cjk", "world"),
+    "browser.homepage": text(r"(https?://[A-Za-z0-9._~:/?#&=%+-]{1,200})?", "empty, or an address that starts with https://"),
+    "browser.languages": some_of(*FIREFOX),
+    "browser.noTelemetry": switch,
+    "network.openPorts": ports,
     "desktop": one_of("gnome", "plasma"),
     "fileManager": one_of("rustyfiles", "dolphin", "nautilus"),
     "twinDesk": switch,
@@ -270,6 +305,10 @@ RULES = {
     "windows.enable": switch,
     "windows.vstBridge": switch,
     "windows.parts": some_of(*PARTS),
+    "windows.scale": one_of(100, 125, 150, 175, 200),
+    "windows.wine": one_of("stable", "staging"),
+    "windows.asio": switch,
+    "windows.manager": one_of("", "bottles", "lutris", "heroic"),
     "windows.installLive": switch,
     "branding.name": text(r"[A-Za-z0-9][A-Za-z0-9 ._-]{0,31}", "letters, digits, space . _ - only, at most 32"),
     "branding.version": text(r"[A-Za-z0-9._-]{1,16}", "letters, digits . _ - only, at most 16"),
@@ -290,6 +329,7 @@ RULES = {
     "iso.manuals": switch,
     "iso.rescueTools": switch,
     "storage.filesystems": some_of("cifs", "exfat", "f2fs", "ntfs", "xfs", "zfs"),
+    "extras.printing": switch,
     "extras.flatpak": switch,
     "extras.appimage": switch,
     "customModule": one_of("", "custom.nix"),

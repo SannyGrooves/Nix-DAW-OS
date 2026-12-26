@@ -1,4 +1,4 @@
-{ lib, pkgs, profile, ... }:
+{ config, lib, pkgs, profile, ... }:
 let
   lookup =
     name:
@@ -34,7 +34,7 @@ in
     pkgs.git
     pkgs.pciutils
     pkgs.usbutils
-    pkgs.firefox
   ]
+  ++ lib.optional (!config.programs.firefox.enable) pkgs.firefox # else with the choices of choices.nix
   ++ map lookup profile.packages;
 }

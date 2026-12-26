@@ -2,7 +2,7 @@
 
 What can be set when building a NixOS or Linux ISO, what each setting gives you, and which ones are worth adding to the ISO DAW Builder.
 
-Written 26 December 2026 for ISO DAW Builder 1.7.1 (column "Now": 1.11.0) and the NixOS release that this project pins (26.11, `1fbe61b5b277`). NixOS has 26,323 options in that release. This file lists the ones that matter for an image. All of them can be searched at <https://search.nixos.org/options>.
+Written 26 December 2026 for ISO DAW Builder 1.7.1 (column "Now": 1.12.0) and the NixOS release that this project pins (26.11, `1fbe61b5b277`). NixOS has 26,323 options in that release. This file lists the ones that matter for an image. All of them can be searched at <https://search.nixos.org/options>.
 
 ## The short version
 
@@ -329,15 +329,15 @@ All are in the pinned release. "Size" is the program with everything it needs, u
 
 | Setting | Values | What it does | Now | Add? |
 |---|---|---|---|---|
-| `wineWow64Packages.*` | `stable` 11.0, `staging` 11.21, `waylandFull` 11.0 | Which Wine. `staging` has more fixes and more risk | fixed: `stable` | **2** `windows.wine` |
+| `wineWow64Packages.*` | `stable` 11.0, `staging` 11.21, `waylandFull` 11.0 | Which Wine. `staging` has more fixes and more risk | yes (1.12.0) | – ; `windows.wine` |
 | `yabridge`, `yabridgectl` 5.1.1 | on, off | Windows plug-ins in Linux DAWs. NixOS builds it with its own Wine, 9.21, so plug-ins have a separate folder | yes, `windows.vstBridge` | – |
-| `wineasio` | on, off | ASIO for Windows DAWs | fixed: on | **2** `windows.asio` |
-| Wine's registry, `LogPixels` | 96 to 192 | Size of Windows programs on sharp screens | no | **1** `windows.scale` |
+| `wineasio` | on, off | ASIO for Windows DAWs | yes (1.12.0) | – ; `windows.asio` |
+| Wine's registry, `LogPixels` | 96 to 192 | Size of Windows programs on sharp screens | yes (1.12.0) | – ; `windows.scale` |
 | `dxvk` 3.1, `vkd3d-proton` 3.0 | on, off | Direct3D through Vulkan. Some plug-in windows need it, some break | `dxvk` in `windows.parts` | – |
 | winetricks parts | many | Visual C++, fonts and more. The builder knows six | yes, `windows.parts` | **2** more parts, such as `dotnet48`, `gdiplus` |
 | `boot.binfmt.registrations` | on, off | Start `.exe` files directly | fixed: on | – |
 | `ntsync` | on, off | Windows-style waiting in the kernel, faster | fixed: on | – |
-| `bottles`, `lutris`, `heroic` | packages | A separate Wine for each program | search | **2** `windows.manager` |
+| `bottles`, `lutris`, `heroic` | packages | A separate Wine for each program | yes (1.12.0) | – ; `windows.manager` |
 | `programs.steam.enable`, `programs.gamemode.enable`, `programs.gamescope.enable` | true, **false** | Games. Steam is unfree | no | **3** `extras.games` |
 | `virtualisation.libvirtd.enable`, `programs.virt-manager.enable` | true, **false** | Real Windows in a virtual machine, with your own licence | no | **3** `extras.virtualMachines` |
 
@@ -351,13 +351,13 @@ All are in the pinned release. "Size" is the program with everything it needs, u
 | Colours, fonts, icons, pointer, panel, glass, macOS style | | | yes, `theme.*`, `icons.*` | – |
 | `services.displayManager.autoLogin.enable` | true, false | Sign in without a password. On for the live system | fixed | **2** `installed.autoLogin` |
 | `services.displayManager.defaultSession` | name | Which session starts | no | – |
-| `services.desktopManager.gnome.extraGSettingsOverrides`, `programs.dconf.profiles` | any GNOME setting | Night light, scaling, window buttons, hot corner | fixed: some | **2** `desktopSettings` |
-| `environment.gnome.excludePackages`, `environment.plasma6.excludePackages` | packages | Leaves out programs of the desktop | partly | **1** `desktopRemove` |
-| `fonts.packages`, `fonts.enableDefaultPackages` | packages | More scripts. `noto-fonts-cjk-sans` for Chinese, Japanese and Korean is 62 MiB | one font choice | **2** `fonts.extra` |
+| `services.desktopManager.gnome.extraGSettingsOverrides`, `programs.dconf.profiles` | any GNOME setting | Night light, scaling, window buttons, hot corner | a short list (1.12.0) | – ; `desktopSettings` |
+| `environment.gnome.excludePackages`, `environment.plasma6.excludePackages` | packages | Leaves out programs of the desktop | yes (1.12.0) | – ; `desktopRemove` |
+| `fonts.packages`, `fonts.enableDefaultPackages` | packages | More scripts. `noto-fonts-cjk-sans` for Chinese, Japanese and Korean is 62 MiB | yes (1.12.0) | – ; `fonts.extra` |
 | `fonts.fontconfig.hinting.style`, `fonts.fontconfig.subpixel.rgba` | **`slight`**, **`none`** | Sharpness of text | no | **3** |
-| `xdg.mime.defaultApplications` | program per file type | What opens a WAV, MP3 or MIDI file | file manager only | **2** `defaultApps` |
+| `xdg.mime.defaultApplications` | program per file type | What opens a WAV, MP3 or MIDI file | yes (1.12.0) | – ; `defaultApps` |
 | `services.orca.enable`, `services.speechd.enable` | true, **false** | Screen reader and speech | on, with GNOME | – |
-| `programs.firefox.policies`, `programs.firefox.languagePacks` | many | Start page, extensions, no telemetry, browser language | no | **2** `browser` |
+| `programs.firefox.policies`, `programs.firefox.languagePacks` | many | Start page, extensions, no telemetry, browser language | yes (1.12.0) | – ; `browser` |
 | `services.flatpak.enable`, `programs.appimage.enable`, `programs.appimage.binfmt` | true, **false** | Programs from Flathub, and AppImage files that start with a click | yes (1.8.0) | – ; `extras.flatpak`, `extras.appimage` |
 
 ## 10. Language, user and network
@@ -366,18 +366,18 @@ All are in the pinned release. "Size" is the program with everything it needs, u
 |---|---|---|---|---|
 | `time.timeZone`, `i18n.defaultLocale`, `services.xserver.xkb.layout` | | Time zone, language, keyboard | yes, `locale.*` | – |
 | `i18n.extraLocaleSettings` | per kind | English menus with Dutch dates and A4 paper | yes (1.8.0) | – ; `locale.formats` |
-| `i18n.extraLocales` | list, or `"all"` | More languages to choose after the start | no | **2** `locale.more` |
-| `services.xserver.xkb.options` | such as `caps:escape`, `compose:ralt` | Special keys | no | **2** `locale.keyboardOptions` |
-| `i18n.inputMethod.enable`, `i18n.inputMethod.type` | `ibus`, `fcitx5` | Typing Chinese, Japanese and Korean | no | **2** `locale.inputMethod` |
+| `i18n.extraLocales` | list, or `"all"` | More languages to choose after the start | yes (1.12.0) | – ; `locale.more` |
+| `services.xserver.xkb.options` | such as `caps:escape`, `compose:ralt` | Special keys | yes (1.12.0) | – ; `locale.keyboardOptions` |
+| `i18n.inputMethod.enable`, `i18n.inputMethod.type` | `ibus`, `fcitx5` | Typing Chinese, Japanese and Korean | yes (1.12.0) | – ; `locale.inputMethod` |
 | `time.hardwareClockInLocalTime` | true, **false** | Right time next to Windows on the same computer | no | **1** in the installer |
 | `networking.hostName` | | Name of the computer | yes, `name` | – |
 | `users.users.<name>.initialHashedPassword` | hash | Password of a user in the image. **Anyone with the ISO can read it** | live user has none | – |
 | `users.users.<name>.openssh.authorizedKeys.keys` | public keys | Sign in from another computer without a password | no | **3** `remote.sshKeys` |
 | `services.openssh.enable` | true, false | Remote access. On in NixOS's own ISOs, off in DAW-OS | fixed: off | **3** with the above |
 | `networking.networkmanager.ensureProfiles.profiles` | | Wi-Fi set up beforehand. **The password can be read in the ISO** | no | – |
-| `networking.firewall.allowedTCPPorts`, `networking.firewall.allowedUDPPorts` | numbers | Openings for network audio. The firewall is on | no | **2** `network.openPorts` |
+| `networking.firewall.allowedTCPPorts`, `networking.firewall.allowedUDPPorts` | numbers | Openings for network audio. The firewall is on | yes (1.12.0) | – ; `network.openPorts` |
 | `networking.proxy.default` | address | School or company network | no | **3** |
-| `services.avahi.enable`, `services.printing.enable` | true, false | Finding devices on the network, printing | finding on, printing off (GNOME) | **2** `extras.printing` |
+| `services.avahi.enable`, `services.printing.enable` | true, false | Finding devices on the network, printing | yes (1.12.0) | – ; `extras.printing` |
 | `programs.kdeconnect.enable`, `programs.localsend.enable` | true, **false** | Phone and file sharing. TwinDesk covers this | no | – |
 
 ### Keeping things between live starts

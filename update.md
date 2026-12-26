@@ -276,6 +276,18 @@ Also: the system check `rtcqs`, and access for the group `audio` to the processo
 
 **Risk:** medium; high for `xfce`.
 
+**Found while building it** (26 December 2026)
+
+- `xfce` was moved to a phase of its own, as allowed above: [phase 5b](#phase-5b-xfce).
+- Still open: `dotnet48` and `gdiplus` in `windows.parts`. They come from Microsoft's website, which could not be reached where this was built, so they could not be tested. Test them with `PARTS="dotnet48 gdiplus" scripts/test-first-start.sh`. `nixdaw-winetricks` switches off `mscoree`, which `dotnet48` needs.
+- GNOME takes only whole steps as its standard screen size, so `screenScale` is 100 or 200. KDE Plasma keeps a size for each screen and has no standard, so the setting is for GNOME only.
+- GNOME already has the fonts for Chinese, Japanese and Korean.
+- A wrong name in `defaultApps` would do nothing without a word. The build now stops and says so.
+
+## Phase 5b: XFCE
+
+`desktop` adds `xfce`: a light desktop for older computers. It needs its own side of the taskbar, theme, icons, shortcuts, file manager and tray icon, next to those of GNOME and Plasma. **Done when** `xfce` passes the whole start test. Needs phase 5.
+
 ## Phase 6: graphics and devices
 
 | Key | Values (default first) | What it gives you |

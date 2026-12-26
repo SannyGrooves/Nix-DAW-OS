@@ -599,6 +599,31 @@
         <label>Keyboard<input type="text" data-key="locale.keyboard" list="keyboards"></label>
         <datalist id="keyboards"><option value="us">US</option><option value="us:intl">US international</option><option value="gb">UK</option><option value="de">German</option><option value="fr">French</option><option value="be">Belgian</option><option value="es">Spanish</option><option value="it">Italian</option></datalist>
       </div>
+      <details><summary>More languages, special keys, and typing Chinese, Japanese or Korean</summary>
+      <div class="label">More languages to choose on DAW-OS, such as de_DE</div>
+      <div data-list="locale.more" data-word="language"></div>
+      <div class="label">Special keys</div>
+      <div data-set="locale.keyboardOptions">
+        <label class="tick"><input type="checkbox" value="caps:escape"><span><strong>Caps Lock is Escape</strong></span></label>
+        <label class="tick"><input type="checkbox" value="caps:ctrl_modifier"><span><strong>Caps Lock is Ctrl</strong></span></label>
+        <label class="tick"><input type="checkbox" value="caps:none"><span><strong>Caps Lock does nothing</strong></span></label>
+        <label class="tick"><input type="checkbox" value="ctrl:swapcaps"><span><strong>Swap Ctrl and Caps Lock</strong></span></label>
+        <label class="tick"><input type="checkbox" value="compose:ralt"><span><strong>Right Alt is Compose</strong></span></label>
+        <label class="tick"><input type="checkbox" value="compose:rctrl"><span><strong>Right Ctrl is Compose</strong></span></label>
+        <label class="tick"><input type="checkbox" value="compose:menu"><span><strong>Menu key is Compose</strong></span></label>
+        <label class="tick"><input type="checkbox" value="lv3:ralt_switch"><span><strong>Right Alt types the third character of a key</strong></span></label>
+        <label class="tick"><input type="checkbox" value="altwin:swap_alt_win"><span><strong>Swap Alt and the Windows key</strong></span></label>
+        <label class="tick"><input type="checkbox" value="numpad:mac"><span><strong>Number pad always types numbers</strong></span></label>
+      </div>
+      <p class="hint">Compose makes characters of two keys: Compose, then " and e, gives ë.</p>
+      <div class="label">Typing with an input method</div>
+      <div data-set="locale.inputMethod">
+        <label class="tick"><input type="checkbox" value="chinese"><span><strong>Chinese</strong> Pinyin.</span></label>
+        <label class="tick"><input type="checkbox" value="japanese"><span><strong>Japanese</strong> Mozc.</span></label>
+        <label class="tick"><input type="checkbox" value="korean"><span><strong>Korean</strong> Hangul.</span></label>
+      </div>
+      <p class="hint">Switch between keyboards with the Windows key and Space on GNOME, and with Ctrl and Space on KDE Plasma.</p>
+      </details>
     </div>
     <div class="card">
       <h3>Pinned to the taskbar</h3>
@@ -613,6 +638,55 @@
       <h3>Your other computers and your phone</h3>
       <label class="tick"><input type="checkbox" data-key="twinDesk"><span><strong>TwinDesk</strong> One mouse and keyboard for all your computers, with a shared clipboard, files and screens, and your phone too. It is in the menu, and does nothing until you open it.</span></label>
       <p class="hint">Your other devices need TwinDesk as well, from <a href="https://github.com/SannyGrooves/NixOS-TwinDesk" target="_blank" rel="noopener">github.com/SannyGrooves/NixOS-TwinDesk</a>. The tick opens the network ports it uses. The first build compiles a small part of it.</p>
+    </div>
+    <div class="card">
+      <h3>How the desktop behaves</h3>
+      <div class="grid">
+        <label>Window buttons<select data-key="desktopSettings.windowButtons"><option value="standard">As in the theme</option><option value="left">On the left</option><option value="close">Only a close button</option></select></label>
+        <label data-when="desktop=gnome">Size of everything on the screen<select data-key="desktopSettings.screenScale" data-type="int"><option value="0">Automatic</option><option value="100">100 percent</option><option value="200">200 percent</option></select></label>
+      </div>
+      <label class="tick"><input type="checkbox" data-key="desktopSettings.nightLight"><span><strong>Night light</strong> Warmer colours in the evening.</span></label>
+      <p class="hint">These are the first choices on DAW-OS. You can change them there in the settings.</p>
+    </div>
+    <div class="card">
+      <h3>What opens a file</h3>
+      <div class="grid">
+        <label>Sound files<input type="text" data-key="defaultApps.audio" list="apps-audio" placeholder="The desktop's own choice"></label><datalist id="apps-audio"><option value="org.gnome.Decibels">Audio Player, on GNOME</option><option value="org.kde.elisa">Elisa, on KDE Plasma</option><option value="org.audacityteam.Audacity">Audacity, when you added it</option></datalist>
+        <label>MIDI files<input type="text" data-key="defaultApps.midi" list="apps-midi" placeholder="The desktop's own choice"></label><datalist id="apps-midi"><option value="lmms">LMMS, when you added it</option><option value="org.musescore.MuseScore">MuseScore, when you added it</option></datalist>
+        <label>Videos<input type="text" data-key="defaultApps.video" list="apps-video" placeholder="The desktop's own choice"></label><datalist id="apps-video"><option value="org.gnome.Showtime">Video Player, on GNOME</option><option value="mpv">mpv, when you added it</option></datalist>
+        <label>Web pages<input type="text" data-key="defaultApps.web" list="apps-web" placeholder="The desktop's own choice"></label><datalist id="apps-web"><option value="firefox">Firefox</option></datalist>
+      </div>
+      <p class="hint">The name of the program's .desktop file, without ".desktop". The build stops with a message when there is no such program.</p>
+    </div>
+    <div class="card">
+      <h3>Firefox</h3>
+      <div class="grid"><label>Start page<input type="text" data-key="browser.homepage" placeholder="Firefox's own" maxlength="208"></label></div>
+      <label class="tick"><input type="checkbox" data-key="browser.noTelemetry"><span><strong>No reports to Mozilla</strong> Also no sponsored tiles and stories on a new tab.</span></label>
+      <details><summary>Languages of Firefox</summary>
+      <div data-set="browser.languages" class="row">
+<label class="tick"><input type="checkbox" value="cs"><span>Čeština</span></label><label class="tick"><input type="checkbox" value="da"><span>Dansk</span></label><label class="tick"><input type="checkbox" value="de"><span>Deutsch</span></label><label class="tick"><input type="checkbox" value="el"><span>Ελληνικά</span></label><label class="tick"><input type="checkbox" value="es-ES"><span>Español</span></label><label class="tick"><input type="checkbox" value="fi"><span>Suomi</span></label><label class="tick"><input type="checkbox" value="fr"><span>Français</span></label><label class="tick"><input type="checkbox" value="hu"><span>Magyar</span></label><label class="tick"><input type="checkbox" value="it"><span>Italiano</span></label><label class="tick"><input type="checkbox" value="ja"><span>日本語</span></label><label class="tick"><input type="checkbox" value="ko"><span>한국어</span></label><label class="tick"><input type="checkbox" value="nb-NO"><span>Norsk</span></label><label class="tick"><input type="checkbox" value="nl"><span>Nederlands</span></label><label class="tick"><input type="checkbox" value="pl"><span>Polski</span></label><label class="tick"><input type="checkbox" value="pt-BR"><span>Português (Brasil)</span></label><label class="tick"><input type="checkbox" value="pt-PT"><span>Português</span></label><label class="tick"><input type="checkbox" value="ro"><span>Română</span></label><label class="tick"><input type="checkbox" value="ru"><span>Русский</span></label><label class="tick"><input type="checkbox" value="sv-SE"><span>Svenska</span></label><label class="tick"><input type="checkbox" value="tr"><span>Türkçe</span></label><label class="tick"><input type="checkbox" value="uk"><span>Українська</span></label><label class="tick"><input type="checkbox" value="zh-CN"><span>中文（简体）</span></label><label class="tick"><input type="checkbox" value="zh-TW"><span>中文（繁體）</span></label>
+      </div>
+      <p class="hint">Firefox fetches them from Mozilla the first time it starts, which needs internet. The first one in this list is the one it shows.</p>
+      </details>
+    </div>
+    <div class="card">
+      <h3>Fonts for more scripts</h3>
+      <div data-set="fonts.extra">
+        <label class="tick"><input type="checkbox" value="cjk"><span><strong>Chinese, Japanese and Korean</strong> About 60 MB. GNOME already has them.</span></label>
+        <label class="tick"><input type="checkbox" value="world"><span><strong>All other scripts</strong> Arabic, Hebrew, the scripts of India and many more.</span></label>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Printers and network</h3>
+      <label class="tick"><input type="checkbox" data-key="extras.printing"><span><strong>Printers</strong> Prints on most printers, over USB and the network.</span></label>
+      <div class="label">Openings in the firewall, such as udp:9000 or tcp:8000-8010</div>
+      <div data-list="network.openPorts" data-word="opening, such as udp:9000"></div>
+      <p class="hint">For sound or control over the network, such as OSC. Everyone in the network can reach a program that listens there. Everything else stays closed.</p>
+    </div>
+    <div class="card">
+      <h3>Leave out programs</h3>
+      <p class="hint">Tick what you do not need. Programs that DAW-OS itself uses, such as the settings and the terminal, are not in this list.</p>
+      <div data-set="desktopRemove" class="row" id="desktopRemove"></div>
     </div>
   </section>
 
@@ -633,6 +707,13 @@
     <div class="card">
       <label class="tick" style="margin-top:0"><input type="checkbox" data-key="windows.enable"><span><strong>Run Windows programs</strong> Wine, with an ASIO driver for Windows music programs.</span></label>
       <label class="tick" data-when="windows.enable=true"><input type="checkbox" data-key="windows.vstBridge"><span><strong>Windows VST plug-ins in Linux programs</strong> Through yabridge.</span></label>
+      <label class="tick" data-when="windows.enable=true"><input type="checkbox" data-key="windows.asio"><span><strong>ASIO driver</strong> For Windows music programs such as FL Studio. Turn it off only when you use none.</span></label>
+      <div class="grid" data-when="windows.enable=true">
+        <label>Size of Windows programs<select data-key="windows.scale" data-type="int"><option value="100">100 percent</option><option value="125">125 percent</option><option value="150">150 percent</option><option value="175">175 percent</option><option value="200">200 percent</option></select></label>
+        <label>Wine<select data-key="windows.wine"><option value="stable">Stable</option><option value="staging">Staging: newer, more fixes, more risk</option></select></label>
+        <label>Program to manage games and other Windows programs<select data-key="windows.manager"><option value="">None</option><option value="bottles">Bottles</option><option value="lutris">Lutris</option><option value="heroic">Heroic</option></select></label>
+      </div>
+      <p class="hint" data-when="windows.enable=true">A larger size is for sharp screens, on which Windows programs are too small. It does not change Windows plug-ins inside Linux programs.</p>
     </div>
     <div class="card" data-when="windows.enable=true">
       <h3>Installers</h3>
@@ -908,6 +989,9 @@ const customChanged = () => $("custom").value !== state.custom.text;
 const dirty = () => state && (customChanged() || Object.keys(changes()).length > 0);
 function fill() {
   fillLooks();
+  const own = new Map(Object.entries(state.desktopPrograms).flatMap(([desktop, programs]) => Object.entries(programs).map(([name, title]) => [name, [desktop, title]])));
+  $("desktopRemove").replaceChildren(...[...own].map(([name, [desktop, title]]) =>
+    node("label", { class: "tick", "data-when": `desktop=${desktop}` }, node("input", { type: "checkbox", value: name }), node("span", {}, title))));
   document.querySelectorAll("[data-key]").forEach((el) => {
     const value = get(state.profile, el.dataset.key);
     if (el.type === "checkbox") el.checked = Boolean(value); else el.value = el.type === "color" ? value.toLowerCase() : value ?? glassPreset()[el.dataset.glass];

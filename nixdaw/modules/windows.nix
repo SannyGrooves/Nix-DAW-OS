@@ -1,7 +1,10 @@
 # Windows programs through Wine. Impossible SDK programs are ordinary Windows .exe files.
 { lib, options, pkgs, profile, ... }:
 let
-  wine = pkgs.wineWow64Packages.stable; # Wine 11, uses NTSYNC
+  # Wine 11, uses NTSYNC. "staging" is newer, with more fixes and more risk.
+  wine = pkgs.wineWow64Packages.${profile.windows.wine};
+  inherit (profile.windows) asio;
+  dpi = toString (96 * profile.windows.scale / 100);
   # yabridge is tied to its own older Wine. Keep its plugins in a separate prefix.
   wineVst = pkgs.writeShellScriptBin "wine-vst" ''
     export WINEPREFIX="''${WINEPREFIX:-$HOME/.wine-vst}"
@@ -40,28 +43,53 @@ let
 
   # Wine ships neither Segoe UI nor Consolas, and leaves the prefix's font folder empty.
   # Programs that read font files themselves (the Impossible SDK does) need one there.
+  # Two spaces before each line: the part of a script that is inside an "if".
+  inside = text: lib.concatMapStrings (line: "  ${line}\n") (lib.splitString "\n" (lib.removeSuffix "\n" text));
   nixdawWine = pkgs.writeShellApplication {
     name = "nixdaw-wine";
-    text = ''
+    text = lib.optionalString asio ''
       export WINEDLLPATH="${wineasio}/lib/wine''${WINEDLLPATH:+:$WINEDLLPATH}"
+    ''
+    + ''
       prefix="''${WINEPREFIX:-$HOME/.wine}"
       fonts="$prefix/drive_c/users/''${USER:-$(id -un)}/AppData/Local/Microsoft/Windows/Fonts"
+    ''
+    + (if asio then ''
       system32="$prefix/drive_c/windows/system32"
       asio="$prefix/.nixdaw-wineasio"
       if [ ! -e "$fonts/selawk.ttf" ] || [ ! -e "$asio" ]; then
-        ${wine}/bin/wineboot --init || true
-        if [ -d "$prefix/drive_c/users" ]; then
-          mkdir -p "$fonts"
-          install -m644 ${selawik}/share/fonts/truetype/*.ttf "$fonts/"
-        fi
-        if [ -d "$system32" ]; then
-          install -m644 ${wineasio}/lib/wine/x86_64-windows/wineasio64.dll "$system32/"
-          # /s, or it shows a box and waits until someone clicks OK.
-          if ${wine}/bin/wine regsvr32 /s wineasio64.dll; then
-            touch "$asio"
-          fi
+    '' else ''
+      if [ ! -e "$fonts/selawk.ttf" ]; then
+    '')
+    + inside ''
+      ${wine}/bin/wineboot --init || true
+      if [ -d "$prefix/drive_c/users" ]; then
+        mkdir -p "$fonts"
+        install -m644 ${selawik}/share/fonts/truetype/*.ttf "$fonts/"
+      fi
+    ''
+    + lib.optionalString asio (inside ''
+      if [ -d "$system32" ]; then
+        install -m644 ${wineasio}/lib/wine/x86_64-windows/wineasio64.dll "$system32/"
+        # /s, or it shows a box and waits until someone clicks OK.
+        if ${wine}/bin/wine regsvr32 /s wineasio64.dll; then
+          touch "$asio"
         fi
       fi
+    '')
+    + ''
+      fi
+    ''
+    # The size of Windows programs. Once for each Wine folder, so a later choice in winecfg stays.
+    + lib.optionalString (profile.windows.scale != 100) ''
+      scale="$prefix/.nixdaw-scale"
+      if [ -d "$prefix/drive_c" ] && [ "$(cat "$scale" 2>/dev/null)" != ${dpi} ]; then
+        if ${wine}/bin/wine reg add 'HKCU\Control Panel\Desktop' /v LogPixels /t REG_DWORD /d ${dpi} /f >/dev/null; then
+          echo ${dpi} > "$scale"
+        fi
+      fi
+    ''
+    + ''
       exec ${wine}/bin/wine "$@"
     '';
   };
@@ -131,7 +159,7 @@ in
 lib.mkIf profile.windows.enable {
   fonts.packages = [ selawik ];
   # Programs started from Wine's own menu entries need to find the ASIO driver too.
-  environment.sessionVariables.WINEDLLPATH = "${wineasio}/lib/wine";
+  environment.sessionVariables.WINEDLLPATH = lib.mkIf asio "${wineasio}/lib/wine";
 
   environment.systemPackages = [
     wine
@@ -148,14 +176,15 @@ lib.mkIf profile.windows.enable {
       icon = "system-software-install";
       categories = [ "AudioVideo" "Audio" ];
     })
-    pkgs.wineasio # for wineasio-settings, the driver's settings window
   ]
+  ++ lib.optional asio pkgs.wineasio # for wineasio-settings, the driver's settings window
   ++ launchers
   ++ lib.optionals profile.windows.vstBridge [
     pkgs.yabridge
     pkgs.yabridgectl
     wineVst
-  ];
+  ]
+  ++ lib.optional (profile.windows.manager != "") pkgs.${profile.windows.manager};
 
   environment.etc = lib.listToAttrs (
     map (app: {

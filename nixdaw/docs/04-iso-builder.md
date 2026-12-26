@@ -79,6 +79,20 @@ A flake inside a git repository **only sees files that git tracks**. After addin
 | `locale.language` | `"en_US"` | `nl_NL`, `de_DE` and so on; always UTF-8 |
 | `locale.formats` | `""` | dates, paper size and money as in another country, such as `nl_NL`. Numbers keep the format of the language, because a decimal comma confuses some music programs |
 | `locale.keyboard` | `"us"` | an XKB layout, with an optional variant: `"us:intl"` |
+| `locale.more` | `[]` | more languages to choose on the running system, such as `de_DE` |
+| `locale.keyboardOptions` | `[]` | special keys: `caps:escape`, `caps:ctrl_modifier`, `caps:none`, `ctrl:swapcaps`, `compose:ralt`, `compose:rctrl`, `compose:menu`, `lv3:ralt_switch`, `altwin:swap_alt_win`, `numpad:mac` |
+| `locale.inputMethod` | `[]` | typing `chinese`, `japanese` and `korean`: IBus on GNOME, Fcitx on Plasma |
+| `desktopRemove` | `[]` | programs of the desktop to leave out: names from `lib/desktop-programs.json`. Those of the other desktop do nothing |
+| `desktopSettings.nightLight` | `false` | warmer colours in the evening |
+| `desktopSettings.windowButtons` | `"standard"` | `standard`, `left`, or `close`: only that button |
+| `desktopSettings.screenScale` | `0` | GNOME: 100 or 200 percent; 0 is automatic |
+| `defaultApps.audio`, `.midi`, `.video`, `.web` | `""` | what opens a file: the name of a `.desktop` file. The build stops when there is none |
+| `fonts.extra` | `[]` | `cjk`: Chinese, Japanese and Korean, which GNOME already has. `world`: all other scripts |
+| `browser.homepage` | `""` | the start page of Firefox |
+| `browser.languages` | `[]` | languages of Firefox, fetched from Mozilla at its first start: `cs`, `da`, `de`, `el`, `es-ES`, `fi`, `fr`, `hu`, `it`, `ja`, `ko`, `nb-NO`, `nl`, `pl`, `pt-BR`, `pt-PT`, `ro`, `ru`, `sv-SE`, `tr`, `uk`, `zh-CN`, `zh-TW`. It shows the first one |
+| `browser.noTelemetry` | `false` | no reports to Mozilla, no sponsored tiles and stories |
+| `network.openPorts` | `[]` | openings in the firewall, such as `udp:9000` or `tcp:8000-8010`. Everything else stays closed |
+| `extras.printing` | `false` | printers, over USB and the network |
 | `fileManager` | `"rustyfiles"` | what opens folders and `Meta+E`: `rustyfiles`, `dolphin`, or on GNOME `nautilus` (Files). The desktop's own is always installed ([guide 06](06-desktop.md#file-manager)) |
 | `twinDesk` | `false` | TwinDesk: one mouse and keyboard, clipboard, files and screens for all your computers and your phone ([guide 06](06-desktop.md#twindesk)); also a tick box in the builder |
 | `taskbar.pinned` | file manager, Firefox, terminal, settings | names of `.desktop` files, left to right. The terminal, settings, files and system monitor of the other desktop are replaced by those of this one |
@@ -104,6 +118,10 @@ A flake inside a git repository **only sees files that git tracks**. After addin
 | `tray.latencyChecker` | `true` | the Latency Checker's icon next to the clock; also a tick box in the builder |
 | `windows.enable` | `true` | Wine, `.exe` handling, app launchers |
 | `windows.vstBridge` | `true` | yabridge for Windows VST plugins |
+| `windows.scale` | `100` | size of Windows programs in percent: 100, 125, 150, 175 or 200. Set once in each Wine folder; to change it on a running system, use `winecfg`, under Graphics. Not for Windows plug-ins in Linux programs |
+| `windows.wine` | `"stable"` | `staging` is a newer Wine, with more fixes and more risk |
+| `windows.asio` | `true` | the ASIO driver for Windows music programs |
+| `windows.manager` | `""` | `bottles`, `lutris` or `heroic`: a separate Wine for each program |
 | `windows.parts` | `[]` | Windows parts to fetch at the first start: `vcrun2022`, `vcrun2013`, `vcrun2010`, `corefonts`, `d3dcompiler_47`, `dxvk` |
 | `windows.installLive` | `true` | do the first-start installations on the live system too, at every start |
 | `packages` | `[]` | extra nixpkgs names, for example `"obs-studio"` or `"kdePackages.kdenlive"` |

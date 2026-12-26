@@ -160,7 +160,7 @@ One stick can start the same system in several ways:
 "boot": {
   "entries": [
     { "name": "Zen kernel", "kernel": "zen" },
-    { "name": "Safe graphics", "parameters": ["nomodeset"] }
+    { "name": "Safe graphics", "parameters": ["nomodeset", "vga=792"] }
   ]
 }
 ```
@@ -168,6 +168,7 @@ One stick can start the same system in several ways:
 Each entry has a `name`, and a `kernel`, `parameters` or both. The builder has ready-made ones on the page **Kernel and power**: Zen kernel, newest kernel, safe graphics, and everything in memory.
 
 - Another kernel makes the ISO about 290 MB larger, measured with Zen next to the standard kernel. Entries with only parameters add almost nothing.
+- `nomodeset` starts without the graphics driver, for a screen that stays black. A computer that starts through BIOS then needs `vga=792` as well (1024 by 768), or the desktop does not appear. UEFI ignores it.
 - The entries are for the live system. The installer always installs the main settings.
 - An entry with the kernel `realtime` compiles that kernel, which takes an hour or more.
 - The full start test before an export starts every entry. By hand: `python3 tests/smoke.py ... --quick --entry 1`.

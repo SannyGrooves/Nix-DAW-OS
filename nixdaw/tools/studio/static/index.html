@@ -978,8 +978,8 @@ function drawList(box) {
 }
 
 /* ---- more entries in the start menu ---- */
-const READY = [{ name: "Zen kernel", kernel: "zen" }, { name: "Newest kernel", kernel: "latest" }, { name: "Safe graphics", parameters: ["nomodeset"] }, { name: "All in memory", parameters: ["copytoram"] }];
-const ABOUT = { nomodeset: "For a screen that stays black.", copytoram: "Needs 8 GB of memory or more. You can take the stick out once it has started." };
+const READY = [{ name: "Zen kernel", kernel: "zen" }, { name: "Newest kernel", kernel: "latest" }, { name: "Safe graphics", parameters: ["nomodeset", "vga=792"] }, { name: "All in memory", parameters: ["copytoram"] }];
+const ABOUT = { nomodeset: "For a screen that stays black. Older computers, which start through BIOS, also need vga=792, a picture of 1024 by 768.", copytoram: "Needs 8 GB of memory or more. You can take the stick out once it has started." };
 function drawEntries() {
   const list = lists["boot.entries"];
   const again = () => { drawEntries(); touched(); };

@@ -195,6 +195,7 @@ Each entry has a `name`, and may have a `kernel` and `parameters`:
 **Found while building it** (26 December 2026)
 
 - Zen next to the standard kernel makes the ISO 294 MB larger. The safe graphics entry adds almost nothing.
+- `nomodeset` alone gives no desktop through BIOS, only text. With `vga=792` it does. UEFI does not need it.
 - The BIOS menu also goes to the serial port and stands still when a test connects to that port without reading it. `tests/smoke.py` chooses the entry first and connects after that.
 
 ## Phase 4: sound card and music software

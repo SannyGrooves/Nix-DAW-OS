@@ -458,6 +458,7 @@ Last updated on 24 December 2026.
 | [06 Desktop](nixdaw/docs/06-desktop.md) | Look, file manager, features and keys |
 | [07 Audio](nixdaw/docs/07-audio.md) | Buffer sizes, Ardour, plug-ins, JACK |
 | [08 Performance](nixdaw/docs/08-performance.md) | Low-latency settings, DAW mode, ASIO, the Latency Checker |
+| [ISO parameters](iso-parameters.md) | Everything a NixOS image lets you change, what the builder has now, and what to add next |
 
 What changed is in the [change list](CHANGELOG.md), and what comes next is in [development-prompt.md](development-prompt.md).
 

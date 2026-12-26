@@ -285,6 +285,10 @@
           <label>System name<input type="text" data-key="branding.name" maxlength="32"></label>
           <div class="pair">
             <label>Version<input type="text" data-key="branding.version" maxlength="16"></label>
+            <label>Edition, such as Studio<input type="text" data-key="branding.edition" maxlength="32"></label>
+          </div>
+          <div class="pair">
+            <label>Word before it in the boot menu<input type="text" data-key="branding.menuPrefix" maxlength="16"></label>
             <label>Word after it in the boot menu<input type="text" data-key="branding.menuLabel" maxlength="32"></label>
           </div>
           <label>Website<input type="url" data-key="branding.website" placeholder="https://"></label>
@@ -296,6 +300,16 @@
             <label>Disc label<input type="text" data-key="branding.volumeId" maxlength="32"></label>
             <label>Computer name<input type="text" data-key="name" maxlength="16"></label>
           </div>
+        </div>
+        <div class="card">
+          <h3>Starting</h3>
+          <div class="pair">
+            <label>Start menu waits, in seconds<input type="number" data-key="boot.timeout" data-type="int" min="1" max="60"></label>
+            <label data-when="boot.splash=true">Start-up picture<select data-key="boot.splashTheme"><option value="bgrt">Standard</option><option value="spinner">Spinner</option></select></label>
+          </div>
+          <label class="tick"><input type="checkbox" data-key="boot.splash"><span><strong>Picture while starting</strong> Off: lines of text.</span></label>
+          <label class="tick"><input type="checkbox" data-key="boot.messages"><span><strong>Show every message while starting</strong> Helps to find out why a computer does not start.</span></label>
+          <label class="tick"><input type="checkbox" data-key="boot.memtest"><span><strong>Memory test in the start menu</strong> Finds broken memory.</span></label>
         </div>
         <div class="card">
           <h3>Colour</h3>
@@ -470,10 +484,12 @@
       <label>Linux kernel<select data-key="kernel">
         <option value="default">Standard: 6.18, long-term support</option>
         <option value="latest">Latest: newest hardware support</option>
+        <option value="zen">Zen: for desktop and audio</option>
         <option value="realtime">Realtime: compiled on this computer</option>
       </select></label>
       <p class="hint" data-when="kernel=default">Ready made and already set up for low latency. Start here.</p>
       <p class="hint" data-when="kernel=latest">For hardware the standard kernel does not know yet. Tested less.</p>
+      <p class="hint" data-when="kernel=zen">Ready made, and as new as Latest. Its makers tune it to answer fast. Compare it with Standard in the Latency Checker: on many computers there is little difference. ZFS disks do not work with it.</p>
       <p class="hint" data-when="kernel=realtime">Compiling takes an hour or more. This kernel has no Intel i915 graphics driver, so many Intel laptops get a very basic screen.</p>
     </div>
   </section>
@@ -487,6 +503,8 @@
         <label data-when="audio.server=jack2">Sound card for JACK 2<input type="text" data-key="audio.jackDevice"></label>
         <label>Sample rate<select data-key="audio.rate" data-type="int"><option>44100</option><option>48000</option><option>88200</option><option>96000</option><option>176400</option><option>192000</option></select></label>
         <label>Buffer, in frames<input type="number" data-key="audio.quantum" data-type="int" min="32" max="2048" step="1" list="quanta"></label>
+        <label data-when="audio.server=pipewire">Smallest buffer a program may ask for<input type="number" data-key="audio.minQuantum" data-type="int" min="16" max="2048" list="quanta"></label>
+        <label data-when="audio.server=pipewire">Largest buffer a program may ask for<input type="number" data-key="audio.maxQuantum" data-type="int" min="32" max="8192" list="quanta"></label>
         <datalist id="quanta"><option>32</option><option>64</option><option>128</option><option>256</option><option>512</option><option>1024</option><option>2048</option></datalist>
       </div>
       <p class="hint" id="bufferTime"></p>
@@ -503,6 +521,7 @@
         <label>Time zone<input type="text" data-key="locale.timeZone" list="zones"></label><datalist id="zones"></datalist>
         <label>Language<input type="text" data-key="locale.language" list="languages"></label>
         <datalist id="languages"><option value="en_US">English (US)</option><option value="en_GB">English (UK)</option><option value="nl_NL">Nederlands</option><option value="de_DE">Deutsch</option><option value="fr_FR">Français</option><option value="es_ES">Español</option><option value="it_IT">Italiano</option><option value="pt_BR">Português (Brasil)</option><option value="pl_PL">Polski</option><option value="sv_SE">Svenska</option><option value="ja_JP">日本語</option></datalist>
+        <label>Dates, paper and money as in<input type="text" data-key="locale.formats" list="languages" placeholder="the same as the language"></label>
         <label>Keyboard<input type="text" data-key="locale.keyboard" list="keyboards"></label>
         <datalist id="keyboards"><option value="us">US</option><option value="us:intl">US international</option><option value="gb">UK</option><option value="de">German</option><option value="fr">French</option><option value="be">Belgian</option><option value="es">Spanish</option><option value="it">Italian</option></datalist>
       </div>
@@ -604,6 +623,11 @@
     <h2>Linux programs</h2>
     <div class="card"><h3>Extra programs</h3><div data-list="packages" data-search></div></div>
     <div class="card">
+      <h3>More ways to get programs on DAW-OS</h3>
+      <label class="tick"><input type="checkbox" data-key="extras.flatpak"><span><strong>Flatpak, with Flathub</strong> A large shop of Linux programs. DAW-OS needs internet to use it.</span></label>
+      <label class="tick"><input type="checkbox" data-key="extras.appimage"><span><strong>AppImage files</strong> Programs that come as one file start with a double click.</span></label>
+    </div>
+    <div class="card">
       <label class="tick" style="margin-top:0"><input type="checkbox" data-key="unfree"><span><strong>Allow proprietary programs</strong> Needed for REAPER, Bitwig Studio and others. Their licences may not allow you to give the ISO to other people.</span></label>
     </div>
   </section>
@@ -644,13 +668,29 @@
       <div class="grid">
         <label>Save to folder<input type="text" id="out"></label>
         <label>Test before export<select id="test"><option value="full">Full: about 70 checks</option><option value="quick">Quick: start, desktop and sound</option><option value="none">No test</option></select></label>
-        <label>Size<select data-key="iso.compression"><option value="release">Small file, slow to build</option><option value="fast">Larger file, quick to build</option></select></label>
+        <label>Size<select data-key="iso.compression"><option value="release">Small file, slow to build</option><option value="balanced">A little larger, much quicker to build</option><option value="fast">Larger file, quick to build</option><option value="none">Not packed: very large, only for tests</option></select></label>
       </div>
       <p class="hint" id="testHint"></p>
       <div class="row" style="margin-top:12px">
         <button type="button" id="export" class="primary">Export bootable ISO</button>
         <button type="button" id="check">Check settings</button>
         <button type="button" id="previewBuild">What will it download?</button>
+      </div>
+    </div>
+    <div class="card">
+      <h3>What goes on the ISO</h3>
+      <p>Without the manuals, the repair tools and all disks but NTFS, the ISO is only about 85 MB smaller. Fewer programs and plug-ins save far more: after an export, open "What takes the most space".</p>
+      <label class="tick"><input type="checkbox" data-key="iso.manuals"><span><strong>Manuals</strong> The manuals of NixOS and of the programs. They are also on the internet.</span></label>
+      <label class="tick"><input type="checkbox" data-key="iso.rescueTools"><span><strong>Repair tools</strong> GParted for disks, Vim and Nano for text files, and graphics tests.</span></label>
+      <p style="margin-top:18px"><strong>Disks that the live system can use</strong></p>
+      <p class="hint">Disks of Linux (ext4, Btrfs) and FAT sticks always work.</p>
+      <div data-set="storage.filesystems">
+        <label class="tick"><input type="checkbox" value="ntfs"><span><strong>NTFS</strong> Disks of Windows.</span></label>
+        <label class="tick"><input type="checkbox" value="exfat"><span><strong>exFAT tools</strong> To format and repair large sticks and memory cards. Reading them always works.</span></label>
+        <label class="tick"><input type="checkbox" value="cifs"><span><strong>Windows network folders</strong> Tools for shared folders (SMB).</span></label>
+        <label class="tick"><input type="checkbox" value="xfs"><span><strong>XFS</strong> Some Linux servers.</span></label>
+        <label class="tick"><input type="checkbox" value="f2fs"><span><strong>F2FS</strong> Some phones and memory cards.</span></label>
+        <label class="tick"><input type="checkbox" value="zfs"><span><strong>ZFS</strong> Some servers and NAS disks. The largest of these, and only with the standard kernel.</span></label>
       </div>
     </div>
   </section>
@@ -671,6 +711,7 @@
       </ol>
     </div>
     <div class="shots" id="shots"></div>
+    <details id="largestBox" hidden><summary>What takes the most space</summary><p class="hint">Unpacked sizes. On the ISO they are about a third of this.</p><table id="largest"></table></details>
     <details id="logBox"><summary>Build output</summary><pre id="log" aria-label="Build output"></pre></details>
   </div>
   <p class="result" id="message" role="status"></p>
@@ -689,7 +730,7 @@ const PICTURES = [
   ["wallpaper", "Wallpaper", "PNG or JPEG", ".png,.jpg,.jpeg"],
   ["bootImage", "Boot menu picture", "Dark PNG or JPEG", ".png,.jpg,.jpeg"],
 ];
-const KERNELS = { default: "Standard, 6.18", latest: "Latest", realtime: "Realtime, compiled here" };
+const KERNELS = { default: "Standard, 6.18", latest: "Latest", zen: "Zen", realtime: "Realtime, compiled here" };
 let state = null;      // the last answer of /api/state
 let lists = {};        // "audio.daws" -> ["ardour"]
 let branding = {};
@@ -764,7 +805,11 @@ function changes() {
     put(el.dataset.key, now);
   });
   for (const [path, list] of Object.entries(lists)) put(path, list);
-  document.querySelectorAll("[data-set]").forEach((box) => put(box.dataset.set, [...box.querySelectorAll("input:checked")].map((el) => el.value)));
+  document.querySelectorAll("[data-set]").forEach((box) => {
+    const chosen = [...box.querySelectorAll("input:checked")].map((el) => el.value), old = get(state.profile, box.dataset.set);
+    // The same choices in another order are no change.
+    if ([...chosen].sort().join() !== [...old].sort().join()) put(box.dataset.set, chosen);
+  });
   return found;
 }
 const dirty = () => state && Object.keys(changes()).length > 0;
@@ -1410,7 +1455,7 @@ function preview() {
   $("stage").classList.toggle("light", mode === "light");
   const name = value("branding.name");
   const title = `${name} ${value("branding.version")}`.trim();
-  const texts = { name, title, entry: `${title} ${value("branding.menuLabel")}`.trim(), website: value("branding.website") };
+  const texts = { name, title, entry: `${value("branding.menuPrefix")} ${title} ${value("branding.menuLabel")}`.trim(), website: value("branding.website") };
   document.querySelectorAll("[data-text]").forEach((el) => { el.textContent = texts[el.dataset.text]; });
   document.querySelector(".tray").toggleAttribute("hidden", !key("tray.latencyChecker").checked);
   const logo = branding.logo ? assetUrl("logo") : logoUrl(accent);
@@ -1509,6 +1554,9 @@ function showJob() {
   else if (job.kind === "discard") { text = "The update is gone. Your project did not change."; }
   $("result").textContent = text;
   $("result").className = `result ${tone}`;
+  const parts = !running && r?.largest || [];
+  $("largestBox").hidden = !parts.length;
+  $("largest").replaceChildren(...parts.map(([name, bytes]) => node("tr", {}, node("td", {}, name), node("td", {}, size(bytes)))));
   $("blocked").hidden = running || !o.blocked;
   $("existing").hidden = running || !o.exists;
   $("usb").hidden = running || job.kind !== "export" || job.code !== 0;

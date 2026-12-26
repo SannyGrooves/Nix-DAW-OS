@@ -2,7 +2,7 @@
 
 What can be set when building a NixOS or Linux ISO, what each setting gives you, and which ones are worth adding to the ISO DAW Builder.
 
-Written 26 December 2026 for ISO DAW Builder 1.7.1 and the NixOS release that this project pins (26.11, `1fbe61b5b277`). NixOS has 26,323 options in that release. This file lists the ones that matter for an image. All of them can be searched at <https://search.nixos.org/options>.
+Written 26 December 2026 for ISO DAW Builder 1.7.1 (column "Now": 1.8.0) and the NixOS release that this project pins (26.11, `1fbe61b5b277`). NixOS has 26,323 options in that release. This file lists the ones that matter for an image. All of them can be searched at <https://search.nixos.org/options>.
 
 ## The short version
 
@@ -14,10 +14,10 @@ The builder already covers branding, desktop, theme, audio basics, Windows progr
 |---|---|---|
 | 1 | **Several start entries on one ISO**: standard, realtime kernel, safe graphics | NixOS builds this in (`specialisation`). One stick can then start on difficult computers and compare kernels |
 | 2 | **A field for your own NixOS settings** | Puts every NixOS option within reach, without waiting for a page in the builder ([section 15](#15-testing-records-and-maintenance)) |
-| 3 | **Zen kernel** as a fourth kernel | Full preemption and a 1000 Hz timer, ready built, so nothing to compile |
+| 3 | **Zen kernel** as a fourth kernel. *Done in 1.8.0* | Full preemption and a 1000 Hz timer, ready built, so nothing to compile |
 | 4 | **Sound-card settings**: headroom, period size, no suspend, Pro Audio | Fixes crackles and wake-up clicks for one card without touching the rest |
 | 5 | **Graphics driver choice**, with NVIDIA | NVIDIA's own driver is not in the image now |
-| 6 | **Smaller image** switches: manuals, ZFS, installer tools | The ISO is 4.0 GiB; just under 4 GiB would fit on a FAT32 drive as a file |
+| 6 | **Smaller image** switches: manuals, ZFS, installer tools. *Done in 1.8.0* | Measured: together they save only about 85 MB. The large parts are firmware, Wine and graphics |
 | 7 | **Installer choices**: encryption, file system, swap, boot loader | The installer always makes one unencrypted Btrfs disk now |
 
 **Do not build on these.** Older guides still name them, but they are gone or do not work in this release:
@@ -45,7 +45,7 @@ The builder already covers branding, desktop, theme, audio basics, Windows progr
 | `image.baseName` | text | Name of the ISO file | yes | – |
 | `isoImage.volumeID` | up to 32 characters | Label of the stick. The start-up looks for the disc **by this label**, so two sticks with the same label in one computer can mix up | yes | – |
 | `isoImage.edition` | text, **empty** | Edition in the default name and label | fixed | – |
-| `isoImage.squashfsCompression` | `zstd`, `xz`, `gzip`, `lz4` with a level, or `null`. **`zstd` level 19** | File size against build time and start speed | yes, 2 choices | **2** `iso.compression`: add `balanced`, `none` |
+| `isoImage.squashfsCompression` | `zstd`, `xz`, `gzip`, `lz4` with a level, or `null`. **`zstd` level 19** | File size against build time and start speed | yes, 4 choices (1.8.0) | – ; `iso.compression` |
 | `isoImage.compressImage` | true, **false** | Packs the whole ISO again as `.iso.zst`. It must be unpacked before use, and gains little | no | – |
 | `isoImage.makeEfiBootable` | true, false | Starts on UEFI computers | fixed: on | – |
 | `isoImage.makeBiosBootable` | **true** on x86 | Starts on old BIOS computers | fixed: on | **3** `iso.bios` |
@@ -53,7 +53,7 @@ The builder already covers branding, desktop, theme, audio basics, Windows progr
 | `isoImage.contents` | list of files | Plain files on the stick, readable in Windows: a read-me, licences, a manual | no | **2** `iso.files` |
 | `isoImage.storeContents` | list of packages | Packages carried along but not installed, for installing without internet | no | **2** `iso.offlinePackages` |
 | `isoImage.includeSystemBuildDependencies` | true, **false** | All sources and build tools, to rebuild everything offline. Makes the image very much larger | no | **3** `iso.fullOffline` |
-| `system.nixos.variantName`, `system.nixos.variant_id` | text | Edition name in the system information, such as "Studio" | no | **2** `branding.edition` |
+| `system.nixos.variantName`, `system.nixos.variant_id` | text | Edition name in the system information, such as "Studio" | yes (1.8.0) | – ; `branding.edition` |
 | `system.nixos.distroName`, `system.nixos.label` | text | Name and version in the menu and system files | yes | – |
 
 "Application ID" and "publisher" inside the ISO are always `nixos`: they are written into the NixOS build script. Changing them needs a changed copy of that script.
@@ -74,7 +74,7 @@ Measured for this file: 515 MiB of programs (the LSP plug-ins with everything th
 | `zstd -Xcompression-level 19` | 44.1 s | 166 MiB | 1.0 s | the builder's `release` |
 | `xz -Xdict-size 100%` | 42.7 s | 157 MiB | 6.6 s | smallest, but starts programs slowly |
 
-A sample shows the proportions, not the exact figures of your ISO. They do fit: `fast` is 12% larger than `release` here, and the real ISOs are 4.5 and 4.0 GiB. So `balanced` should give about 4.3 GiB, and pack about ten times faster than `release`. Unpacking matters as well: it happens every time a program starts from the stick.
+A sample shows the proportions, not the exact figures of your ISO. They do fit: `fast` is 12% larger than `release` here, and the real ISOs are 4.5 and 4.0 GiB. So `balanced` was expected to give an ISO between those two. Measured on real ISOs of builder 1.8.0 it is 4.63 GiB, against 4.86 GiB for `fast`. The sample packs about ten times faster than `release`. Unpacking matters as well: it happens every time a program starts from the stick.
 
 ## 2. Boot menu and start-up
 
@@ -83,19 +83,19 @@ A sample shows the proportions, not the exact figures of your ISO. They do fit: 
 | `specialisation.<name>.configuration` | any settings | **An extra entry in the ISO's menu**, with its own kernel, settings or desktop. Shared files are stored once; another kernel adds its modules and start-up files | no | **1** `boot.entries` |
 | `isoImage.configurationName` | text | Name of each of those entries | no | **1** with the above |
 | `isoImage.showConfiguration` | **true**, false | Hides an entry | no | – |
-| `isoImage.prependToMenuLabel` | text | Text before the name, such as "Start " | no | **2** `branding.menuPrefix` |
+| `isoImage.prependToMenuLabel` | text | Text before the name, such as "Start " | yes (1.8.0) | – ; `branding.menuPrefix` |
 | `isoImage.appendToMenuLabel` | text | Text after the name | yes | – |
-| `boot.loader.timeout` | seconds, or `null` to wait; the ISO uses **10** | How long the menu waits. Use 1 or more: the BIOS menu reads 0 as "wait for ever" | no | **1** `boot.timeout` |
+| `boot.loader.timeout` | seconds, or `null` to wait; the ISO uses **10** | How long the menu waits. Use 1 or more: the BIOS menu reads 0 as "wait for ever" | yes (1.8.0) | – ; `boot.timeout` |
 | `isoImage.grubTheme` | theme folder or `null` | Look of the UEFI menu | yes, from branding | – |
 | `isoImage.efiSplashImage` | picture | UEFI menu background without a theme | yes, from branding | – |
 | `isoImage.splashImage` | picture | BIOS menu background | yes, from branding | – |
 | `isoImage.syslinuxTheme` | text | Colours and place of the BIOS menu | fixed, uses your accent | – |
 | `isoImage.forceTextMode` | true, **false** | Text menu, for computers with a broken graphic menu. Pressing `t` does the same once | no | **3** `boot.textMenu` |
-| `boot.loader.grub.memtest86.enable` | true, false | Memory test in the menu | fixed: on | **2** `boot.memtest` |
-| `boot.plymouth.enable` | true, **false** | Start-up picture in place of text | fixed: on | **2** `boot.splash` |
-| `boot.plymouth.theme`, `boot.plymouth.themePackages` | **`bgrt`**, `spinner` and others; more in the package `adi1090x-plymouth-themes` | Start-up animation | fixed: `bgrt` | **2** `boot.splashTheme` |
+| `boot.loader.grub.memtest86.enable` | true, false | Memory test in the menu | yes (1.8.0) | – ; `boot.memtest` |
+| `boot.plymouth.enable` | true, **false** | Start-up picture in place of text | yes (1.8.0) | – ; `boot.splash` |
+| `boot.plymouth.theme`, `boot.plymouth.themePackages` | **`bgrt`**, `spinner` and others; more in the package `adi1090x-plymouth-themes` | Start-up animation | yes (1.8.0) | – ; `boot.splashTheme` |
 | `boot.plymouth.logo` | PNG | Logo on the start-up picture | yes, from branding | – |
-| `boot.consoleLogLevel`, `quiet` | 0 to 7, **4** | Fewer or more messages while starting | partly | **2** `boot.messages` |
+| `boot.consoleLogLevel`, `quiet` | 0 to 7, **4** | Fewer or more messages while starting | yes (1.8.0) | – ; `boot.messages` |
 | `boot.initrd.compressor` | **`zstd`**, `lz4`, `xz` and others | Size and speed of the start-up file | no | – |
 
 ### Already in the menu under "Options"
@@ -124,7 +124,7 @@ Versions are those in the pinned release. "Ready" means that the cache of NixOS 
 | `linuxPackages` | 6.18.70, long support | yes | 1000 Hz, `lazy`; DAW-OS sets `full` | Everyone | yes, `default` |
 | `linuxPackages_latest` | 7.3.10 | yes | as above | Very new hardware | yes, `latest` |
 | the same with `PREEMPT_RT` | 6.18.70 | no, compiles for a long time | fully preemptible | Lowest worst-case delay. No Intel `i915` graphics | yes, `realtime` |
-| `linuxPackages_zen` | 7.3.10 | yes | 1000 Hz, `full` | Desktop and audio | **1** `zen` |
+| `linuxPackages_zen` | 7.3.10 | yes | 1000 Hz, `full` | Desktop and audio | yes, `zen` (1.8.0) |
 | `linuxPackages_xanmod` | 6.18.69 | yes | **250 Hz**, `lazy` | Games and throughput. For audio a step back from the default | – |
 | `linuxPackages_xanmod_latest` | 7.3.10 | yes | **250 Hz**, `lazy` | as above | – |
 | `linuxPackages_6_12` | 6.12.123 | yes | 1000 Hz, `voluntary`; DAW-OS sets `full` | When a new kernel breaks a device | **3** |
@@ -208,7 +208,7 @@ Good material for a "safe mode" entry:
 | `boot.tmp.useTmpfs`, `boot.tmp.tmpfsSize` | **false**, **50%** | Temporary files in memory | no | **3** |
 | `hardware.block.defaultScheduler`, `hardware.block.defaultSchedulerRotational` | `none`, `kyber`, `mq-deadline`, `bfq` | Order of disk work. `bfq` can keep a hard disk responsive while a DAW streams samples | no | **2** `storage.scheduler` |
 | `services.fstrim.enable` | **true** | Keeps SSDs fast | default | – |
-| `boot.supportedFilesystems` | `ext4`, `btrfs`, `xfs`, `ntfs`, `exfat`, `zfs`, `apfs` and others | Disks the live system can read. **Removing ZFS makes the image smaller and frees newer kernels** | fixed | **1** `storage.filesystems` |
+| `boot.supportedFilesystems` | `ext4`, `btrfs`, `xfs`, `ntfs`, `exfat`, `zfs`, `apfs` and others | Disks the live system can read. Removing ZFS saves little space | yes (1.8.0) | – ; `storage.filesystems` |
 | `boot.swraid.enable` | true, false | Linux software RAID | on, from the installer base | – |
 | `services.earlyoom.enable`, `systemd.oomd.enable` | **false**, **true** | Ends a program before memory runs out | fixed: `oomd` | – |
 
@@ -249,7 +249,7 @@ These go in `services.pipewire.extraConfig.pipewire`:
 | `default.clock.rate` | 44100 to 192000 | Sample rate | yes, `audio.rate` | – |
 | `default.clock.allowed-rates` | list | Rates it may switch to without converting | fixed: six rates | **2** `audio.allowedRates` |
 | `default.clock.quantum` | frames | Normal buffer. 128 at 48 kHz is 2.7 ms | yes, `audio.quantum` | – |
-| `default.clock.min-quantum`, `default.clock.max-quantum` | frames | Limits for programs that ask for another buffer | fixed: 32 and 2048 | **1** `audio.minQuantum`, `audio.maxQuantum` |
+| `default.clock.min-quantum`, `default.clock.max-quantum` | frames | Limits for programs that ask for another buffer | yes (1.8.0) | – ; `audio.minQuantum`, `audio.maxQuantum` |
 
 And next to it:
 
@@ -358,14 +358,14 @@ All are in the pinned release. "Size" is the program with everything it needs, u
 | `xdg.mime.defaultApplications` | program per file type | What opens a WAV, MP3 or MIDI file | file manager only | **2** `defaultApps` |
 | `services.orca.enable`, `services.speechd.enable` | true, **false** | Screen reader and speech | on, with GNOME | – |
 | `programs.firefox.policies`, `programs.firefox.languagePacks` | many | Start page, extensions, no telemetry, browser language | no | **2** `browser` |
-| `services.flatpak.enable`, `programs.appimage.enable`, `programs.appimage.binfmt` | true, **false** | Programs from Flathub, and AppImage files that start with a click | no | **1** `extras.flatpak`, `extras.appimage` |
+| `services.flatpak.enable`, `programs.appimage.enable`, `programs.appimage.binfmt` | true, **false** | Programs from Flathub, and AppImage files that start with a click | yes (1.8.0) | – ; `extras.flatpak`, `extras.appimage` |
 
 ## 10. Language, user and network
 
 | Setting | Values | What it does | Now | Add? |
 |---|---|---|---|---|
 | `time.timeZone`, `i18n.defaultLocale`, `services.xserver.xkb.layout` | | Time zone, language, keyboard | yes, `locale.*` | – |
-| `i18n.extraLocaleSettings` | per kind | English menus with Dutch dates and A4 paper | no | **1** `locale.formats` |
+| `i18n.extraLocaleSettings` | per kind | English menus with Dutch dates and A4 paper | yes (1.8.0) | – ; `locale.formats` |
 | `i18n.extraLocales` | list, or `"all"` | More languages to choose after the start | no | **2** `locale.more` |
 | `services.xserver.xkb.options` | such as `caps:escape`, `compose:ralt` | Special keys | no | **2** `locale.keyboardOptions` |
 | `i18n.inputMethod.enable`, `i18n.inputMethod.type` | `ibus`, `fcitx5` | Typing Chinese, Japanese and Korean | no | **2** `locale.inputMethod` |
@@ -426,9 +426,9 @@ The live system forgets everything when it stops. NixOS has no switch for this, 
 
 | Setting | Effect | Now | Add? |
 |---|---|---|---|
-| `documentation.enable`, `documentation.nixos.enable`, `documentation.man.enable` | Leaves out manuals. The installer base forces the first two on, so they need `lib.mkForce false` | on | **1** `iso.manuals` |
-| `boot.supportedFilesystems.zfs = false` | Leaves out ZFS | on with the default kernel | **1** `storage.filesystems` |
-| `environment.defaultPackages` | GParted, Firefox, Vim, graphics test programs | on, from the installer base | **2** `iso.rescueTools` |
+| `documentation.enable`, `documentation.nixos.enable`, `documentation.man.enable` | Leaves out manuals. The installer base forces the first two on, so they need `lib.mkForce false`. GNOME and KDE link the manuals of programs all the same, so `/share/man` has to be removed as well | yes (1.8.0) | – ; `iso.manuals` |
+| `boot.supportedFilesystems.zfs = false` | Leaves out ZFS | yes (1.8.0) | – ; `storage.filesystems` |
+| `environment.defaultPackages` | GParted, Firefox, Vim, graphics test programs | yes (1.8.0) | – ; `iso.rescueTools` |
 | `services.speechd.enable`, `fonts.enableDefaultPackages`, `xdg.sounds.enable` | Small savings | default | **3** |
 | `hardware.enableRedistributableFirmware = false` | A large saving, but Wi-Fi, graphics and sound fail on many computers | on | – |
 | `system.forbiddenDependenciesRegexes` | Stops the build when something unwanted gets in | no | **2** check in the builder |

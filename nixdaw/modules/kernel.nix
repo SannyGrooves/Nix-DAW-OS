@@ -4,7 +4,13 @@ let
 in
 {
   boot.kernelPackages =
-    if profile.kernel == "latest" then pkgs.linuxPackages_latest else pkgs.linuxPackages;
+    {
+      default = pkgs.linuxPackages;
+      latest = pkgs.linuxPackages_latest;
+      zen = pkgs.linuxPackages_zen;
+      realtime = pkgs.linuxPackages; # with the change below
+    }
+    .${profile.kernel};
 
   # NixOS ships no ready-made realtime kernel any more, so "realtime" compiles one.
   boot.kernelPatches = lib.optional realtime {

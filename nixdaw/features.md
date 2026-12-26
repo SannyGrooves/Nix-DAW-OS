@@ -91,7 +91,7 @@ The import check compares a program's imports with the functions Wine exports, s
 ### 4.6 System and kernel
 | Control | Key | State |
 |---|---|---|
-| Kernel: default / latest / realtime, with the trade-offs written out | `kernel` | Ready |
+| Kernel: default / latest / zen / realtime, with the trade-offs written out | `kernel` | Ready |
 | Compression: release / fast | `iso.compression` | Ready |
 | Time zone, language, keyboard layout | `locale.*` | New |
 

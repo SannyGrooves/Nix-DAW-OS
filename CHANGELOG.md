@@ -30,6 +30,8 @@ Not released yet. The first version that is meant for other people.
 - The builder is in the repository as one small zip, ready to install: `iso-daw-builder/iso-daw-builder.zip`.
 - A maintenance menu for the builder: install or repair, update from GitHub, and delete temporary files and installers from earlier ISOs that you no longer use. It also works when the builder does not start. On Windows it is in the Start menu and in the download, on Linux it is `iso-daw-builder --menu` (builder 1.6.4).
 - TwinDesk can go into the ISO: one mouse and keyboard, clipboard, files and screens for all your computers and your phone. Tick it in the builder, on the page "Desktop". It is off unless you choose it (builder 1.7.0).
+- Quick settings (builder 1.8.0): the Zen kernel; how long the start menu waits; a start-up picture or text; a memory test or not; the name of an edition; dates, paper and money of another country; the smallest and largest audio buffer; Flatpak with Flathub, and AppImage files.
+- After an export the builder shows what takes the most space on the ISO. You can leave out manuals, repair tools and support for disks you do not use, which saves about 85 MB. A new size, "a little larger, much quicker to build" (builder 1.8.0).
 
 ### Changed
 
@@ -38,6 +40,7 @@ Not released yet. The first version that is meant for other people.
 
 ### Repaired
 
+- `source.tar.gz` in a release was empty. It now holds the source, and `scripts/release.sh` checks that (builder 1.8.0).
 - The start test before an export reported a crash with TwinDesk in the ISO, because the test closed TwinDesk the wrong way (builder 1.7.1).
 - The builder could not be installed again after an installation that stopped halfway ("exists and is something else"). The installer now gives that folder another name and uses the settings from it, and an update copies everything first, before it touches the old version (builder 1.5.1).
 - The Windows installer refused to update the builder when less than 30 GB was free. Only a first installation needs that much (builder 1.5.0).

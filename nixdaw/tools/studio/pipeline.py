@@ -222,6 +222,23 @@ def build(project, target="iso", link="result-iso"):
     return found[0].resolve()
 
 
+def largest(project, count=20):
+    """The parts of the system that take the most space, unpacked: [["name", bytes], ...]."""
+    system = subprocess.run([*NIX, "eval", "--raw", ".#nixosConfigurations.iso.config.system.build.toplevel.outPath"],
+                            cwd=project, capture_output=True, text=True)
+    listed = subprocess.run([*NIX, "path-info", "--recursive", "--size", system.stdout.strip()], capture_output=True, text=True) \
+        if system.returncode == 0 else system
+    if listed.returncode != 0:
+        print("The largest parts could not be listed.", flush=True)  # the ISO itself is fine
+        return []
+    return read_sizes(listed.stdout, count)
+
+
+def read_sizes(text, count):
+    found = re.findall(r"^/nix/store/[a-z0-9]{32}-(\S+)\s+(\d+)$", text, re.M)
+    return [[name, int(size)] for name, size in sorted(found, key=lambda part: -int(part[1]))[:count]]
+
+
 def tested_file(project, iso):
     return project / ".studio" / "tests" / (iso.parts[3] if iso.parts[:3] == ("/", "nix", "store") else iso.name) / "result.json"
 
@@ -367,14 +384,14 @@ def export_steps(project, out, test, override, replace):
         "built": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
         "builder": builder.version(project),
         "nixpkgs": release.get("name"), "nixpkgsRev": release.get("revision"),
-        "projectCommit": commit(project), "profile": profile, "test": outcome,
+        "projectCommit": commit(project), "profile": profile, "test": outcome, "largest": largest(project),
     }
     write(out / f"{target.name}.sha256", f"{sha256}  {target.name}\n")
     write(out / f"{target.name}.json", json.dumps(record, indent=2, ensure_ascii=False) + "\n")
     history.add(project, "export", record, folder=str(out))
     step("record", "done")
     print(f"ISO:      {target}\nChecksum: {target}.sha256\nRecord:   {target}.json", flush=True)
-    tell(result={"iso": str(target), "sha256": sha256, "bytes": size, "test": outcome})
+    tell(result={"iso": str(target), "sha256": sha256, "bytes": size, "test": outcome, "largest": record["largest"]})
 
 
 def candidate_folder(project):

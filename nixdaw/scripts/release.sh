@@ -64,7 +64,8 @@ echo "== Copy and sign"
 cp --no-preserve=mode,ownership "$iso" "$part/$file"
 cmp "$iso" "$part/$file"
 cp ../LICENSE "$part/"
-git archive --format=tar.gz --prefix="daw-os-$version/" -o "$part/source.tar.gz" HEAD:./
+git archive --format=tar.gz --prefix="daw-os-$version/" -o "$part/source.tar.gz" HEAD .
+tar -tzf "$part/source.tar.gz" | grep -c "/flake.nix$" >/dev/null || stop "the source could not be packed."
 awk -v start="## $version" 'index($0, "## ") == 1 { on = (index($0, start) == 1) } on' ../CHANGELOG.md >"$part/CHANGES.md"
 cat >"$part/VERIFY.md" <<EOF
 # Check this download

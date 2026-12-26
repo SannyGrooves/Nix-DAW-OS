@@ -22,6 +22,9 @@ import sys
 import tempfile
 import time
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools", "studio"))
+import rules  # noqa: E402  (what profile.json may hold, and its defaults)
+
 
 class Serial:
     def __init__(self, path, log):
@@ -327,7 +330,7 @@ def check_branding(sh, check, brand, gnome):
     check("the system carries the brand name", out.startswith(f"{brand['name']}|{brand['fileName'].lower()}|daw-os-logo"), " ".join(out.split()))
     status, _ = sh(f"test -e /dev/disk/by-label/{brand['volumeId']}")
     check("the disc has the chosen label", status == 0, brand["volumeId"])
-    title = f"{brand['name']} {brand['version']} {brand['menuLabel']}".strip()
+    title = f"{brand['menuPrefix']} {brand['name']} {brand['version']} {brand['menuLabel']}".strip()
     status, _ = sh(f"grep -qF '{title}' /iso/EFI/BOOT/grub.cfg && grep -qF 'text = \"{brand['name']}\"' /iso/EFI/BOOT/grub-theme/theme.txt")
     check("the boot menu shows the brand", status == 0, title)
     status, _ = sh("sw=/run/current-system/sw/share; test -s $sw/wallpapers/daw-os.png -a -s $sw/icons/hicolor/256x256/apps/daw-os-logo.png -a -s /etc/plymouth/logo.png")
@@ -463,6 +466,35 @@ def check_programs(sh, check, profile):
               f"{len(there or [])} of {len(profile['plugins'])}")
 
 
+def check_choices(sh, check, profile):
+    """Settings about starting, disk space and extra ways to get programs."""
+    def has(command):
+        return sh(command)[0] == 0
+    _, out = sh("cat /proc/cmdline; systemctl show -P LoadState plymouth-start.service; cat /proc/sys/kernel/printk")
+    boot = profile["boot"]
+    check("start-up picture and messages", ("loaded" in out.split()) == boot["splash"] and (f"loglevel={7 if boot['messages'] else 4}" in out), " ".join(out.split())[-120:])
+    check("manuals", has("test -e /run/current-system/sw/share/man/man1/ls.1.gz") == profile["iso"]["manuals"])
+    check("rescue tools", has("command -v gparted") == profile["iso"]["rescueTools"])
+    chosen = profile["storage"]["filesystems"]
+    found = {name: has(f"command -v {tool} || sudo sh -c 'command -v {tool}'") for name, tool in (("xfs", "mkfs.xfs"), ("ntfs", "mkfs.ntfs"), ("f2fs", "mkfs.f2fs"))}
+    check("tools for the chosen file systems", all(found[name] for name in found if name in chosen), str(found))
+    zfs = "zfs" in chosen and profile["kernel"] == "default"
+    check("ZFS is there only when it is chosen", has("sudo modinfo zfs >/dev/null 2>&1") == zfs)
+    extras = profile["extras"]
+    check("Flatpak is there only when it is chosen", has("command -v flatpak") == extras["flatpak"])
+    if extras["flatpak"]:
+        status, out = sh("systemctl show -P ActiveState -P SubState daw-os-flathub; flatpak remotes --columns=name")
+        check("Flathub is added, or waits for internet", status == 0 and ("flathub" in out or "activating" in out or "active" in out), " ".join(out.split()))
+    check("AppImage files start only when that is chosen", has("test -e /proc/sys/fs/binfmt_misc/appimage || ls /proc/sys/fs/binfmt_misc | grep -qi appimage") == extras["appimage"])
+    formats = profile["locale"]["formats"]
+    if formats:
+        _, out = sh("cat /etc/locale.conf; LC_ALL= LC_TIME=" + formats + ".UTF-8 locale -k LC_TIME 2>&1 | head -3")
+        check("dates in the chosen format", f"LC_TIME={formats}.UTF-8" in out and "LC_NUMERIC" not in out, " ".join(out.split())[:200])
+    if profile["branding"]["edition"]:
+        _, out = sh("grep ^VARIANT= /etc/os-release")
+        check("the edition is in the system information", profile["branding"]["edition"] in out, out.strip())
+
+
 def check_gnome(sh, check, theme):
     """The themes and extensions that a new user gets (modules/gnome.nix and mac-style.nix)."""
     extensions = ["dash-to-dock@micxgx.gmail.com", "appindicatorsupport@rgcjonas.gmail.com"]
@@ -558,27 +590,12 @@ def check_twindesk(sh, check, qmp, out_dir, slow, wanted):
     sh("systemctl --user stop twindesk-test; rm -rf ~/.config/MacShare")
 
 
-DEFAULTS = {
-    "branding": {"name": "DAW-OS", "version": "1.0", "volumeId": "DAWOS", "fileName": "daw-os", "menuLabel": "Live"},
-    "tuning": {"power": "maximum", "dawMode": True},
-    "tray": {"latencyChecker": True},
-    "windows": {"enable": True, "vstBridge": True, "parts": [], "installLive": True},
-    "audio": {"server": "pipewire"},
-    "locale": {"timeZone": "Europe/Amsterdam", "language": "en_US", "keyboard": "us"},
-    "taskbar": {"pinned": ["com.rustyfiles.linux", "firefox", "org.kde.konsole", "systemsettings"]},
-    "theme": {"mode": "dark", "macStyle": "off"},
-}
-
-
 def load_profile(path=None):
     here = os.path.dirname(os.path.abspath(__file__))
     path = path or os.path.join(here, "..", "profile.json")
     with open(path) as f:
         given = json.load(f)
-    merged = {key: {**value, **given.get(key, {})} for key, value in DEFAULTS.items()}
-    merged["fileManager"] = given.get("fileManager", "rustyfiles")
-    merged["desktop"] = given.get("desktop", "plasma")
-    merged["twinDesk"] = given.get("twinDesk", False)
+    merged = rules.merge(rules.DEFAULTS, given)
     gnome = merged["desktop"] == "gnome"
     # as modules/file-manager.nix does
     if merged["fileManager"] != "rustyfiles":
@@ -593,7 +610,7 @@ def load_profile(path=None):
     if merged["fileManager"] != "rustyfiles":
         twins[FOLDERS["rustyfiles"]] = chosen
     merged["taskbar"] = {"pinned": list(dict.fromkeys(twins.get(pin, pin) for pin in merged["taskbar"]["pinned"]))}
-    return {**merged, "apps": given.get("apps", []), "packages": given.get("packages", []), "plugins": given.get("plugins", [])}
+    return merged
 
 
 def main():
@@ -671,7 +688,7 @@ def main():
         check("starts through the chosen firmware", args.firmware in out, out.strip())
 
         status, out = sh("uname -r")
-        check("kernel", status == 0, out.splitlines()[-1] if out else "")
+        check("kernel", status == 0 and ("-zen" in out) == (profile["kernel"] == "zen"), out.splitlines()[-1] if out else "")
 
         status, out = sh("cat /proc/nixdaw")
         check("example module loaded", status == 0 and "release:" in out, " ".join(out.split()))
@@ -719,7 +736,8 @@ def main():
             # Inside a VM PipeWire raises the quantum to at least 1024 by itself, so check the file.
             status, out = sh("cat /etc/pipewire/pipewire.conf.d/92-nixdaw-latency.conf")
             quantum = profile["audio"].get("quantum", 128)
-            check("latency settings are installed", re.search(rf'default.clock.quantum"?\s*[:=]\s*{quantum}\b', out) is not None, " ".join(out.split()))
+            wanted = {"quantum": quantum, "min-quantum": profile["audio"]["minQuantum"], "max-quantum": profile["audio"]["maxQuantum"]}
+            check("latency settings are installed", all(re.search(rf'default.clock.{name}"?\s*[:=]\s*{value}\b', out) for name, value in wanted.items()), " ".join(out.split()))
         else:
             status, out = sh("systemctl is-active jack; jack_lsp", 120)
             check("the JACK server owns the sound card", status == 0 and "system:playback_1" in out, " ".join(out.split())[:200])
@@ -732,6 +750,7 @@ def main():
             check("Wine version", status == 0, out.strip().splitlines()[-1] if out else "")
 
         check_programs(sh, check, profile)
+        check_choices(sh, check, profile)
 
         status, out = sh("ls /etc/nixdaw/apps 2>/dev/null")
         if args.quick:

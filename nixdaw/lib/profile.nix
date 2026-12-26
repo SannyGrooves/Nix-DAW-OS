@@ -4,7 +4,14 @@ let
   defaults = {
     schema = 1;
     name = "daw-os"; # computer name
-    kernel = "default"; # default (6.18 LTS) | latest (7.3) | realtime (6.18 + PREEMPT_RT)
+    kernel = "default"; # default (6.18 LTS) | latest (7.3) | zen (7.3, for desktop and audio) | realtime (6.18 + PREEMPT_RT)
+    boot = {
+      timeout = 10; # seconds that the ISO's menu waits
+      memtest = true; # a memory test in that menu
+      splash = true; # a picture while the computer starts; false: text
+      splashTheme = "bgrt"; # bgrt: the logo of the computer or yours | spinner
+      messages = false; # everything the kernel says while it starts
+    };
     # gnome | plasma. The profile.json that comes with the builder says gnome. One that says nothing
     # is from before there was a choice, and keeps the desktop it had.
     desktop = "plasma";
@@ -37,6 +44,7 @@ let
     locale = {
       timeZone = "Europe/Amsterdam";
       language = "en_US"; # en_US, nl_NL, de_DE and so on; always UTF-8
+      formats = ""; # dates, paper and money of another country, such as "nl_NL"; empty: as the language
       keyboard = "us"; # an XKB layout, with an optional variant: "us:intl"
     };
     # rustyfiles | dolphin | nautilus: what opens folders. nautilus is GNOME's Files; on Plasma it
@@ -54,6 +62,8 @@ let
       jackDevice = "hw:0"; # the ALSA device jack2 opens
       rate = 48000;
       quantum = 128;
+      minQuantum = 32; # what programs may ask for
+      maxQuantum = 2048;
       daws = [ "ardour" ];
       plugins = [
         "lsp-plugins"
@@ -84,7 +94,9 @@ let
       version = "1.0";
       volumeId = "DAWOS"; # disc label
       fileName = "daw-os"; # start of the ISO file name
+      menuPrefix = ""; # before the name in the boot menu, such as "Start"
       menuLabel = "Live"; # after the name in the boot menu
+      edition = ""; # such as "Studio"; in the system information
       website = "https://github.com/SannyGrooves/Nix-DAW-OS";
       logo = ""; # a file in branding/, or "" for the built-in artwork
       wallpaper = "";
@@ -98,7 +110,17 @@ let
     # Also possible: "firstStart": true (install by itself, without questions), "target":
     # "linux" | "windows" | "both", and "switches": "/S" in place of the usual silent ones.
     plugins = [ ];
-    iso.compression = "release"; # release (small, slow) | fast (bigger, quick)
+    iso = {
+      compression = "release"; # release (small, slow) | balanced | fast (bigger, quick) | none (only for tests)
+      manuals = true; # the manuals of NixOS and of the programs
+      rescueTools = true; # GParted, Vim, Nano and graphics tests
+    };
+    # Disks the live system can work with, next to ext4, Btrfs and FAT, which are always there.
+    storage.filesystems = [ "cifs" "f2fs" "ntfs" "xfs" "zfs" ];
+    extras = {
+      flatpak = false; # programs from Flathub
+      appimage = false; # start AppImage files with a double click
+    };
   };
 
   looks = lib.importJSON ./looks.json;
@@ -136,7 +158,9 @@ let
     [ "version" "[A-Za-z0-9._-]{1,16}" ]
     [ "volumeId" "[A-Z0-9_-]{1,32}" ]
     [ "fileName" "[A-Za-z0-9][A-Za-z0-9._-]{0,47}" ]
+    [ "menuPrefix" "[A-Za-z0-9 ._-]{0,16}" ]
     [ "menuLabel" "[A-Za-z0-9 ._-]{0,32}" ]
+    [ "edition" "([A-Za-z0-9][A-Za-z0-9 ._-]{0,31})?" ]
     [ "website" "(https://[A-Za-z0-9._~/-]{1,200})?" ]
     [ "logo" "(logo\\.(png|svg))?" ]
     [ "wallpaper" "(wallpaper\\.(png|jpg))?" ]
@@ -153,7 +177,10 @@ in
 assert check (unknown "" defaults user == [ ]) "unknown key(s): ${toString (unknown "" defaults user)}";
 assert check (p.schema == 1) "schema must be 1";
 assert check (safe p.name && builtins.stringLength p.name <= 16) "name: letters, digits, . _ - only, at most 16";
-assert check (lib.elem p.kernel [ "default" "latest" "realtime" ]) "kernel must be default, latest or realtime";
+assert check (lib.elem p.kernel [ "default" "latest" "zen" "realtime" ]) "kernel must be default, latest, zen or realtime";
+assert check (between 1 60 p.boot.timeout) "boot.timeout must be from 1 to 60 seconds";
+assert check (bool [ "boot" "memtest" ] && bool [ "boot" "splash" ] && bool [ "boot" "messages" ]) "boot.memtest, boot.splash and boot.messages must be true or false";
+assert check (lib.elem p.boot.splashTheme [ "bgrt" "spinner" ]) "boot.splashTheme must be bgrt or spinner";
 assert check (lib.elem p.desktop [ "gnome" "plasma" ]) "desktop must be gnome or plasma";
 assert check (lib.elem p.theme.macStyle [ "off" "whitesur" "tahoe" ]) "theme.macStyle must be off, whitesur or tahoe";
 assert check (p.theme.macStyle == "off" || p.desktop == "gnome") "the MacOSStyle theme is made for GNOME: set desktop to gnome, or theme.macStyle to off";
@@ -178,6 +205,7 @@ assert check (p.icons.set != "import" || matches "[A-Za-z0-9][A-Za-z0-9._-]{0,63
   "icons: import a zip in the ISO builder first";
 assert check (matches "[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+){0,2}" p.locale.timeZone) "locale.timeZone must look like Europe/Amsterdam";
 assert check (matches "[a-z]{2,3}_[A-Z]{2}" p.locale.language) "locale.language must look like en_US";
+assert check (matches "([a-z]{2,3}_[A-Z]{2})?" p.locale.formats) "locale.formats must be empty or look like nl_NL";
 assert check (matches "[a-z]{2,8}(:[a-z0-9_-]{1,24})?" p.locale.keyboard) "locale.keyboard must look like us or us:intl";
 assert check (lib.elem p.fileManager [ "rustyfiles" "dolphin" "nautilus" ]) "fileManager must be rustyfiles, dolphin or nautilus";
 assert check (bool [ "twinDesk" ]) "twinDesk must be true or false";
@@ -186,6 +214,8 @@ assert check (lib.elem p.audio.server [ "pipewire" "jack2" ]) "audio.server must
 assert check (matches "hw:[A-Za-z0-9_]{1,32}(,[0-9]{1,2})?" p.audio.jackDevice) "audio.jackDevice must look like hw:0";
 assert check (lib.elem p.audio.rate [ 44100 48000 88200 96000 176400 192000 ]) "audio.rate must be 44100, 48000, 88200, 96000, 176400 or 192000";
 assert check (between 32 2048 p.audio.quantum) "audio.quantum must be a whole number from 32 to 2048";
+assert check (between 16 2048 p.audio.minQuantum && between 32 8192 p.audio.maxQuantum) "audio.minQuantum must be from 16 to 2048, audio.maxQuantum from 32 to 8192";
+assert check (p.audio.minQuantum <= p.audio.quantum && p.audio.quantum <= p.audio.maxQuantum) "audio.quantum must lie between audio.minQuantum and audio.maxQuantum";
 assert check (allNames p.audio.daws && allNames p.audio.plugins && allNames p.packages) "audio.daws, audio.plugins and packages are lists of package names";
 assert check (lib.elem p.tuning.power [ "maximum" "automatic" ]) "tuning.power must be maximum or automatic";
 assert check (bool [ "tuning" "idlePolling" ]) "tuning.idlePolling must be true or false";
@@ -199,7 +229,12 @@ assert check (bool [ "unfree" ]) "unfree must be true or false";
 assert check (lib.all (n: builtins.isString n && safe n) p.tuning.extraDaws) "tuning.extraDaws: program names without spaces or folders";
 assert check (builtins.isBool p.tray.latencyChecker) "tray.latencyChecker must be true or false";
 assert check (badBranding == [ ]) "not allowed: ${toString badBranding} (see tools/studio/studio.py for the rules)";
-assert check (lib.elem p.iso.compression [ "release" "fast" ]) "iso.compression must be release or fast";
+assert check (lib.elem p.iso.compression [ "release" "balanced" "fast" "none" ]) "iso.compression must be release, balanced, fast or none";
+assert check (bool [ "iso" "manuals" ] && bool [ "iso" "rescueTools" ]) "iso.manuals and iso.rescueTools must be true or false";
+assert check (builtins.isList p.storage.filesystems && lib.allUnique p.storage.filesystems && lib.all (
+  n: lib.elem n [ "cifs" "exfat" "f2fs" "ntfs" "xfs" "zfs" ]
+) p.storage.filesystems) "storage.filesystems: cifs, exfat, f2fs, ntfs, xfs or zfs, each once";
+assert check (bool [ "extras" "flatpak" ] && bool [ "extras" "appimage" ]) "extras.flatpak and extras.appimage must be true or false";
 assert check (builtins.isList p.apps && lib.all (
   a: builtins.isAttrs a && lib.attrNames a == [ "file" "name" ]
     && matches "[A-Za-z0-9][A-Za-z0-9 ._+-]{0,47}" a.name

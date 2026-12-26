@@ -19,6 +19,7 @@ in
 
   # Boot menu text, disc label and boot screens.
   isoImage.volumeID = profile.branding.volumeId;
+  isoImage.prependToMenuLabel = lib.optionalString (profile.branding.menuPrefix != "") "${profile.branding.menuPrefix} ";
   isoImage.appendToMenuLabel = lib.optionalString (profile.branding.menuLabel != "") " ${profile.branding.menuLabel}";
   isoImage.grubTheme = "${config.daw.branding.assets}/grub-theme";
   isoImage.efiSplashImage = "${config.daw.branding.assets}/grub-theme/background.png";
@@ -51,10 +52,31 @@ in
     MENU COLOR SEL          7;37;40    #FFFFFFFF    #FF${lib.substring 1 6 profile.theme.accent}   std
   '';
   isoImage.squashfsCompression =
-    if profile.iso.compression == "fast" then
-      "zstd -Xcompression-level 3"
-    else
-      "zstd -Xcompression-level 19";
+    {
+      release = "zstd -Xcompression-level 19";
+      balanced = "zstd -Xcompression-level 12";
+      fast = "zstd -Xcompression-level 3";
+      none = null;
+    }
+    .${profile.iso.compression};
+
+  # NixOS's installer image sets these itself, so changing them needs mkForce.
+  boot.loader.timeout = lib.mkIf (profile.boot.timeout != 10) (lib.mkOverride 60 profile.boot.timeout);
+  boot.loader.grub.memtest86.enable = lib.mkIf (!profile.boot.memtest) (lib.mkForce false);
+  boot.supportedFilesystems = lib.mkMerge [
+    (lib.genAttrs (lib.subtractLists profile.storage.filesystems [ "cifs" "f2fs" "ntfs" "xfs" "zfs" ]) (_: lib.mkForce false))
+    (lib.mkIf (lib.elem "exfat" profile.storage.filesystems) { exfat = true; })
+  ];
+  documentation = lib.mkIf (!profile.iso.manuals) {
+    enable = lib.mkForce false;
+    nixos.enable = lib.mkForce false;
+    man.enable = lib.mkForce false; # also leaves out the program that shows them
+  };
+  # The desktops link everything under share, manuals included.
+  environment.extraSetup = lib.mkIf (!profile.iso.manuals) ''
+    rm -rf $out/share/man $out/share/info $out/share/doc
+  '';
+  environment.defaultPackages = lib.mkIf (!profile.iso.rescueTools) (lib.mkForce [ pkgs.rsync ]);
 
   services.displayManager.autoLogin = {
     enable = true;

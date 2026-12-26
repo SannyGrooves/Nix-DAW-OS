@@ -62,7 +62,12 @@ A flake inside a git repository **only sees files that git tracks**. After addin
 |---|---|---|
 | `schema` | `1` | must be `1` |
 | `name` | `"daw-os"` | up to 16 of `A-Z a-z 0-9 . _ -`; used as host name and ISO name |
-| `kernel` | `"default"` | `default` (6.18 LTS), `latest` (7.3), `realtime` (6.18 + PREEMPT_RT, compiled locally) |
+| `kernel` | `"default"` | `default` (6.18 LTS), `latest` (7.3), `zen` (7.3, made for desktop and audio, ready built), `realtime` (6.18 + PREEMPT_RT, compiled locally) |
+| `boot.timeout` | `10` | seconds that the ISO's start menu waits, 1 to 60 |
+| `boot.memtest` | `true` | a memory test in that menu |
+| `boot.splash`, `boot.splashTheme` | `true`, `"bgrt"` | a picture while starting: `bgrt` or `spinner`. `false`: text |
+| `boot.messages` | `false` | `true` shows everything the kernel says while starting |
+| `branding.menuPrefix`, `branding.edition` | `""` | a word before the name in the start menu; the name of an edition, such as `Studio`, in the system information |
 | `desktop` | `"gnome"` | `gnome` or `plasma`. Without this key: `plasma`, so an older `profile.json` keeps its desktop |
 | `theme.macStyle` | `"off"` | the MacOSStyle theme: `off`, `whitesur` or `tahoe`. The last two need `"desktop": "gnome"` ([guide 06](06-desktop.md#macosstyle-theme)) |
 | `theme.mode` | `"dark"` | `dark`, `light` |
@@ -70,6 +75,7 @@ A flake inside a git repository **only sees files that git tracks**. After addin
 | `theme.*`, `icons.*` | | colours, fonts, taskbar and icons: [guide 06](06-desktop.md#icons-and-theme) |
 | `locale.timeZone` | `"Europe/Amsterdam"` | a name such as `America/New_York` |
 | `locale.language` | `"en_US"` | `nl_NL`, `de_DE` and so on; always UTF-8 |
+| `locale.formats` | `""` | dates, paper size and money as in another country, such as `nl_NL`. Numbers keep the format of the language, because a decimal comma confuses some music programs |
 | `locale.keyboard` | `"us"` | an XKB layout, with an optional variant: `"us:intl"` |
 | `fileManager` | `"rustyfiles"` | what opens folders and `Meta+E`: `rustyfiles`, `dolphin`, or on GNOME `nautilus` (Files). The desktop's own is always installed ([guide 06](06-desktop.md#file-manager)) |
 | `twinDesk` | `false` | TwinDesk: one mouse and keyboard, clipboard, files and screens for all your computers and your phone ([guide 06](06-desktop.md#twindesk)); also a tick box in the builder |
@@ -78,6 +84,7 @@ A flake inside a git repository **only sees files that git tracks**. After addin
 | `audio.jackDevice` | `"hw:0"` | the ALSA device `jack2` opens |
 | `audio.rate` | `48000` | 44100, 48000, 88200, 96000, 176400 or 192000 |
 | `audio.quantum` | `128` | buffer size, 32 to 2048 frames |
+| `audio.minQuantum`, `audio.maxQuantum` | `32`, `2048` | the smallest and largest buffer a program may ask for: 16 to 2048, and 32 to 8192. `audio.quantum` must lie between them |
 | `audio.daws` | `["ardour"]` | nixpkgs package names |
 | `audio.plugins` | `["lsp-plugins","calf","surge-xt","x42-plugins","dragonfly-reverb"]` | nixpkgs package names |
 | `tuning.power` | `"maximum"` | `maximum`: always full speed, light sleep only, no USB suspend. `automatic`: only while a DAW runs |
@@ -94,7 +101,12 @@ A flake inside a git repository **only sees files that git tracks**. After addin
 | `unfree` | `false` | must be `true` for proprietary packages |
 | `apps` | `[]` | `{ "name": "...", "file": "x.exe" }`, the file taken from `payload/` |
 | `plugins` | `[]` | `{ "name": "...", "file": "x.msi", "sha256": "..." }`, an installer in `payload/plugins/`. Let the builder fill this in. Optional: `"firstStart": true`, `"target"`: `linux`, `windows` or `both`, and `"switches": "/S"` |
-| `iso.compression` | `"release"` | `release` (smaller, slower to build), `fast` |
+| `iso.compression` | `"release"` | `release` (smallest, slow to build), `balanced` (a little larger, much quicker), `fast`, `none` (very large, only for tests) |
+| `iso.manuals` | `true` | the manuals of NixOS and of the programs |
+| `iso.rescueTools` | `true` | GParted, Vim, Nano and graphics tests |
+| `storage.filesystems` | `["cifs","f2fs","ntfs","xfs","zfs"]` | disks the live system has tools for, next to ext4, Btrfs and FAT. Also possible: `exfat`. ZFS only works with the `default` kernel |
+| `extras.flatpak` | `false` | Flatpak, with Flathub as its shop. DAW-OS adds Flathub at the first start with internet |
+| `extras.appimage` | `false` | AppImage files start with a double click |
 
 A misspelled key stops the build with a message naming it.
 
@@ -146,11 +158,23 @@ Measured with 2 CPU cores and everything from the binary cache:
 | ISO size | 4.5 GiB | 4.0 GiB |
 | Time to build the ISO | about 4 minutes the first time (3.5 GiB downloaded, 10.8 GiB unpacked), about 2 minutes after a small change | 28 minutes, with the downloads already done |
 
+Measured on 26 December 2026 with 4 cores, everything downloaded already, GNOME, and Files in place of RustyFiles:
+
+| ISO | Size | Time to build |
+|---|---|---|
+| `"fast"` | 4.86 GiB | 1.5 minutes, of which packing 23 seconds |
+| `"balanced"` | 4.63 GiB | 2 minutes, of which packing 1 minute |
+| `"balanced"` without manuals, repair tools, ZFS, XFS, F2FS and SMB tools | 4.55 GiB | 2 minutes |
+
+So leaving those out saves little. The largest parts, unpacked: firmware (839 MiB), Wine (682), the Wine of yabridge (621), Surge XT (609), and LLVM for graphics (550 and 422). The builder lists the 20 largest after every export.
+
 While you are still changing things, set `"compression": "fast"`. A PC with more cores is quicker. The `realtime` kernel adds a full kernel compile.
 
 Both ISOs are over 4 GiB, so neither can be stored as a file on a FAT32 drive. Writing one to a stick with Etcher or Rufus is not affected.
 
 ## Testing
+
+`scripts/check-same.sh` says whether today's settings still give the same image as before your change. It builds nothing. `scripts/check-systems.sh` checks many sets of settings, or only the ones you name.
 
 `scripts/test-iso.sh` boots the test ISO with UEFI firmware and checks it over a serial console, then saves screenshots to `test-output/`. Checks: login, kernel release, example module, `/dev/ntsync`, preemption mode, panic screen setting, `.exe` registration, GNOME or Plasma, the MacOSStyle theme and its extensions, PipeWire and its latency file, plugins, Wine, SDK sample programs (if they are in `payload/`), NTSYNC use, low-latency settings, DAW mode, WineASIO, the Latency Checker and its tray icon, Windows-style shortcuts, and failed services.
 

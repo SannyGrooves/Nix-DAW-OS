@@ -15,6 +15,7 @@
     ./file-manager-extras.nix
     ./theme.nix
     ./twindesk.nix
+    ./extras.nix
     ./impossible.nix
   ];
 }

@@ -25,6 +25,8 @@ echo "nix $*" >> "$FAKE/calls"
 case "$*" in
   *--version*) echo "nix (Nix) 2.34" ;;
   *"flake update"*) [ -e "$FAKE/no-news" ] || sed -i 's/26.11.1.aaaa/26.11.2.bbbb/' "${!##path:}/flake.lock" ;;
+  *path-info*) [ -e "$FAKE/no-sizes" ] && exit 1
+     for i in $(seq 1 25); do echo "/nix/store/$(printf '%032d' "$i")-part-$i   $((i * 1000))"; done ;;
   *diff-closures*) echo "firefox: 1 -> 2" ;;
   *" eval "*) [ ! -e "$FAKE/bad-profile" ] || { echo "error: profile.json: no package named nope" >&2; exit 1; }; echo /nix/store/x.drv ;;
   *--dry-run*) cat "$FAKE/dry-run" >&2 ;;
@@ -126,6 +128,16 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(self.run_job("export", "--out", str(self.out)), 1)
         self.assertIn("it is missing", self.text)
         self.assertNotIn(" build ", (self.fake / "calls").read_text())
+
+    def test_the_record_names_the_largest_parts(self):
+        self.assertEqual(self.export(), 0, getattr(self, "text", ""))
+        record = json.loads(next(self.out.glob("*.iso.json")).read_text())
+        self.assertEqual((len(record["largest"]), record["largest"][0]), (20, ["part-25", 25000]))
+
+    def test_an_export_does_not_fail_when_the_sizes_are_unknown(self):
+        (self.fake / "no-sizes").touch()
+        self.assertEqual(self.export(), 0, getattr(self, "text", ""))
+        self.assertEqual(json.loads(next(self.out.glob("*.iso.json")).read_text())["largest"], [])
 
     def test_a_failed_boot_test_blocks_the_export(self):
         (self.fake / "broken").touch()

@@ -64,14 +64,36 @@ class Rules(unittest.TestCase):
         for path, wrong in [
             ("audio.quantum", "lots"), ("audio.quantum", 16), ("audio.quantum", True), ("audio.quantum", 128.0), ("audio.rate", 22050),
             ("audio.server", "oss"), ("audio.jackDevice", "hw:0; reboot"), ("audio.daws", "ardour"), ("audio.plugins", ["a b"]),
-            ("tuning.power", "turbo"), ("tuning.dawMode", 1), ("tuning.extraDaws", ["a/b"]), ("kernel", "zen"), ("windows.enable", "yes"),
-            ("packages", ["x", "x"]), ("unfree", None), ("iso.compression", "none"), ("locale.language", "Dutch"),
+            ("tuning.power", "turbo"), ("tuning.dawMode", 1), ("tuning.extraDaws", ["a/b"]), ("kernel", "hardened"), ("windows.enable", "yes"),
+            ("packages", ["x", "x"]), ("unfree", None), ("iso.compression", "xz"), ("locale.language", "Dutch"),
             ("locale.keyboard", "us'"), ("locale.timeZone", "../etc/passwd"), ("taskbar.pinned", ["a"] * 13), ("fileManager", "thunar"),
             ("desktop", "xfce"), ("twinDesk", "yes"), ("theme.macStyle", "sonoma"),
+            ("boot.timeout", 0), ("boot.splashTheme", "../x"), ("boot.memtest", "on"), ("branding.menuPrefix", "a\nb"), ("branding.edition", "'x"),
+            ("iso.manuals", 1), ("iso.rescueTools", None), ("storage.filesystems", ["btrfs"]), ("storage.filesystems", ["zfs", "zfs"]),
+            ("extras.flatpak", "yes"), ("extras.appimage", 0), ("locale.formats", "nl"), ("audio.minQuantum", 8), ("audio.maxQuantum", 9000),
         ]:
             section, _, key = path.partition(".")
             profile = rules.merge(rules.DEFAULTS, {section: {key: wrong}} if key else {section: wrong})
             self.assertEqual(list(rules.validate(profile)), [path], f"{path} = {wrong!r}")
+
+    def test_the_buffer_lies_between_the_smallest_and_the_largest(self):
+        for quantum, low, high, good in ((128, 128, 128, True), (128, 256, 2048, False), (512, 32, 256, False)):
+            errors = rules.validate(rules.merge(rules.DEFAULTS, {"audio": {"quantum": quantum, "minQuantum": low, "maxQuantum": high}}))
+            self.assertEqual(list(errors), [] if good else ["audio.quantum"])
+        # Settings from before there was a choice, with a buffer only.
+        self.assertEqual(rules.validate({"audio": {"quantum": 64}}), {})
+
+    def test_every_new_setting_has_a_control_on_the_page(self):
+        page = (REPO / "tools/studio/static/index.html").read_text()
+        for path, _ in rules.flatten(rules.DEFAULTS):
+            if path in ("schema", "apps", "plugins", "icons.sha256", "branding.logo", "branding.wallpaper", "branding.bootImage", "theme.colors"):
+                continue  # these have a part of the page of their own
+            self.assertRegex(page, rf'data-(key|list|set)="{re.escape(path)}"', path)
+        for path in ("kernel", "iso.compression", "boot.splashTheme"):
+            offered = re.findall(r'value="([a-z]+)"', re.search(rf'<select data-key="{path}"[^>]*>(.*?)</select>', page, re.S)[1])
+            self.assertEqual([v for v in offered if rules.RULES[path](v)], [], path)
+        offered = re.findall(r'value="([a-z0-9]+)"', re.search(r'data-set="storage.filesystems">(.*?)</div>', page, re.S)[1])
+        self.assertIsNone(rules.RULES["storage.filesystems"](offered))
 
     def test_the_file_manager_is_the_same_everywhere(self):
         smoke = (REPO / "tests/smoke.py").read_text()
@@ -82,7 +104,7 @@ class Rules(unittest.TestCase):
             self.assertIn(f'{choice}: "{entry}"', page)
         self.assertEqual(rules.DEFAULTS["taskbar"]["pinned"][0], "com.rustyfiles.linux")
         pinned = json.dumps(rules.DEFAULTS["taskbar"]["pinned"])
-        self.assertIn(f'"taskbar": {{"pinned": {pinned}}}', smoke)
+        self.assertIn("rules.merge(rules.DEFAULTS, given)", smoke)
         nix = " ".join((REPO / "lib/profile.nix").read_text().split())
         self.assertIn(" ".join(f'"{name}"' for name in rules.DEFAULTS["taskbar"]["pinned"]), nix)
 
@@ -190,7 +212,8 @@ class Tool(unittest.TestCase):
     def test_every_setting_makes_the_round_trip(self):
         changes = {"kernel": "latest", "fileManager": "dolphin", "twinDesk": True, "audio": {"rate": 96000, "quantum": 256, "server": "jack2", "jackDevice": "hw:PCH", "daws": ["reaper"], "plugins": []},
                    "tuning": {"power": "automatic", "idlePolling": True, "dawMode": False, "tickless": True, "extraDaws": ["bitwig-studio"]},
-                   "windows": {"enable": False, "vstBridge": False}, "iso": {"compression": "fast"}, "packages": ["obs-studio"], "unfree": True,
+                   "boot": {"timeout": 5, "memtest": False, "splashTheme": "spinner"}, "storage": {"filesystems": ["ntfs"]}, "extras": {"flatpak": True},
+                   "windows": {"enable": False, "vstBridge": False}, "iso": {"compression": "balanced", "manuals": False}, "packages": ["obs-studio"], "unfree": True,
                    "locale": {"timeZone": "Europe/Brussels", "language": "nl_NL", "keyboard": "us:intl"}, "taskbar": {"pinned": ["firefox"]}}
         self.assertEqual(self.ask("PUT", "/api/profile", changes), (200, {}))
         profile = self.ask("GET", "/api/state")[1]["profile"]

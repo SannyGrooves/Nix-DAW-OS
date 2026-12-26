@@ -10,7 +10,9 @@ BRANDING = {
     "version": "1.0",
     "volumeId": "DAWOS",
     "fileName": "daw-os",
+    "menuPrefix": "",
     "menuLabel": "Live",
+    "edition": "",
     "website": "https://github.com/SannyGrooves/Nix-DAW-OS",
     "logo": "",
     "wallpaper": "",
@@ -21,6 +23,7 @@ DEFAULTS = {
     "schema": 1,
     "name": "daw-os",
     "kernel": "default",
+    "boot": {"timeout": 10, "memtest": True, "splash": True, "splashTheme": "bgrt", "messages": False},
     "desktop": "plasma",  # a settings file without a desktop is from before there was a choice
     "fileManager": "rustyfiles",
     "twinDesk": False,
@@ -30,10 +33,10 @@ DEFAULTS = {
         "panelPosition": "bottom", "panelSize": "normal", "panelFloating": False, "panelCentred": True, "panelOpacity": "adaptive", "glassEffect": "off", "glassOptics": None, "glassBlur": None,
     },
     "icons": {"set": "daw-os-glass", "theme": "", "sha256": ""},
-    "locale": {"timeZone": "Europe/Amsterdam", "language": "en_US", "keyboard": "us"},
+    "locale": {"timeZone": "Europe/Amsterdam", "language": "en_US", "formats": "", "keyboard": "us"},
     "taskbar": {"pinned": ["com.rustyfiles.linux", "firefox", "org.kde.konsole", "systemsettings"]},
     "audio": {
-        "server": "pipewire", "jackDevice": "hw:0", "rate": 48000, "quantum": 128, "daws": ["ardour"],
+        "server": "pipewire", "jackDevice": "hw:0", "rate": 48000, "quantum": 128, "minQuantum": 32, "maxQuantum": 2048, "daws": ["ardour"],
         "plugins": ["lsp-plugins", "calf", "surge-xt", "x42-plugins", "dragonfly-reverb"],
     },
     "tuning": {"power": "maximum", "idlePolling": False, "dawMode": True, "tickless": False, "extraDaws": []},
@@ -44,7 +47,9 @@ DEFAULTS = {
     "unfree": False,
     "apps": [],
     "plugins": [],
-    "iso": {"compression": "release"},
+    "iso": {"compression": "release", "manuals": True, "rescueTools": True},
+    "storage": {"filesystems": ["cifs", "f2fs", "ntfs", "xfs", "zfs"]},
+    "extras": {"flatpak": False, "appimage": False},
 }
 
 
@@ -140,10 +145,12 @@ def plugins(value):
     return "two installers use the same file" if len(set(files)) != len(files) else None
 
 
-def parts(value):
-    if not isinstance(value, list) or not all(v in PARTS for v in value) or len(set(value)) != len(value):
-        return "each at most once, from: " + ", ".join(PARTS)
-    return None
+def some_of(*choices):
+    def rule(value):
+        if not isinstance(value, list) or not all(v in choices for v in value) or len(set(value)) != len(value):
+            return "each at most once, from: " + ", ".join(choices)
+        return None
+    return rule
 
 
 def colors(value):
@@ -174,12 +181,18 @@ RULES = {
     "icons.sha256": text(r"([0-9a-f]{64})?", "import the icons instead"),
     "schema": one_of(1),
     "name": text(r"[A-Za-z0-9]([A-Za-z0-9-]{0,14}[A-Za-z0-9])?", "letters, digits and - only, at most 16"),
-    "kernel": one_of("default", "latest", "realtime"),
+    "kernel": one_of("default", "latest", "zen", "realtime"),
+    "boot.timeout": number(1, 60),
+    "boot.memtest": switch,
+    "boot.splash": switch,
+    "boot.splashTheme": one_of("bgrt", "spinner"),
+    "boot.messages": switch,
     "theme.macStyle": one_of("off", "whitesur", "tahoe"),
     "theme.mode": one_of("dark", "light"),
     "theme.accent": text(r"#[0-9A-Fa-f]{6}", "a colour such as #0078D4"),
     "locale.timeZone": text(r"[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+){0,2}", "a name such as Europe/Amsterdam"),
     "locale.language": text(r"[a-z]{2,3}_[A-Z]{2}", "a code such as en_US or nl_NL"),
+    "locale.formats": text(r"([a-z]{2,3}_[A-Z]{2})?", "empty, or a code such as nl_NL"),
     "locale.keyboard": text(r"[a-z]{2,8}(:[a-z0-9_-]{1,24})?", "a layout such as us, de or us:intl"),
     "desktop": one_of("gnome", "plasma"),
     "fileManager": one_of("rustyfiles", "dolphin", "nautilus"),
@@ -189,6 +202,8 @@ RULES = {
     "audio.jackDevice": text(r"hw:[A-Za-z0-9_]{1,32}(,[0-9]{1,2})?", "a sound card such as hw:0"),
     "audio.rate": one_of(44100, 48000, 88200, 96000, 176400, 192000),
     "audio.quantum": number(32, 2048),
+    "audio.minQuantum": number(16, 2048),
+    "audio.maxQuantum": number(32, 8192),
     "audio.daws": names(PACKAGE, "not a package name"),
     "audio.plugins": names(PACKAGE, "not a package name"),
     "tuning.power": one_of("maximum", "automatic"),
@@ -199,12 +214,14 @@ RULES = {
     "tray.latencyChecker": switch,
     "windows.enable": switch,
     "windows.vstBridge": switch,
-    "windows.parts": parts,
+    "windows.parts": some_of(*PARTS),
     "windows.installLive": switch,
     "branding.name": text(r"[A-Za-z0-9][A-Za-z0-9 ._-]{0,31}", "letters, digits, space . _ - only, at most 32"),
     "branding.version": text(r"[A-Za-z0-9._-]{1,16}", "letters, digits . _ - only, at most 16"),
     "branding.volumeId": text(r"[A-Z0-9_-]{1,32}", "capital letters, digits _ - only, at most 32"),
     "branding.fileName": text(r"[A-Za-z0-9][A-Za-z0-9._-]{0,47}", "letters, digits . _ - only"),
+    "branding.menuPrefix": text(r"[A-Za-z0-9 ._-]{0,16}", "letters, digits, space . _ - only, at most 16"),
+    "branding.edition": text(r"([A-Za-z0-9][A-Za-z0-9 ._-]{0,31})?", "letters, digits, space . _ - only, at most 32"),
     "branding.menuLabel": text(r"[A-Za-z0-9 ._-]{0,32}", "letters, digits, space . _ - only, at most 32"),
     "branding.website": text(r"(https://[A-Za-z0-9._~/-]{1,200})?", "empty, or an https:// address"),
     "branding.logo": text(r"(logo\.(png|svg))?", "upload the logo instead"),
@@ -214,7 +231,12 @@ RULES = {
     "unfree": switch,
     "apps": apps,
     "plugins": plugins,
-    "iso.compression": one_of("release", "fast"),
+    "iso.compression": one_of("release", "balanced", "fast", "none"),
+    "iso.manuals": switch,
+    "iso.rescueTools": switch,
+    "storage.filesystems": some_of("cifs", "exfat", "f2fs", "ntfs", "xfs", "zfs"),
+    "extras.flatpak": switch,
+    "extras.appimage": switch,
 }
 
 
@@ -250,6 +272,9 @@ def validate(profile):
             errors[path] = problem
     if not errors and profile.get("theme", {}).get("macStyle", "off") != "off" and profile.get("desktop") != "gnome":
         errors["desktop"] = "the MacOSStyle theme is made for GNOME. Choose GNOME, or turn that theme off first"
+    audio = merge(DEFAULTS["audio"], profile.get("audio", {})) if not errors else {}
+    if audio and not audio["minQuantum"] <= audio["quantum"] <= audio["maxQuantum"]:
+        errors["audio.quantum"] = f"between the smallest and the largest buffer, {audio['minQuantum']} and {audio['maxQuantum']}"
     icons = profile.get("icons", {})
     if not errors and icons.get("set") == "import" and not (icons.get("theme") and icons.get("sha256")):
         errors["icons.set"] = "import a zip with icons first"

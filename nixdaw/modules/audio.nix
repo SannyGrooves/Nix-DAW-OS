@@ -27,8 +27,8 @@ in
       "default.clock.rate" = profile.audio.rate;
       "default.clock.allowed-rates" = [ 44100 48000 88200 96000 176400 192000 ];
       "default.clock.quantum" = profile.audio.quantum;
-      "default.clock.min-quantum" = 32;
-      "default.clock.max-quantum" = 2048;
+      "default.clock.min-quantum" = profile.audio.minQuantum;
+      "default.clock.max-quantum" = profile.audio.maxQuantum;
     };
   };
 

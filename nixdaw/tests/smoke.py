@@ -624,15 +624,19 @@ def load_profile(path=None):
     return merged
 
 
-def choose_entry(qmp, number, picture):
-    """Pick an entry of the start menu with the arrow keys. Any key stops the countdown, and "up" on the first
-    entry changes nothing, so "up" is pressed until the menu must be there: how long that takes is not known."""
-    for _ in range(100):
+def choose_entry(qmp, number, picture, countdown):
+    """Pick an entry of the start menu with the arrow keys. The computer waits until this can press them, or the
+    menu could be gone before the first one. How long the menu takes to appear is not known, so "up" is pressed
+    until it must be there: that changes nothing on the first entry. In the BIOS menu a key does not stop the
+    countdown but starts it again."""
+    qmp.cmd("cont")
+    pause = min(3, countdown * 0.4)
+    for _ in range(round(50 / pause)):
         qmp.keys("up")
-        time.sleep(0.5)
+        time.sleep(pause)
     for _ in range(number):
         qmp.keys("down")
-        time.sleep(1)
+        time.sleep(pause)
     qmp.screenshot(picture)
     qmp.keys("ret")
 
@@ -691,6 +695,8 @@ def main():
             "-drive", f"if=pflash,format=raw,readonly=on,file={args.ovmf}/FV/OVMF_CODE.fd",
             "-drive", f"if=pflash,format=raw,file={nvram}",
         ]
+    if entry:
+        qemu.append("-S")  # choose_entry lets it start
     print("KVM" if kvm else "no KVM: emulating, this is slow", flush=True)
     proc = subprocess.Popen(qemu)
     results = []
@@ -705,10 +711,11 @@ def main():
             if os.path.exists(serial_path) and os.path.exists(qmp_path):
                 break
             time.sleep(0.2)
-        serial = Serial(serial_path, os.path.join(args.out, "serial.log"))
         qmp = Qmp(qmp_path)
         if entry:
-            choose_entry(qmp, args.entry, os.path.join(args.out, "menu.png"))
+            choose_entry(qmp, args.entry, os.path.join(args.out, "menu.png"), profile["boot"]["timeout"])
+        # Not before: the BIOS menu also goes to the serial port, and stands still when nobody reads there.
+        serial = Serial(serial_path, os.path.join(args.out, "serial.log"))
 
         serial.read_until(r"nixos@[\w-]+:", 300 * slow)
         check("boots to a login", True, f"{time.time() - started:.0f}s")

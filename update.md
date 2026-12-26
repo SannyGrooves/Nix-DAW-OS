@@ -13,7 +13,7 @@ Change this table in the same commit as the work.
 | [0](#phase-0-safety-net) | A safety net: proof that a new setting changes nothing until you use it | – | S | – | **done** |
 | [1](#phase-1-quick-settings) | Quick settings: Zen kernel, menu time, smaller image, Flatpak, date formats | 1.8.0 | M | 0 | **done** in an emulator |
 | [2](#phase-2-your-own-nixos-settings-and-profiles) | A field for your own NixOS settings, and several profiles | 1.9.0 | M | 0 | **done** in an emulator |
-| [3](#phase-3-several-start-entries-on-one-iso) | Several start entries on one ISO | 1.10.0 | M | 1 | open |
+| [3](#phase-3-several-start-entries-on-one-iso) | Several start entries on one ISO | 1.10.0 | M | 1 | **done** in an emulator |
 | [4](#phase-4-sound-card-and-music-software) | Settings for your sound card, music software in bundles | 1.11.0 | L | 1 | open |
 | [5](#phase-5-windows-programs-and-desktop) | Larger Windows programs, more desktop and language choices | 1.12.0 | L | 1 | open |
 | [6](#phase-6-graphics-and-devices) | NVIDIA, laptops, extra devices, a cache of your own | 1.13.0 | L | 3 | open |
@@ -153,6 +153,10 @@ Also: after each build, the page shows the **20 largest parts** of the image.
 
 **Risk:** medium, because of files from others. A `custom.nix` can break a build, so the page names it as the first thing to turn off.
 
+**Found while building it** (26 December 2026)
+
+- The start test compares the ISO with the pages of the builder. A `custom.nix` that changes one of those settings on purpose makes that check fail. The message says so, and **Export anyway** is there for it.
+
 ## Phase 3: several start entries on one ISO
 
 **Goal:** one stick that starts on difficult computers, and lets you compare kernels.
@@ -187,6 +191,11 @@ Each entry has a `name`, and may have a `kernel` and `parameters`:
 **Done when:** each entry starts in the emulator, through UEFI and through BIOS; the release test covers them; and the ISO with two entries is measured against the one without.
 
 **Risk:** medium. NixOS accepted a plan with Zen, the newest kernel and safe graphics together. It has not been built.
+
+**Found while building it** (26 December 2026)
+
+- Zen next to the standard kernel makes the ISO 294 MB larger. The safe graphics entry adds almost nothing.
+- The BIOS menu also goes to the serial port and stands still when a test connects to that port without reading it. `tests/smoke.py` chooses the entry first and connects after that.
 
 ## Phase 4: sound card and music software
 

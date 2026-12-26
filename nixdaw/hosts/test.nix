@@ -1,11 +1,12 @@
 # Only for automated tests: a serial console and a short boot menu. Never publish this ISO.
-{ lib, pkgs, ... }:
+{ lib, pkgs, profile, ... }:
 {
   boot.kernelParams = [
     "console=tty0"
     "console=ttyS0,115200"
   ];
-  boot.loader.timeout = lib.mkForce 1;
+  # With more entries in the menu, the test needs time to choose one.
+  boot.loader.timeout = lib.mkForce (if profile.boot.entries == [ ] then 1 else 10);
   # A test image is thrown away, so compress it quickly whatever profile.json says.
   isoImage.squashfsCompression = lib.mkForce "zstd -Xcompression-level 3";
   # Stands in for a Windows DAW: the test runs it under the name FL64.exe.

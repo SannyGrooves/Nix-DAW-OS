@@ -107,6 +107,14 @@ in
     };
     zramSwap.enable = true; # compressed swap in memory
 
+    # A way in when NVIDIA's driver gives no picture, for example with another card in the computer.
+    specialisation = lib.mkIf (profile.hardware.graphics != "auto") {
+      safe-graphics.configuration = {
+        daw.graphics = "auto";
+        boot.kernelParams = [ "nomodeset" ];
+      };
+    };
+
     system.stateVersion = "26.11";
   };
 }

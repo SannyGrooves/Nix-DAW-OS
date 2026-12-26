@@ -620,6 +620,7 @@ def check_more(sh, check, qmp, out_dir, slow, profile):
         holds("typing with an input method", command, *(engines[language] for language in locale["inputMethod"]), *([] if gnome else ["bin/fcitx5"]), seconds=200)
     if profile["extras"]["printing"]:
         holds("printing is ready", "systemctl is-active cups.socket; lpstat -r", "active", "scheduler is running")
+    check_devices(sh, check, holds, profile)
     if profile["network"]["openPorts"]:
         _, out = sh("sudo iptables -S nixos-fw")
         wanted = [f"-p {kind} -m {kind} --dport {numbers.replace('-', ':')} " for kind, numbers in (item.split(":") for item in profile["network"]["openPorts"])]
@@ -646,6 +647,38 @@ def check_more(sh, check, qmp, out_dir, slow, profile):
         time.sleep(5 * slow)
         qmp.screenshot(os.path.join(out_dir, "windows-scale.png"))
         sh("systemctl --user stop scaled; WINEPREFIX=/home/nixos/scaled wineserver -k; sleep 3; rm -rf /home/nixos/scaled", 60)
+
+
+def check_devices(sh, check, holds, profile):
+    """Graphics, devices, drivers and power. An emulator has no such cards, so this looks at what is set up."""
+    hardware, tuning = profile["hardware"], profile["tuning"]
+    if hardware["videoAcceleration"]:
+        holds("the programs that let the graphics card play video are there", "ls /run/opengl-driver/lib/dri; command -v vainfo", "iHD_drv_video.so", "i965_drv_video.so", "radeonsi_drv_video.so", "vainfo")
+    if not hardware["bluetooth"]:
+        check("Bluetooth is off", sh("systemctl is-active bluetooth || lsmod | grep -w bluetooth")[0] != 0)
+    if "streamdeck" in hardware["devices"]:
+        holds("a Stream Deck may be used, and its program is there", "command -v streamdeck; grep -lrs 0fd9 /etc/udev/rules.d/", "streamdeck", "rules")
+    if "tablet" in hardware["devices"]:
+        check("the program for drawing tablets runs", sh("for i in $(seq 30); do systemctl --user -q is-active opentabletdriver && break; sleep 2; done; systemctl --user -q is-active opentabletdriver")[0] == 0)
+    for name in hardware["extraDrivers"]:
+        # modprobe -n loads nothing, and fails when the driver is not made for this kernel.
+        module = {"r8125": "r8125", "rtl8189es": "8189es", "rtl8189fs": "8189fs", "rtl88x2bu": "88x2bu"}[name]
+        status, out = sh(f"sudo modprobe -n {module} && modinfo -F vermagic {module}; uname -r")
+        check(f"the driver {name} fits this kernel", status == 0 and len({line.split()[0] for line in out.splitlines() if line.strip()}) == 1, out.strip())
+    if profile["kernelSettings"]["blockModules"]:
+        blocked = [name.replace("-", "_") for name in profile["kernelSettings"]["blockModules"]]
+        _, out = sh("lsmod | cut -d ' ' -f 1")
+        check("the blocked drivers do not run", not set(blocked) & set(out.split()), ", ".join(blocked))
+    if not tuning["smt"]:
+        holds("each core has one thread", "cat /sys/devices/system/cpu/smt/control; cat /proc/cmdline", "nosmt")
+    if tuning["laptop"]:
+        holds("TLP saves power, and nothing else does", "systemctl is-active tlp power-profiles-daemon; busctl --system list | grep -o 'net.hadess.PowerProfiles.*tlp'; test -s /run/tlp/last_pwr && echo applied", "active", "inactive", "tlp-pd", "applied")
+    if tuning["wifiAwake"]:
+        holds("Wi-Fi does not save power", "NetworkManager --print-config", "wifi.powersave=2")
+    if profile["memory"]["zram"]:
+        holds("memory is compressed", "cat /proc/swaps", "/dev/zram0")
+    if profile["storage"]["scheduler"] == "bfq":
+        holds("hard disks get their own order of reading", "cat /etc/udev/rules.d/98-block-io-scheduler.rules; sudo modprobe -n bfq && echo ready", "bfq", "ready")
 
 
 def check_choices(sh, check, profile):
@@ -835,12 +868,12 @@ def main():
     ap.add_argument("--result", help="write the outcome of every check to this JSON file")
     ap.add_argument("--quick", action="store_true", help="only boot, desktop, sound and no failed services")
     ap.add_argument("--entry", type=int, default=0, metavar="NUMBER",
-                    help="choose this one of the profile's boot.entries in the start menu, from 1")
+                    help="choose this one of the entries after the first in the start menu, from 1")
     ap.add_argument("--keep", action="store_true", help="leave the VM running and print how to reach it")
     args = ap.parse_args()
 
     profile = load_profile(args.profile)
-    extra = profile["boot"]["entries"]
+    extra = rules.menu(profile)
     if not 0 <= args.entry <= len(extra):
         ap.error(f"the profile has {len(extra)} extra entries")
     entry = extra[args.entry - 1] if args.entry else {}

@@ -7,6 +7,7 @@ LOOKS = json.loads((Path(__file__).resolve().parents[2] / "lib" / "looks.json").
 DESKTOP_PROGRAMS = json.loads((Path(__file__).resolve().parents[2] / "lib" / "desktop-programs.json").read_text())
 # The file managers to choose from, with the names of their .desktop files
 FOLDERS = {"rustyfiles": "com.rustyfiles.linux", "dolphin": "org.kde.dolphin", "nautilus": "org.gnome.Nautilus", "thunar": "thunar"}
+DRIVERS = json.loads((Path(__file__).resolve().parents[2] / "lib" / "drivers.json").read_text())
 BUNDLES = json.loads((Path(__file__).resolve().parents[2] / "lib" / "bundles.json").read_text())
 
 BRANDING = {
@@ -55,7 +56,10 @@ DEFAULTS = {
         "match": "", "name": "", "headroom": 0, "periodSize": 0, "periods": 0, "neverSleep": False, "proAudio": False, "irqMode": False,
         "disableBatch": False, "rate": 0, "format": "", "implicitFeedback": False,
     },
-    "tuning": {"power": "maximum", "idlePolling": False, "dawMode": True, "tickless": False, "extraDaws": []},
+    "tuning": {"power": "maximum", "idlePolling": False, "dawMode": True, "tickless": False, "extraDaws": [], "smt": True, "laptop": False, "wifiAwake": False},
+    "hardware": {"graphics": "auto", "videoAcceleration": False, "bluetooth": True, "devices": [], "extraDrivers": []},
+    "kernelSettings": {"blockModules": []},
+    "memory": {"zram": False},
     "tray": {"latencyChecker": True},
     "windows": {"enable": True, "vstBridge": True, "parts": [], "scale": 100, "wine": "stable", "asio": True, "manager": "", "installLive": True},
     "branding": BRANDING,
@@ -64,7 +68,7 @@ DEFAULTS = {
     "apps": [],
     "plugins": [],
     "iso": {"compression": "release", "manuals": True, "rescueTools": True},
-    "storage": {"filesystems": ["cifs", "f2fs", "ntfs", "xfs", "zfs"]},
+    "storage": {"filesystems": ["cifs", "f2fs", "ntfs", "xfs", "zfs"], "scheduler": "auto"},
     "extras": {"printing": False, "flatpak": False, "appimage": False},
     "customModule": "",
 }
@@ -114,6 +118,7 @@ def names(pattern, message, most=200):
 
 PACKAGE = r"[A-Za-z0-9_][A-Za-z0-9_+.-]{0,79}"
 KERNELS = ("default", "latest", "zen", "realtime")
+GRAPHICS = ("auto", "nvidia", "nvidia-580", "nvidia-470")
 
 
 def entries(value):
@@ -121,20 +126,37 @@ def entries(value):
     if not isinstance(value, list) or len(value) > 6:
         return "at most 6 entries"
     for entry in value:
-        if not isinstance(entry, dict) or set(entry) - {"name", "kernel", "parameters"}:
-            return "each entry has a name, and a kernel or parameters"
+        if not isinstance(entry, dict) or set(entry) - {"name", "kernel", "graphics", "parameters"}:
+            return "each entry has a name, and a kernel, graphics or parameters"
         name, words = entry.get("name"), entry.get("parameters", [])
         if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 ._-]{0,31}", name):
             return "each entry needs a name, of letters, digits, space . _ - only, at most 32"
         if entry.get("kernel", "default") not in KERNELS:
             return f"{name}: no such kernel"
+        if entry.get("graphics", "auto") not in GRAPHICS:
+            return f"{name}: no such graphics driver"
         if not isinstance(words, list) or len(words) > 10 or not all(isinstance(w, str) and re.fullmatch(r"[A-Za-z0-9._,:=-]{1,100}", w) for w in words):
             return f"{name}: at most 10 parameters, of letters, digits and . _ , : = -"
-        if "kernel" not in entry and not words:
-            return f"{name}: choose a kernel, or give a parameter"
+        if "kernel" not in entry and "graphics" not in entry and not words:
+            return f"{name}: choose a kernel or graphics driver, or give a parameter"
     if len({entry["name"].lower() for entry in value}) != len(value):
         return "two entries have the same name"
     return None
+
+
+def menu(profile):
+    """The entries after the first one in the start menu of the ISO, with the one hosts/iso.nix adds next to NVIDIA's driver."""
+    listed = profile["boot"]["entries"]
+    if profile["hardware"]["graphics"] == "auto" or any("nomodeset" in entry.get("parameters", []) for entry in listed):
+        return listed
+    return [*listed, {"name": "Safe graphics", "parameters": ["nomodeset", "vga=792"]}]
+
+
+def nvidia(profile, entry=None):
+    """Does this entry of the start menu use NVIDIA's own driver? Without an entry: the first one."""
+    entry = entry or {}
+    usual = "auto" if "nomodeset" in entry.get("parameters", []) else profile["hardware"]["graphics"]
+    return entry.get("graphics", usual) != "auto"
 
 
 APP_NAME = r"[A-Za-z0-9][A-Za-z0-9 ._+-]{0,47}"
@@ -303,6 +325,16 @@ RULES = {
     "tuning.dawMode": switch,
     "tuning.tickless": switch,
     "tuning.extraDaws": names(r"[A-Za-z0-9._-]{1,64}", "not a program name"),
+    "tuning.smt": switch,
+    "tuning.laptop": switch,
+    "tuning.wifiAwake": switch,
+    "hardware.graphics": one_of(*GRAPHICS),
+    "hardware.videoAcceleration": switch,
+    "hardware.bluetooth": switch,
+    "hardware.devices": some_of("streamdeck", "tablet"),
+    "hardware.extraDrivers": some_of(*DRIVERS),
+    "kernelSettings.blockModules": names(r"[A-Za-z0-9_-]{1,56}", "not the name of a driver", 40),
+    "memory.zram": switch,
     "tray.latencyChecker": switch,
     "windows.enable": switch,
     "windows.vstBridge": switch,
@@ -331,6 +363,7 @@ RULES = {
     "iso.manuals": switch,
     "iso.rescueTools": switch,
     "storage.filesystems": some_of("cifs", "exfat", "f2fs", "ntfs", "xfs", "zfs"),
+    "storage.scheduler": one_of("auto", "bfq"),
     "extras.printing": switch,
     "extras.flatpak": switch,
     "extras.appimage": switch,
@@ -378,6 +411,11 @@ def validate(profile):
     card = profile.get("soundCard", {})
     if not errors and card.get("name") and not card.get("match"):
         errors["soundCard.match"] = "say which card gets that name, or every card gets it"
+    if not errors and not profile.get("unfree") and (nvidia(merge(DEFAULTS, profile)) or any(e.get("graphics", "auto") != "auto" for e in profile.get("boot", {}).get("entries", []))):
+        errors["unfree"] = "NVIDIA's driver is proprietary. Allow proprietary programs, or choose the standard graphics driver"
+    tuning = profile.get("tuning", {})
+    if not errors and tuning.get("laptop") and (tuning.get("power", "maximum") != "automatic" or tuning.get("idlePolling")):
+        errors["tuning.laptop"] = "this saves power, and maximum performance or no processor sleep does not. Choose one"
     icons = profile.get("icons", {})
     if not errors and icons.get("set") == "import" and not (icons.get("theme") and icons.get("sha256")):
         errors["icons.set"] = "import a zip with icons first"

@@ -196,6 +196,39 @@ if wanted sound; then
   echo "ok      sound"
 fi
 try sound-jack2 installed "p['audio'].update(server='jack2', jackPeriods=3, jackDesktopSound=True, modules=['equalizer', 'network']); p['soundCard'] = dict(headroom=64, implicitFeedback=True)"
+# Graphics and devices: NVIDIA's driver in one entry or in the first one, and all the rest at once.
+if wanted devices; then
+  everything="p['hardware'] = dict(videoAcceleration=True, bluetooth=False, devices=['streamdeck', 'tablet'], extraDrivers=list(json.load(open(path.replace('profile.json', 'lib/drivers.json'))))); p['tuning'].update(power='automatic', laptop=True, smt=False, wifiAwake=True); p['kernelSettings'] = dict(blockModules=['pcspkr']); p['memory'] = dict(zram=True); p.setdefault('storage', {})['scheduler'] = 'bfq'"
+  try devices iso "$everything"
+  try devices-installed installed "$everything"
+  try devices-xfce iso "$light $everything"
+  got=$("${nix[@]}" eval --raw "path:$work/devices#nixosConfigurations.iso.config" --apply 'c:
+    let
+      on = b: if b then "1" else "0";
+      blocked = c.boot.blacklistedKernelModules;
+    in
+    "bluetooth=${on c.hardware.bluetooth.enable} smt=${on (!builtins.elem "nosmt" c.boot.kernelParams)} tlp=${on c.services.tlp.enable} other=${on c.services.power-profiles-daemon.enable}"
+    + " wifi=${toString c.networking.networkmanager.wifi.powersave} zram=${on c.zramSwap.enable} disks=${c.hardware.block.defaultSchedulerRotational}"
+    + " blocked=${on (builtins.all (n: builtins.elem n blocked) [ "pcspkr" "btusb" "r8169" "rtw88_8822bu" ])} deck=${on c.programs.streamdeck-ui.enable} tablet=${on c.hardware.opentabletdriver.enable}"')
+  expected="bluetooth=0 smt=0 tlp=1 other=0 wifi= zram=1 disks=bfq blocked=1 deck=1 tablet=1"
+  [ "$got" = "$expected" ] || { echo "FAILED  devices: $got"; exit 1; }
+  echo "ok      devices: $got"
+fi
+if wanted nvidia; then
+  try nvidia iso "p['unfree'] = True; p['hardware'] = dict(graphics='nvidia', videoAcceleration=True); p['boot'] = dict(entries=[dict(name='GTX 10', graphics='nvidia-580'), dict(name='GTX 700', graphics='nvidia-470'), dict(name='Zen', kernel='zen')])"
+  try nvidia-entry iso "p['unfree'] = True; p['boot'] = dict(entries=[dict(name='NVIDIA', graphics='nvidia')])"
+  try nvidia-installed installed "p['unfree'] = True; p['hardware'] = dict(graphics='nvidia')"
+  graphics='c:
+    let show = s: "${toString s.services.xserver.videoDrivers}:${if s.hardware.nvidia.enabled then builtins.head (builtins.split "[.]" s.hardware.nvidia.package.version) else "-"}";
+    in builtins.concatStringsSep " / " ([ (show c) ] ++ map (e: show e.configuration) (builtins.attrValues c.specialisation))'
+  for check in "nvidia iso|nvidia:620 / nvidia:580 / nvidia:470 / nvidia:620 / modesetting fbdev:-" "nvidia-entry iso|modesetting fbdev:- / nvidia:620" \
+    "nvidia-installed installed|nvidia:620 / modesetting fbdev:-"; do
+    read -r name system <<<"${check%%|*}"
+    got=$("${nix[@]}" eval --raw "path:$work/$name#nixosConfigurations.$system.config" --apply "$graphics")
+    [ "$got" = "${check#*|}" ] || { echo "FAILED  $name: $got"; exit 1; }
+    echo "ok      $name: $got"
+  done
+fi
 # The choices about the desktop, language, browser, network and Wine, with everything on.
 more="p['windows'].update(scale=200, wine='staging', asio=False, manager='bottles'); p['locale'].update(more=['nl_NL', 'de_DE'], keyboardOptions=['caps:escape', 'compose:ralt'], inputMethod=['chinese', 'japanese', 'korean']); p['desktopSettings'] = dict(nightLight=True, windowButtons='left', screenScale=200); p['defaultApps'] = dict(web='firefox'); p['fonts'] = dict(extra=['cjk', 'world']); p['browser'] = dict(homepage='https://example.org/', languages=['nl'], noTelemetry=True); p['network'] = dict(openPorts=['udp:9000', 'tcp:8000-8010']); p['extras'] = dict(printing=True); p['desktopRemove'] = sum((list(d) for d in json.load(open(path.replace('profile.json', 'lib/desktop-programs.json'))).values()), [])"
 try choices iso "$more"

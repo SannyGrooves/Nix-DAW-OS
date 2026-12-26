@@ -2,7 +2,7 @@
 { config, lib, pkgs, profile, ... }:
 let
   tuning = pkgs.callPackage ../pkgs/nixdaw-tuning { };
-  inherit (profile.tuning) dawMode tickless extraDaws idlePolling;
+  inherit (profile.tuning) dawMode tickless extraDaws idlePolling smt laptop wifiAwake;
   maximum = profile.tuning.power == "maximum";
   realtime = config.daw.kernel == "realtime";
 
@@ -35,7 +35,8 @@ in
     "nmi_watchdog=0" # one periodic interrupt less
     "skew_tick=1" # cores do not all tick at the same moment
   ]
-  ++ lib.optional idlePolling "idle=poll";
+  ++ lib.optional idlePolling "idle=poll"
+  ++ lib.optional (!smt) "nosmt"; # one thread for each core
 
   # Sound chips that fall asleep between takes click when they wake.
   boot.extraModprobeConfig = lib.mkIf maximum ''
@@ -50,9 +51,23 @@ in
 
   # On "automatic" with DAW mode, the processor saves power as usual until a music
   # program starts.
-  powerManagement.cpuFreqGovernor = lib.mkIf (maximum || !dawMode) (lib.mkDefault "performance");
+  powerManagement.cpuFreqGovernor = lib.mkIf (maximum || (!dawMode && !laptop)) (lib.mkDefault "performance");
   # This service would set the processor back to "balanced".
-  services.power-profiles-daemon.enable = lib.mkIf maximum (lib.mkForce false);
+  services.power-profiles-daemon.enable = lib.mkIf (maximum || laptop) (lib.mkForce false);
+
+  # TLP saves more than the desktop's own service, and takes its place: the power button of the desktop
+  # keeps working. DAW mode still sets the processor to full speed while a music program runs.
+  services.tlp = lib.mkIf laptop {
+    enable = true;
+    pd.enable = true;
+    settings = {
+      # A sound chip that falls asleep clicks when it wakes. TLP leaves USB sound cards awake by itself.
+      SOUND_POWER_SAVE_ON_AC = 0;
+      SOUND_POWER_SAVE_ON_BAT = 0;
+      WIFI_PWR_ON_BAT = if wifiAwake then "off" else "on";
+    };
+  };
+  networking.networkmanager.wifi.powersave = lib.mkIf wifiAwake false;
 
   environment.etc."nixdaw/dawmode.json".text = builtins.toJSON {
     extra = extraDaws;

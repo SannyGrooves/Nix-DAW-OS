@@ -11,7 +11,7 @@ let
       splash = true; # a picture while the computer starts; false: text
       splashTheme = "bgrt"; # bgrt: the logo of the computer or yours | spinner
       messages = false; # everything the kernel says while it starts
-      # More entries in the start menu of the ISO: { "name", and "kernel" or "parameters" or both }.
+      # More entries in the start menu of the ISO: { "name", and one or more of "kernel", "graphics" and "parameters" }.
       entries = [ ];
       textMenu = false; # a start menu without pictures (UEFI)
     };
@@ -127,7 +127,21 @@ let
       dawMode = true; # tune the machine while a music program runs
       tickless = false; # nohz_full=all
       extraDaws = [ ]; # more program names that switch DAW mode on
+      smt = true; # false: one thread for each processor core (nosmt)
+      laptop = false; # longer battery life while no music program runs. Not with power = "maximum"
+      wifiAwake = false; # Wi-Fi without power saving
     };
+    hardware = {
+      # auto | nvidia (GTX 16, RTX and newer) | nvidia-580 (GTX 750 to GTX 10) | nvidia-470 (GTX 600 and 700):
+      # NVIDIA's own driver, which is compiled on the building PC and needs unfree.
+      graphics = "auto";
+      videoAcceleration = false; # the graphics card plays video, not the processor
+      bluetooth = true;
+      devices = [ ]; # streamdeck | tablet (OpenTabletDriver)
+      extraDrivers = [ ]; # drivers outside the Linux kernel: names from lib/drivers.json
+    };
+    kernelSettings.blockModules = [ ]; # drivers that must not load, such as "nouveau"
+    memory.zram = false; # compressed memory on the live system; an installed one always has it
     tray = {
       latencyChecker = true; # the Latency Checker's icon next to the clock
     };
@@ -169,6 +183,7 @@ let
     };
     # Disks the live system can work with, next to ext4, Btrfs and FAT, which are always there.
     storage.filesystems = [ "cifs" "f2fs" "ntfs" "xfs" "zfs" ];
+    storage.scheduler = "auto"; # bfq: smoother reading from hard disks. SSDs keep their own
     extras = {
       printing = false;
       flatpak = false; # programs from Flathub
@@ -179,6 +194,8 @@ let
 
   looks = lib.importJSON ./looks.json;
   desktopPrograms = lib.importJSON ./desktop-programs.json;
+  drivers = lib.importJSON ./drivers.json;
+  graphics = [ "auto" "nvidia" "nvidia-580" "nvidia-470" ];
   each = choices: list: builtins.isList list && lib.allUnique list && lib.all (n: lib.elem n choices) list;
   # "udp:9000" or "udp:9000-9010", from a low to a high port.
   port =
@@ -246,12 +263,13 @@ assert check (lib.elem p.kernel [ "default" "latest" "zen" "realtime" ]) "kernel
 assert check (between 1 60 p.boot.timeout) "boot.timeout must be from 1 to 60 seconds";
 assert check (bool [ "boot" "textMenu" ]) "boot.textMenu must be true or false";
 assert check (builtins.isList p.boot.entries && builtins.length p.boot.entries <= 6 && lib.all (
-  e: builtins.isAttrs e && removeAttrs e [ "name" "kernel" "parameters" ] == { } && (e ? kernel || (e.parameters or [ ]) != [ ])
+  e: builtins.isAttrs e && removeAttrs e [ "name" "kernel" "graphics" "parameters" ] == { } && (e ? kernel || e ? graphics || (e.parameters or [ ]) != [ ])
     && matches "[A-Za-z0-9][A-Za-z0-9 ._-]{0,31}" (e.name or "")
     && lib.elem (e.kernel or "default") [ "default" "latest" "zen" "realtime" ]
+    && lib.elem (e.graphics or "auto") graphics
     && builtins.isList (e.parameters or [ ]) && builtins.length (e.parameters or [ ]) <= 10
     && lib.all (word: matches "[A-Za-z0-9._,:=-]{1,100}" word) (e.parameters or [ ])
-) p.boot.entries) "boot.entries: at most 6, each with a name, and a kernel or parameters";
+) p.boot.entries) "boot.entries: at most 6, each with a name, and a kernel, graphics or parameters";
 assert check (lib.allUnique (map (e: lib.toLower e.name) p.boot.entries)) "two entries of the start menu have the same name";
 assert check (bool [ "boot" "memtest" ] && bool [ "boot" "splash" ] && bool [ "boot" "messages" ]) "boot.memtest, boot.splash and boot.messages must be true or false";
 assert check (lib.elem p.boot.splashTheme [ "bgrt" "spinner" ]) "boot.splashTheme must be bgrt or spinner";
@@ -330,6 +348,17 @@ assert check (allNames p.audio.daws && allNames p.audio.plugins && allNames p.pa
 assert check (lib.elem p.tuning.power [ "maximum" "automatic" ]) "tuning.power must be maximum or automatic";
 assert check (bool [ "tuning" "idlePolling" ]) "tuning.idlePolling must be true or false";
 assert check (bool [ "tuning" "dawMode" ] && bool [ "tuning" "tickless" ]) "tuning.dawMode and tuning.tickless must be true or false";
+assert check (bool [ "tuning" "smt" ] && bool [ "tuning" "laptop" ] && bool [ "tuning" "wifiAwake" ]) "tuning.smt, tuning.laptop and tuning.wifiAwake must be true or false";
+assert check (!p.tuning.laptop || p.tuning.power == "automatic") "tuning.laptop saves power and tuning.power = maximum does not: choose one";
+assert check (!p.tuning.laptop || !p.tuning.idlePolling) "tuning.laptop saves power and tuning.idlePolling does not: choose one";
+assert check (lib.elem p.hardware.graphics graphics) "hardware.graphics must be auto, nvidia, nvidia-580 or nvidia-470";
+assert check (p.unfree || lib.all (choice: choice == "auto") ([ p.hardware.graphics ] ++ map (e: e.graphics or "auto") p.boot.entries)) "NVIDIA's driver is proprietary: set unfree to true, or graphics to auto";
+assert check (bool [ "hardware" "videoAcceleration" ] && bool [ "hardware" "bluetooth" ]) "hardware.videoAcceleration and hardware.bluetooth must be true or false";
+assert check (each [ "streamdeck" "tablet" ] p.hardware.devices) "hardware.devices: streamdeck or tablet, each once";
+assert check (each (lib.attrNames drivers) p.hardware.extraDrivers) "hardware.extraDrivers: only names from lib/drivers.json, each once";
+assert check (builtins.isList p.kernelSettings.blockModules && lib.allUnique p.kernelSettings.blockModules && builtins.length p.kernelSettings.blockModules <= 40
+  && lib.all (matches "[A-Za-z0-9_-]{1,56}") p.kernelSettings.blockModules) "kernelSettings.blockModules: names of drivers, such as nouveau, each once, at most 40";
+assert check (bool [ "memory" "zram" ]) "memory.zram must be true or false";
 assert check (bool [ "windows" "enable" ] && bool [ "windows" "vstBridge" ]) "windows.enable and windows.vstBridge must be true or false";
 assert check (bool [ "windows" "installLive" ]) "windows.installLive must be true or false";
 assert check (builtins.isList p.windows.parts && lib.allUnique p.windows.parts && lib.all (
@@ -344,6 +373,7 @@ assert check (bool [ "iso" "manuals" ] && bool [ "iso" "rescueTools" ]) "iso.man
 assert check (builtins.isList p.storage.filesystems && lib.allUnique p.storage.filesystems && lib.all (
   n: lib.elem n [ "cifs" "exfat" "f2fs" "ntfs" "xfs" "zfs" ]
 ) p.storage.filesystems) "storage.filesystems: cifs, exfat, f2fs, ntfs, xfs or zfs, each once";
+assert check (lib.elem p.storage.scheduler [ "auto" "bfq" ]) "storage.scheduler must be auto or bfq";
 assert check (bool [ "extras" "flatpak" ] && bool [ "extras" "appimage" ]) "extras.flatpak and extras.appimage must be true or false";
 assert check (lib.elem p.customModule [ "" "custom.nix" ]) "customModule must be empty or custom.nix";
 assert check (p.customModule == "" || builtins.pathExists ../payload/custom.nix) "your own NixOS settings are on, but payload/custom.nix is missing";

@@ -1,0 +1,6 @@
+{
+  "r8125": { "label": "Realtek RTL8125, network cable of 2.5 Gbit", "replaces": ["r8169"] },
+  "rtl8189es": { "label": "Realtek RTL8189ES, Wi-Fi in some tablets and small computers", "replaces": [] },
+  "rtl8189fs": { "label": "Realtek RTL8189FS, Wi-Fi in some tablets and small computers", "replaces": [] },
+  "rtl88x2bu": { "label": "Realtek RTL8812BU and RTL8822BU, Wi-Fi 5 on USB", "replaces": ["rtw88_8822bu"] }
+}

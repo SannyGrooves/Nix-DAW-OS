@@ -17,7 +17,7 @@ Change this table in the same commit as the work.
 | [4](#phase-4-sound-card-and-music-software) | Settings for your sound card, music software in bundles | 1.11.0 | L | 1 | **done** in an emulator, not yet with a real card |
 | [5](#phase-5-windows-programs-and-desktop) | Larger Windows programs, more desktop and language choices | 1.12.0 | L | 1 | **done** in an emulator, XFCE moved to 5b |
 | [5b](#phase-5b-xfce) | XFCE, a light desktop for older computers | 1.12.1 | M | 5 | **done** in an emulator |
-| [6](#phase-6-graphics-and-devices) | NVIDIA, laptops, extra devices, a cache of your own | 1.13.0 | L | 3 | open |
+| [6](#phase-6-graphics-and-devices) | NVIDIA, laptops, extra devices, a cache of your own | 1.13.0 | L | 3 | **built**, all but the NVIDIA image: see below |
 | [7](#phase-7-installer) | Installer: encryption, swap, snapshots, answers in a file, Secure Boot | 1.14.0 | L | 1 | open |
 | [8](#phase-8-next-to-windows) | Installing next to Windows | 1.15.0 | L | 7 | open |
 | [9](#phase-9-other-images-and-trust) | A stick that keeps your work, virtual machines, security report | 1.16.0 | L | 2, 7 | open |
@@ -327,6 +327,17 @@ Also: Wi-Fi without power saving with `tuning.power: maximum`; and the address a
 **Done when:** an ISO with an NVIDIA entry is built, and its normal entry passes the start test; and someone has started the NVIDIA entry on a real card.
 
 **Risk:** high for NVIDIA with the `realtime` kernel. NixOS lets the driver be built for it, but nobody here has tried that.
+
+**Found while building it** (26 December 2026)
+
+- Less compiling than planned: the NixOS cache has the open part of NVIDIA's newest driver for the standard, newest and Zen kernels. Only `nvidia-580` and `nvidia-470` compile a part, in minutes.
+- `nvidia` works only from GTX 16 and RTX on. GTX 750 to GTX 10 need `nvidia-580`, GTX 600 and 700 need `nvidia-470`. The last one lost its settings window, because NixOS no longer builds GTK 2.
+- `graphics` in an entry takes the same four values, so one stick can hold a driver for each age of card.
+- Wi-Fi without power saving is a setting of its own, `tuning.wifiAwake`, and not part of `tuning.power: maximum`: the standard image had to stay the same.
+- `hardware.extraDrivers` has four names. Many Realtek drivers in NixOS are marked as broken. `r8168` and `rtl8852bu` compile but have no signature file, and the image then cannot be built. The kernel has its own drivers for both.
+- The start test cannot start an entry with NVIDIA's driver. It skips it, names it in the record, and tests **Safe graphics** when the first entry has that driver.
+
+**Still open:** an ISO with NVIDIA's driver has not been built, only worked out by NixOS: NVIDIA's download website could not be reached where this was made. And the start on a real card.
 
 ## Phase 7: installer
 

@@ -14,6 +14,7 @@ from pathlib import Path
 
 STUDIO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(STUDIO))
+import building  # noqa: E402
 import history  # noqa: E402
 import pipeline  # noqa: E402
 
@@ -48,6 +49,7 @@ SMOKE = r"""
 import json, os, sys
 fake = os.environ["FAKE"]
 open(fake + "/tested", "a").write("x")
+open(fake + "/entries", "a").write((sys.argv[sys.argv.index("--entry") + 1] if "--entry" in sys.argv else "0") + " ")
 bad = os.path.exists(fake + "/broken")
 checks = [{"name": "boots", "ok": True, "detail": ""}, {"name": "sound", "ok": not bad, "detail": ""}]
 json.dump({"iso": "demo", "firmware": "uefi", "quick": "--quick" in sys.argv, "kvm": True, "passed": 2 - bad, "failed": int(bad),
@@ -128,6 +130,33 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(self.run_job("export", "--out", str(self.out)), 1)
         self.assertIn("it is missing", self.text)
         self.assertNotIn(" build ", (self.fake / "calls").read_text())
+
+    def started(self, **settings):
+        """The numbers of the start entries that the full test starts, and what the record says of the others."""
+        (self.root / "profile.json").write_text(json.dumps({"schema": 1, "branding": {"fileName": "demo"}, "unfree": True, **settings}))
+        self.assertEqual(self.export("--replace"), 0, getattr(self, "text", ""))
+        record = json.loads(next(self.out.glob("*.iso.json")).read_text())
+        return (self.fake / "entries").read_text().split(), record["test"]["notStarted"]
+
+    def test_an_entry_with_nvidias_driver_is_not_started_and_named(self):
+        entries = [{"name": "Zen", "kernel": "zen"}, {"name": "NVIDIA", "graphics": "nvidia"}, {"name": "Newest", "kernel": "latest"}]
+        self.assertEqual(self.started(boot={"entries": entries}), (["0", "1", "3"], ["NVIDIA"]))
+
+    def test_with_nvidias_driver_in_the_first_entry_safe_graphics_is_tested(self):
+        self.assertEqual(self.started(hardware={"graphics": "nvidia"}, boot={"entries": [{"name": "Standard", "graphics": "auto"}]}),
+                         (["2", "1"], ["the first entry"]))
+
+    def test_how_this_computer_builds(self):
+        self.assertEqual(building.options(self.root), [])
+        key = "mine-1:" + "A" * 43 + "="
+        for wrong in ({"cache": "http://a.b", "key": key}, {"cache": "https://a.b"}, {"key": key}, {"jobs": 65}, {"cores": True}, {"secret": "x"}, []):
+            with self.assertRaises(building.rules.Refused, msg=str(wrong)):
+                building.write(self.root, wrong)
+        building.write(self.root, {"cache": "https://mine.example.org", "key": key, "jobs": 2, "cores": 3})
+        self.assertEqual(self.export(), 0, getattr(self, "text", ""))
+        built = next(line for line in (self.fake / "calls").read_text().splitlines() if "-o result-iso" in line)
+        self.assertIn(f"--option extra-substituters https://mine.example.org --option extra-trusted-public-keys {key} --max-jobs 2 --cores 3", built)
+        self.assertNotIn("mine.example.org", (self.out / "demo-1.0-x86_64.iso.json").read_text())
 
     def test_the_record_names_the_largest_parts(self):
         self.assertEqual(self.export(), 0, getattr(self, "text", ""))

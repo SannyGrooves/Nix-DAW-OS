@@ -32,6 +32,7 @@ sys.path.append(str(HERE.parents[1] / "pkgs" / "plugin-installer"))
 import kinds  # noqa: E402  the same look at installers as on DAW-OS itself
 sys.path.insert(0, str(HERE))
 import builder  # noqa: E402
+import building  # noqa: E402
 import custom  # noqa: E402
 import history  # noqa: E402
 import icons  # noqa: E402
@@ -336,6 +337,10 @@ class Project:
                 found.append(f"Security updates for this NixOS release {'end' if days >= 0 else 'ended'} on {ends}. Move to the next release.")
         if profile.get("audio", {}).get("server") == "jack2":
             found.append("With jack2 only JACK programs have sound: no browser, no system sounds.")
+        chosen = rules.complete(profile)
+        if rules.nvidia(chosen) or any(rules.nvidia(chosen, entry) for entry in rules.menu(chosen)):
+            found.append("NVIDIA's own driver is on this ISO. Do not give the ISO to other people: read NVIDIA's licence first. "
+                         "The start test cannot try that driver, so start the ISO once on a PC with such a card.")
         return found
 
     def _set_key(self, kind, value):
@@ -578,6 +583,7 @@ class Handler(BaseHTTPRequestHandler):
             "warnings": project.warnings(),
             "history": project_history[:100],
             "custom": custom.state(project.root),
+            "building": building.read(project.root),
             "profiles": profiles.entries(project.root),
             "candidate": json.loads(candidate.read_text()) if candidate.is_file() else None,
             "packages": {"state": self.server.index.state(), "error": self.server.index.error},
@@ -626,6 +632,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.answer(200, found.read_bytes(), TYPES[found.suffix[1:]], sandbox)
             if method == "PUT" and path == "/api/profile":
                 project.save(json.loads(data))
+                return self.answer(200, {})
+            if method == "PUT" and path == "/api/building":
+                building.write(project.root, json.loads(data))
                 return self.answer(200, {})
             if method in ("POST", "DELETE") and path.startswith("/api/asset/"):
                 kind = path.removeprefix("/api/asset/")

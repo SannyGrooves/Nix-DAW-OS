@@ -268,6 +268,7 @@
   <button type="button" data-page="system">Name and look</button>
   <button type="button" data-page="look">Icons and theme</button>
   <button type="button" data-page="kernel">Kernel and power</button>
+  <button type="button" data-page="devices">Graphics and devices</button>
   <button type="button" data-page="audio">Audio</button>
   <button type="button" data-page="desktop">Desktop</button>
   <button type="button" data-page="files">File manager</button>
@@ -491,6 +492,10 @@
       <label class="tick"><input type="checkbox" data-key="tuning.dawMode"><span><strong>DAW mode</strong> Tunes the computer when REAPER, FL Studio, Ableton Live, Cubase, Nuendo or Ardour starts.</span></label>
       <label class="tick"><input type="checkbox" data-key="tuning.idlePolling"><span><strong>No processor sleep at all</strong> Not even C1. The processor runs hot all the time, which can lower its top speed. Try it only when a measurement shows it helps, and never on a laptop.</span></label>
       <label class="tick"><input type="checkbox" data-key="tuning.tickless"><span><strong>Stop the timer tick on busy cores</strong> Changed little in tests.</span></label>
+      <label class="tick" data-when="tuning.power=automatic"><input type="checkbox" data-key="tuning.laptop"><span><strong>Longer battery life</strong> For a laptop. TLP saves power while no music program runs. Sound cards are never put to sleep.</span></label>
+      <label class="tick"><input type="checkbox" data-key="tuning.smt"><span><strong>Two threads for each processor core</strong> On is normal, and fastest for many plug-ins. Off gives steadier timing with a small buffer, and less power in total. Measure both.</span></label>
+      <label class="tick"><input type="checkbox" data-key="memory.zram"><span><strong>Compressed memory on the live system</strong> For computers with 8 GB or less. An installed system always has it.</span></label>
+      <label class="tick"><input type="checkbox" data-key="tuning.wifiAwake"><span><strong>Wi-Fi without power saving</strong> Steadier sound and MIDI over the network, for a little more power.</span></label>
     </div>
     <div class="card">
       <h3>More programs that switch DAW mode on</h3>
@@ -513,9 +518,56 @@
       <h3>More entries in the start menu</h3>
       <p>The same system with another kernel or other start settings, on one stick. Useful for computers that do not start, and to compare kernels. The installer always installs the main settings, not one of these.</p>
       <div data-part="boot.entries" id="entries"></div>
-      <p class="hint" id="entrySize">Another kernel adds about 290 MB to the ISO; an entry with only start settings adds almost nothing. The full start test starts every entry, so it takes longer.</p>
+      <p class="hint" id="entrySize">Another kernel adds about 290 MB to the ISO; an entry with only start settings adds almost nothing. The full start test starts every entry, except those with NVIDIA's own driver, so it takes longer.</p>
       <div class="row" id="entryAdd" style="margin-top:10px"></div>
       <label class="tick"><input type="checkbox" data-key="boot.textMenu"><span><strong>Start menu without pictures</strong> For computers that show the menu wrongly. Only for computers that start through UEFI.</span></label>
+    </div>
+  </section>
+
+  <section id="p-devices" hidden>
+    <h2>Graphics and devices</h2>
+    <p class="lead">Most computers need nothing here: DAW-OS has the drivers of the Linux kernel, and the firmware of Wi-Fi, graphics and sound cards.</p>
+    <div class="card">
+      <h3>Graphics</h3>
+      <label>Graphics driver<select data-key="hardware.graphics" id="graphics">
+        <option value="auto">Standard: for every card</option>
+        <option value="nvidia">NVIDIA's own: GTX 16, RTX and newer</option>
+        <option value="nvidia-580">NVIDIA's own, older: GTX 750, GTX 900, GTX 10</option>
+        <option value="nvidia-470">NVIDIA's own, oldest: GTX 600 and GTX 700</option>
+      </select></label>
+      <p class="hint" data-when="hardware.graphics=auto">AMD and Intel cards work best with this. An NVIDIA card gives a picture too, but its fan or speed may be wrong. To try NVIDIA's own driver, add an entry for it to the start menu first, on the page Kernel and power. Then one stick works on all your computers.</p>
+      <div data-when="hardware.graphics=nvidia|nvidia-580|nvidia-470">
+        <p class="hint">Only for computers with such a card: others get no picture. The start menu therefore gets an entry <strong>Safe graphics</strong> as well.</p>
+        <p class="hint">Do not give this ISO to other people: read <a href="https://www.nvidia.com/content/DriverDownloads/licence.php?lang=us" target="_blank" rel="noreferrer">NVIDIA's licence</a> first. A laptop with two graphics chips needs settings of its own, on the page Expert.</p>
+      </div>
+      <p class="hint" data-when="hardware.graphics=nvidia-580|nvidia-470">Part of this driver is compiled on this computer, which takes some minutes.</p>
+      <p class="hint" data-when="hardware.graphics=nvidia-470">NVIDIA no longer repairs this one. It can stop working with a newer kernel, and has no settings window.</p>
+      <label class="tick"><input type="checkbox" data-key="hardware.videoAcceleration"><span><strong>The graphics card plays video</strong> Less work for the processor when you watch video or score a film.</span></label>
+    </div>
+    <div class="card">
+      <h3>Devices</h3>
+      <label class="tick"><input type="checkbox" data-key="hardware.bluetooth"><span><strong>Bluetooth</strong> Also for MIDI. Off: one source of interruptions less, but no wireless keyboard, mouse or headphones.</span></label>
+      <div data-set="hardware.devices">
+        <label class="tick"><input type="checkbox" value="streamdeck"><span><strong>Elgato Stream Deck</strong> Its buttons, with a program to give each one a job.</span></label>
+        <label class="tick"><input type="checkbox" value="tablet"><span><strong>Drawing tablet</strong> OpenTabletDriver, for tablets that do nothing by themselves. It takes the place of the standard driver, also for Wacom.</span></label>
+      </div>
+      <label>Reading from hard disks<select data-key="storage.scheduler"><option value="auto">Standard</option><option value="bfq">Smoother: for samples on a hard disk</option></select></label>
+      <p class="hint">Only for disks that turn. An SSD keeps its own setting.</p>
+    </div>
+    <div class="card">
+      <h3>Drivers outside the Linux kernel</h3>
+      <p>Only when Wi-Fi or the network cable does not work, or often stops. Each takes the place of the kernel's own driver for that card.</p>
+      <div data-set="hardware.extraDrivers">
+        <label class="tick"><input type="checkbox" value="r8125"><span>Realtek RTL8125, network cable of 2.5 Gbit</span></label>
+        <label class="tick"><input type="checkbox" value="rtl8189es"><span>Realtek RTL8189ES, Wi-Fi in some tablets and small computers</span></label>
+        <label class="tick"><input type="checkbox" value="rtl8189fs"><span>Realtek RTL8189FS, Wi-Fi in some tablets and small computers</span></label>
+        <label class="tick"><input type="checkbox" value="rtl88x2bu"><span>Realtek RTL8812BU and RTL8822BU, Wi-Fi 5 on USB</span></label>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Drivers that must not load</h3>
+      <p>For a device that causes trouble. <code>lsmod</code> on DAW-OS shows the names.</p>
+      <div data-list="kernelSettings.blockModules" data-word="driver, such as pcspkr"></div>
     </div>
   </section>
 
@@ -828,6 +880,19 @@
       <input type="file" id="zipFile" accept=".zip" hidden>
     </div>
     <div class="card">
+      <h3>Building on this computer</h3>
+      <p>These belong to this computer, not to the ISO, and are saved at once.</p>
+      <div class="grid">
+        <label>Parts at the same time<input type="number" data-building="jobs" min="0" max="64"></label>
+        <label>Processor cores for each part<input type="number" data-building="cores" min="0" max="256"></label>
+      </div>
+      <p class="hint">0: Nix chooses, which is usually everything. Lower numbers leave room for other work, and help when a build runs out of memory.</p>
+      <label>Your own cache<input type="text" data-building="cache" placeholder="https://name.cachix.org" autocomplete="off" spellcheck="false"></label>
+      <label>Its public key<input type="text" data-building="key" placeholder="name.cachix.org-1:..." autocomplete="off" spellcheck="false"></label>
+      <p class="hint">What was compiled once, such as the realtime kernel, then comes from your cache on every computer. Leave both empty when you have none. Never type a secret key here: uploading is done outside the builder.</p>
+      <div class="row"><button type="button" id="saveBuilding">Save for this computer</button><span id="buildingSaved" class="hint" role="status"></span></div>
+    </div>
+    <div class="card">
       <h3>Clean up</h3>
       <p>Removes files of Nix that nothing uses any more, and ISO files this tool exported except the newest three.</p>
       <button type="button" id="clean">Clean up</button>
@@ -986,6 +1051,7 @@ function changes() {
   });
   return found;
 }
+let nvidiaAllowed = false; // asked and answered on this page
 const customChanged = () => $("custom").value !== state.custom.text;
 const dirty = () => state && (customChanged() || Object.keys(changes()).length > 0);
 function fill() {
@@ -1005,6 +1071,8 @@ function fill() {
   lists["boot.entries"] = structuredClone(state.profile.boot.entries);
   drawEntries();
   $("custom").value = state.custom.text;
+  nvidiaAllowed = [state.profile.hardware, ...state.profile.boot.entries].some((part) => part.graphics?.startsWith("nvidia"));
+  document.querySelectorAll("[data-building]").forEach((el) => { el.value = state.building[el.dataset.building]; });
 }
 function touched() {
   document.querySelectorAll("[data-when]").forEach((el) => {
@@ -1048,7 +1116,7 @@ async function save() {
   const body = changes();
   if (!dirty()) return true;
   if (body.kernel === "realtime" && !await ask("Use the realtime kernel?", "It is compiled on this computer, which takes an hour or more.\nIt has no Intel i915 graphics driver, so a PC with Intel graphics gets a very basic screen.", "Use realtime")) return false;
-  if (body.unfree === true && !await ask("Allow proprietary programs?", "You are responsible for their licences. Many do not allow you to give the ISO to other people.", "Allow")) return false;
+  if (body.unfree === true && !nvidiaAllowed && !await ask("Allow proprietary programs?", "You are responsible for their licences. Many do not allow you to give the ISO to other people.", "Allow")) return false;
   if (customChanged()) { // first: they can only be turned on when they are there
     const text = $("custom").value;
     const own = await call("PUT", "/api/custom", text);
@@ -1137,8 +1205,15 @@ function drawBundles() {
 }
 
 /* ---- more entries in the start menu ---- */
-const READY = [{ name: "Zen kernel", kernel: "zen" }, { name: "Newest kernel", kernel: "latest" }, { name: "Safe graphics", parameters: ["nomodeset", "vga=792"] }, { name: "All in memory", parameters: ["copytoram"] }];
+const READY = [{ name: "Zen kernel", kernel: "zen" }, { name: "Newest kernel", kernel: "latest" }, { name: "Safe graphics", parameters: ["nomodeset", "vga=792"] }, { name: "All in memory", parameters: ["copytoram"] }, { name: "NVIDIA", graphics: "nvidia" }];
 const ABOUT = { nomodeset: "For a screen that stays black. Older computers, which start through BIOS, also need vga=792, a picture of 1024 by 768.", copytoram: "Needs 8 GB of memory or more. You can take the stick out once it has started." };
+/* NVIDIA's own driver is proprietary. Asks once, and then allows such programs. */
+async function allowNvidia(choice) {
+  if (!choice?.startsWith("nvidia") || nvidiaAllowed) return true;
+  if (!await ask("Use NVIDIA's own driver?", "It is proprietary, and NVIDIA wants you to accept its licence: nvidia.com, License For Customer Use of NVIDIA Software.\nDo not give an ISO with this driver to other people.\nThe download is about 400 MB. The start test cannot try it: that needs a real card.", "I accept, use it")) return false;
+  key("unfree").checked = nvidiaAllowed = true;
+  return true;
+}
 function drawEntries() {
   const list = lists["boot.entries"];
   const again = () => { drawEntries(); touched(); };
@@ -1148,16 +1223,19 @@ function drawEntries() {
     const kernel = node("select", {}, node("option", { value: "" }, "The main one"), ...Object.entries(KERNELS).map(([value, title]) => node("option", { value }, title)));
     kernel.value = entry.kernel || "";
     kernel.onchange = () => change("kernel", kernel.value);
+    const graphics = node("select", {}, node("option", { value: "" }, "The main one"), ...[...$("graphics").options].map((o) => node("option", { value: o.value }, o.text)));
+    graphics.value = entry.graphics || "";
+    graphics.onchange = async () => { if (!await allowNvidia(graphics.value)) graphics.value = entry.graphics || ""; change("graphics", graphics.value); };
     const name = field(entry.name || "", "name", (text) => text.trim());
     name.maxLength = 32;
     return node("div", { class: "entry" },
-      node("label", {}, "Name", name), node("label", {}, "Kernel", kernel),
+      node("label", {}, "Name", name), node("label", {}, "Kernel", kernel), node("label", {}, "Graphics driver", graphics),
       node("label", {}, "Start settings", field((entry.parameters || []).join(" "), "parameters", (text) => text.split(/\s+/).filter(Boolean))),
       node("div", { class: "actions" }, i ? node("button", { type: "button", class: "plain", "aria-label": `Move ${entry.name} up`, onclick: () => { list.splice(i - 1, 0, ...list.splice(i, 1)); again(); } }, "Move up") : null,
         node("button", { type: "button", class: "plain", "aria-label": `Remove ${entry.name}`, onclick: () => { list.splice(i, 1); again(); } }, "Remove")),
       ...(entry.parameters || []).filter((word) => ABOUT[word]).map((word) => node("p", { class: "hint" }, ABOUT[word])));
   }) : [node("p", { class: "hint" }, "None.")]));
-  const add = (entry, title) => node("button", { type: "button", onclick: () => { list.push(structuredClone(entry)); again(); } }, title);
+  const add = (entry, title) => node("button", { type: "button", onclick: async () => { if (!await allowNvidia(entry.graphics)) return; list.push(structuredClone(entry)); again(); } }, title);
   $("entryAdd").replaceChildren(...(list.length < 6 ? [
     ...READY.filter((r) => !list.some((entry) => entry.name === r.name)).map((r) => add(r, `Add ${r.name}`)), add({ name: "" }, "Add an empty one")] : []));
 }
@@ -1177,6 +1255,7 @@ function overview() {
     ["TwinDesk", p.twinDesk ? "Included" : "Not included"],
     ["Kernel", KERNELS[p.kernel]],
     ...(p.boot.entries.length ? [["Start menu", `also ${p.boot.entries.map((entry) => entry.name).join(", ")}`]] : []),
+    ...(p.hardware.graphics === "auto" ? [] : [["Graphics driver", $("graphics").querySelector(`[value=${p.hardware.graphics}]`).text]]),
     ["Performance", p.tuning.power === "maximum" ? "Maximum" : "Automatic"],
     ["Audio", `${p.audio.server === "jack2" ? "JACK 2" : "PipeWire"}, ${p.audio.quantum} frames at ${p.audio.rate} Hz`],
     ["Own NixOS settings", p.customModule ? "On" : "Off"],
@@ -1863,7 +1942,7 @@ function showJob() {
   else if (job.kind === "preview") {
     text = `To download: ${r.download}, ${r.unpacked} unpacked. ${size(r.free)} is free.` + (r.heavy.length ? `\nCompiled on this computer, which can take hours: ${r.heavy.join(", ")}.` : "\nNothing large is compiled.");
   } else if (job.kind === "export") {
-    text = `Exported ${r.iso} (${size(r.bytes)}).\n` + (!r.test.run ? "This image was not tested." : `${r.test.kind === "full" ? "Full" : "Quick"} boot test: ${r.test.passed} passed, ${r.test.failed} failed${r.test.overridden ? ". You chose to export it anyway" : ""}.`) + `\nSHA-256: ${r.sha256}`;
+    text = `Exported ${r.iso} (${size(r.bytes)}).\n` + (!r.test.run ? "This image was not tested." : `${r.test.kind === "full" ? "Full" : "Quick"} boot test: ${r.test.passed} passed, ${r.test.failed} failed${r.test.overridden ? ". You chose to export it anyway" : ""}.`) + (r.test.notStarted?.length ? `\nNot started, because this needs a PC with an NVIDIA card: ${r.test.notStarted.join(", ")}.` : "") + `\nSHA-256: ${r.sha256}`;
     tone = r.test.failed ? "bad" : "good";
   } else if (job.kind === "update") { text = r.newer ? "An update is ready. Keep or discard it above." : "You have the newest packages of this release."; tone = "good"; }
   else if (job.kind === "clean") { text = `${size(r.freed)} freed, ${r.isos.length} old ISO file${r.isos.length === 1 ? "" : "s"} removed.`; tone = "good"; }
@@ -1922,6 +2001,18 @@ $("keepUpdate").onclick = async () => {
   start("/api/update/keep");
 };
 $("discardUpdate").onclick = () => start("/api/update/discard");
+$("graphics").onchange = async () => { if (!await allowNvidia($("graphics").value)) $("graphics").value = state.profile.hardware.graphics; touched(); };
+$("saveBuilding").onclick = async () => {
+  clearErrors();
+  const wanted = Object.fromEntries([...document.querySelectorAll("[data-building]")].map((el) => [el.dataset.building, el.type === "number" ? Number(el.value) : el.value.trim()]));
+  const { ok, data } = await call("PUT", "/api/building", JSON.stringify(wanted));
+  $("buildingSaved").textContent = ok ? "Saved" : "Not saved";
+  if (ok) { state.building = wanted; return; }
+  for (const [name, text] of Object.entries(data.errors)) {
+    const el = document.querySelector(`[data-building="${name.replace("building.", "")}"]`);
+    if (el) { el.setAttribute("aria-invalid", "true"); el.after(node("p", { class: "error" }, text)); } else message(text, "bad");
+  }
+};
 $("clean").onclick = async () => {
   const { data } = await call("GET", "/api/clean?keep=3");
   const old = data.isos || [];

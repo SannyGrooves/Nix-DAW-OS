@@ -91,6 +91,10 @@ class Rules(unittest.TestCase):
             ("network.openPorts", ["tcp:1; reboot"]), ("network.openPorts", ["udp:1", "udp:1"]), ("network.openPorts", [9000]), ("extras.printing", None),
             ("windows.scale", 110), ("windows.scale", "200"), ("windows.wine", "devel"), ("windows.asio", 1), ("windows.manager", "steam"),
             ("customModule", "../x.nix"), ("customModule", True),
+            ("hardware.graphics", "amd"), ("hardware.videoAcceleration", 1), ("hardware.bluetooth", "off"), ("hardware.devices", ["webcam"]), ("hardware.devices", ["tablet", "tablet"]),
+            ("hardware.extraDrivers", ["broadcom_sta"]), ("hardware.cooling", True), ("kernelSettings.blockModules", ["a b"]), ("kernelSettings.blockModules", "pcspkr"), ("memory.zram", 1),
+            ("tuning.smt", 0), ("tuning.laptop", "yes"), ("tuning.wifiAwake", None), ("storage.scheduler", "none"),
+            ("boot.entries", [{"name": "x", "graphics": "amd"}]),
         ]:
             section, _, key = path.partition(".")
             profile = rules.merge(rules.DEFAULTS, {section: {key: wrong}} if key else {section: wrong})
@@ -102,6 +106,26 @@ class Rules(unittest.TestCase):
             self.assertEqual(list(errors), [] if good else ["audio.quantum"])
         # Settings from before there was a choice, with a buffer only.
         self.assertEqual(rules.validate({"audio": {"quantum": 64}}), {})
+
+    def test_nvidias_driver_needs_proprietary_programs(self):
+        entry = {"boot": {"entries": [{"name": "NVIDIA", "graphics": "nvidia"}]}}
+        for wanted in ({"hardware": {"graphics": "nvidia-580"}}, entry):
+            self.assertEqual(list(rules.validate(rules.merge(rules.DEFAULTS, wanted))), ["unfree"])
+            self.assertEqual(rules.validate(rules.merge(rules.DEFAULTS, {**wanted, "unfree": True})), {})
+        self.assertEqual(rules.validate({"hardware": {}, "boot": {"entries": [{"name": "Plain", "graphics": "auto"}]}}), {})
+
+    def test_there_is_always_a_way_around_nvidias_driver(self):
+        plain, main = rules.complete({}), rules.complete({"hardware": {"graphics": "nvidia"}, "boot": {"entries": [{"name": "Zen", "kernel": "zen"}]}})
+        self.assertEqual(rules.menu(plain), [])
+        self.assertEqual([entry["name"] for entry in rules.menu(main)], ["Zen", "Safe graphics"])
+        self.assertEqual([rules.nvidia(main), *(rules.nvidia(main, entry) for entry in rules.menu(main))], [True, True, False])
+        own = rules.complete({"hardware": {"graphics": "nvidia"}, "boot": {"entries": [{"name": "Basic", "parameters": ["nomodeset"]}]}})
+        self.assertEqual([entry["name"] for entry in rules.menu(own)], ["Basic"])
+        self.assertIn('name = "Safe graphics";\n      parameters = [ "nomodeset" "vga=792" ];', (REPO / "hosts/iso.nix").read_text())
+
+    def test_saving_power_and_full_speed_do_not_go_together(self):
+        for tuning, good in (({"laptop": True}, False), ({"laptop": True, "power": "automatic"}, True), ({"laptop": True, "power": "automatic", "idlePolling": True}, False)):
+            self.assertEqual(list(rules.validate(rules.merge(rules.DEFAULTS, {"tuning": tuning}))), [] if good else ["tuning.laptop"])
 
     def test_a_name_for_the_sound_card_needs_to_know_which_card(self):
         for card, wrong in (({"name": "Studio"}, ["soundCard.match"]), ({"name": "Studio", "match": "Focusrite"}, []), ({"match": "usb-"}, [])):

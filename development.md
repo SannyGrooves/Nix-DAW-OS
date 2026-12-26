@@ -195,8 +195,8 @@ An existing test checks that every key in `DEFAULTS` has a rule and is named in 
 Run everything from `nixdaw/`. If Nix says that flakes are off, add `--extra-experimental-features "nix-command flakes"`.
 
 ```bash
-# Unit tests: no Nix needed. On 26 December 2026: 232 tests, all passed
-python3 -m unittest discover -s tools/studio/tests              # 119, builder
+# Unit tests: no Nix needed. On 26 December 2026: 238 tests, all passed
+python3 -m unittest discover -s tools/studio/tests              # 125, builder
 (cd pkgs/nixdaw-tuning && python3 -m unittest discover -s tests)    # 50, DAW mode and Latency Checker
 python3 -m unittest discover -s installer/tests                 # 39, Linux installer
 (cd pkgs/plugin-installer && python3 -m unittest test_plugins)      # 13, Windows plug-ins

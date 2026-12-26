@@ -5,6 +5,7 @@
     ./branding.nix
     ./kernel.nix
     ./hardware.nix
+    ./devices.nix
     ./audio.nix
     ./audio-extras.nix
     ./performance.nix

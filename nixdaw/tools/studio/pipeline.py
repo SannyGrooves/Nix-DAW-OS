@@ -23,6 +23,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import builder  # noqa: E402
+import building  # noqa: E402
 import history  # noqa: E402
 import packages  # noqa: E402
 import progress  # noqa: E402
@@ -42,6 +43,7 @@ HEAVY = {
     "Wine": r"-wine[a-zA-Z0-9]*-[0-9]",
     "a compiler (LLVM, GCC or Rust)": r"-(llvm|clang|gcc|rustc)-[0-9][0-9.]*\.drv$",
     "Ardour": r"-ardour-[0-9]",
+    "NVIDIA's older driver": r"-nvidia-kernel-modules-",
 }
 
 
@@ -163,6 +165,21 @@ def free(path):
     return shutil.disk_usage(path).free
 
 
+def own_cache(project):
+    """Say so when Nix will not use your cache. It does not stop, and its own warning is easily missed."""
+    cache = building.read(project)["cache"]
+    if not cache:
+        return
+    done = subprocess.run([*NIX, "store", "info", "--json"], capture_output=True, text=True)
+    try:
+        trusted = json.loads(done.stdout).get("trusted")
+    except (ValueError, AttributeError):
+        trusted = None
+    if trusted in (0, False):
+        print(f"Nix does not use your own cache, {cache}, because you may not add one. Put \"trusted-users = root {os.environ.get('USER', 'YOUR-NAME')}\" in "
+              "/etc/nix/nix.conf and start nix-daemon again. Until then everything is compiled here.", flush=True)
+
+
 def preflight(out=None, store=Path("/nix/store"), extra=0):
     step("preflight", "running")
     if not shutil.which("nix"):
@@ -210,8 +227,9 @@ def read_dry_run(text):
 def preview(project):
     track(project)
     check(project)
+    own_cache(project)
     step("preview", "running")
-    done = subprocess.run([*NIX, "build", ".#iso", "--dry-run", "--no-link"], cwd=project, capture_output=True, text=True)
+    done = subprocess.run([*NIX, "build", ".#iso", "--dry-run", "--no-link", *building.options(project)], cwd=project, capture_output=True, text=True)
     if done.returncode != 0:
         print(done.stderr, flush=True)
         raise failed(done.stderr)
@@ -224,9 +242,10 @@ def preview(project):
     tell(result=result)
 
 
-def build(project, target="iso", link="result-iso"):
+def build(project, target="iso", link="result-iso", options=None):
+    options = building.options(project) if options is None else options
     step("build", "running")
-    process = subprocess.Popen([*NIX, "build", f".#{target}", "-o", link, "--log-format", "internal-json"],
+    process = subprocess.Popen([*NIX, "build", f".#{target}", "-o", link, "--log-format", "internal-json", *options],
                                cwd=project, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
     tail, watch = [], progress.Build()
     for line in process.stdout:
@@ -266,9 +285,18 @@ def tested_file(project, iso):
     return project / ".studio" / "tests" / (iso.parts[3] if iso.parts[:3] == ("/", "nix", "store") else iso.name) / "result.json"
 
 
-def entries(project):
-    """The extra entries in the start menu of the ISO."""
-    return json.loads((project / "profile.json").read_text()).get("boot", {}).get("entries", [])
+def start_plan(project):
+    """Which entries of the start menu the test starts: the main one, the others, and the names of those it cannot.
+
+    NVIDIA's own driver needs a real card. When the first entry has it, the one with safe graphics is the main one."""
+    profile = rules.complete(json.loads((project / "profile.json").read_text()))
+    menu = list(enumerate(rules.menu(profile), 1))
+    skipped = [entry["name"] for _, entry in menu if rules.nvidia(profile, entry)]
+    others = [(number, entry) for number, entry in menu if not rules.nvidia(profile, entry)]
+    if not rules.nvidia(profile):
+        return None, others, skipped
+    main = next(number for number, entry in others if "nomodeset" in entry.get("parameters", []))
+    return main, [(number, entry) for number, entry in others if number != main], ["the first entry", *skipped]
 
 
 def boot_test(project, iso, kind, override=False):
@@ -309,9 +337,13 @@ def boot_test(project, iso, kind, override=False):
             return json.loads(part.read_text())
 
         whole = file.with_name("whole.json")
-        result = start(file.parent, whole, *(["--quick"] if kind == "quick" else []))
+        main, others, skipped = start_plan(project)
+        if skipped:
+            print(f"Not started here, because NVIDIA's driver needs a real card: {', '.join(skipped)}.", flush=True)
+        result = start(file.parent, whole, *(["--quick"] if kind == "quick" else []), *(["--entry", str(main)] if main else []))
+        result["notStarted"] = skipped
         if kind == "full":  # then every other entry of the start menu has to start as well
-            for number, entry in enumerate(entries(project), 1):
+            for number, entry in others:
                 print(f"== Start entry {number}: {entry['name']}", flush=True)
                 extra = start(file.parent / f"entry-{number}", file.with_name(f"entry-{number}.json"), "--quick", "--entry", str(number))
                 result["checks"] += [{**c, "name": f"{entry['name']}: {c['name']}"} for c in extra["checks"]]
@@ -325,9 +357,12 @@ def boot_test(project, iso, kind, override=False):
         raise Failed("The boot test failed, so nothing was exported: " + "; ".join(failed[:5]) + "."
                      + (" Your own NixOS settings can be the reason. If they change this on purpose, export anyway." if own else ""), BLOCKED)
     note = f"{result['passed']} of {len(result['checks'])} checks passed"
+    if result.get("notStarted"):
+        note += f"; try on a PC with an NVIDIA card: {', '.join(result['notStarted'])}"
     step("test", "done", note + (", exported anyway" if failed else ""))
     return {"run": True, "kind": "quick" if result["quick"] else "full", "firmware": result["firmware"],
-            "passed": result["passed"], "failed": result["failed"], "failedChecks": failed, "overridden": bool(failed)}
+            "passed": result["passed"], "failed": result["failed"], "failedChecks": failed, "overridden": bool(failed),
+            "notStarted": result.get("notStarted", [])}
 
 
 def copy_checked(source, target):
@@ -406,6 +441,7 @@ def refuse_existing(target, replace):
 def export_steps(project, out, test, override, replace):
     # Before the build, which can take an hour.
     refuse_existing(out / iso_name(project), replace)
+    own_cache(project)
     preflight(out, extra=sum(file.stat().st_size for file, _ in plugin_files(project) if file.is_file()))
     step("save", "running")
     track(project)
@@ -464,14 +500,14 @@ def update(project, test):
 
     def system(where):
         return output([*NIX, "build", f"path:{where}#nixosConfigurations.iso.config.system.build.toplevel",
-                       "--no-link", "--print-out-paths"])
+                       "--no-link", "--print-out-paths", *building.options(project)])
 
     step("compare", "running")
     changes = output([*NIX, "store", "diff-closures", system(project), system(folder)])
     changes = re.sub(r"\x1b\[[0-9;]*m", "", changes).splitlines()
     print("\n".join(changes), flush=True)
     step("compare", "done", f"{len(changes)} packages changed")
-    iso = build(folder)
+    iso = build(folder, options=building.options(project))  # the copy has no .studio
     outcome = boot_test(project, iso, test, override=True)  # a failure is shown, not hidden
     result = {"newer": True, "from": before, "to": after, "changes": changes, "test": outcome}
     write(folder / "candidate.json", json.dumps(result))

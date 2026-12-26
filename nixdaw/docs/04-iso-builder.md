@@ -115,6 +115,17 @@ A flake inside a git repository **only sees files that git tracks**. After addin
 | `tuning.dawMode` | `true` | recognise DAWs and tune the machine for them |
 | `tuning.tickless` | `false` | boot with `nohz_full=all` |
 | `tuning.extraDaws` | `[]` | more program names that switch DAW mode on |
+| `tuning.smt` | `true` | `false`: one thread for each processor core (`nosmt`). Steadier timing, less power in total |
+| `tuning.laptop` | `false` | TLP saves power while no music program runs. Needs `tuning.power` = `automatic` |
+| `tuning.wifiAwake` | `false` | Wi-Fi without power saving |
+| `hardware.graphics` | `"auto"` | `nvidia`, `nvidia-580` or `nvidia-470`: [NVIDIA's own driver](#nvidias-own-driver) |
+| `hardware.videoAcceleration` | `false` | the graphics card plays video, not the processor. `vainfo` shows what the card can do |
+| `hardware.bluetooth` | `true` | `false` also keeps its drivers from loading |
+| `hardware.devices` | `[]` | `streamdeck` (Elgato Stream Deck), `tablet` (OpenTabletDriver, in place of the standard driver for drawing tablets) |
+| `hardware.extraDrivers` | `[]` | drivers outside the Linux kernel: `r8125`, `rtl8189es`, `rtl8189fs`, `rtl88x2bu`. The kernel's own driver for the same card then stays out. With `r8125` that is `r8169`, which also drives most other Realtek network cards |
+| `kernelSettings.blockModules` | `[]` | drivers that must not load by themselves, such as `"pcspkr"` |
+| `memory.zram` | `false` | compressed memory on the live system. An installed system always has it |
+| `storage.scheduler` | `"auto"` | `bfq`: smoother reading from hard disks. SSDs keep their own setting |
 | `tray.latencyChecker` | `true` | the Latency Checker's icon next to the clock; also a tick box in the builder |
 | `windows.enable` | `true` | Wine, `.exe` handling, app launchers |
 | `windows.vstBridge` | `true` | yabridge for Windows VST plugins |
@@ -173,6 +184,7 @@ The files are in `payload/plugins/`, which git ignores, so they are never pushed
 | `modules/mac-style.nix`, `pkgs/mac-style/` | the MacOSStyle theme |
 | `modules/impossible.nix` | logs, panic screen, watchdog, memory protection |
 | `hosts/iso.nix` | things only the live ISO does (auto-login, no screen lock) |
+| `modules/devices.nix` | NVIDIA's driver, Stream Deck, tablets, extra and blocked drivers |
 | `modules/hardware.nix` | firmware, processor microcode, Bluetooth, 32-bit graphics, firmware updates |
 | `hosts/installed.nix` | things only an installed system does (disks, boot loader, user, clean-up) |
 | `pkgs/daw-os-install/` | the installer that puts the system on a disk |
@@ -192,13 +204,43 @@ One stick can start the same system in several ways:
 }
 ```
 
-Each entry has a `name`, and a `kernel`, `parameters` or both. The builder has ready-made ones on the page **Kernel and power**: Zen kernel, newest kernel, safe graphics, and everything in memory.
+Each entry has a `name`, and one or more of `kernel`, `graphics` and `parameters`. The builder has ready-made ones on the page **Kernel and power**: Zen kernel, newest kernel, safe graphics, everything in memory, and NVIDIA.
 
 - Another kernel makes the ISO about 290 MB larger, measured with Zen next to the standard kernel. Entries with only parameters add almost nothing.
 - `nomodeset` starts without the graphics driver, for a screen that stays black. A computer that starts through BIOS then needs `vga=792` as well (1024 by 768), or the desktop does not appear. UEFI ignores it.
 - The entries are for the live system. The installer always installs the main settings.
 - An entry with the kernel `realtime` compiles that kernel, which takes an hour or more.
 - The full start test before an export starts every entry. By hand: `python3 tests/smoke.py ... --quick --entry 1`.
+
+## NVIDIA's own driver
+
+`hardware.graphics` sets the driver for the whole ISO, `graphics` in a start entry only for that entry:
+
+```json
+"unfree": true,
+"boot": { "entries": [ { "name": "NVIDIA", "graphics": "nvidia" } ] }
+```
+
+| Value | For | Extra |
+|---|---|---|
+| `nvidia` | GTX 16, RTX and newer | the open part in the kernel, ready made for the standard, newest and Zen kernels |
+| `nvidia-580` | GTX 750, GTX 900 and GTX 10 | compiled on your PC in some minutes. Repairs until August 2028 |
+| `nvidia-470` | GTX 600 and GTX 700 | the same. No repairs any more, and no settings window |
+
+- **Start with an entry.** The first entry then works on every computer, and one stick is enough.
+- With `hardware.graphics`, the start menu always gets an entry **Safe graphics** without NVIDIA's driver. An installed system gets one too.
+- It needs `unfree`. By choosing `nvidia-470` you accept [NVIDIA's licence](https://www.nvidia.com/content/DriverDownloads/licence.php?lang=us) in the settings. Do not give an ISO with one of these drivers to other people without reading it.
+- The start test runs in an emulator without such a card. It skips these entries and names them in the record. When the first entry is one of them, it tests **Safe graphics** in its place.
+- A laptop with two graphics chips needs numbers of that one laptop. Set `hardware.nvidia.prime` in your [own NixOS settings](#your-own-nixos-settings).
+- With the `realtime` kernel nobody here has tried it.
+
+## How this PC builds
+
+**Maintain**, **Building on this computer** in the builder. These are settings of one PC, in `.studio/history/building.json`, and not of the ISO:
+
+- **Parts at the same time** and **Processor cores for each part**: lower them when a build runs out of memory, or when you work on the PC meanwhile.
+- **Your own cache**, with its **public key**: what was compiled once, such as the realtime kernel, comes from there on every PC. You need one of your own, for example at [Cachix](https://www.cachix.org). Nix only uses it when you may add one: put `trusted-users = root YOUR-NAME` in `/etc/nix/nix.conf` and start `nix-daemon` again. The log of a preview or export says so when that is missing.
+- You fill a cache outside the builder, with `cachix push NAME result-iso` or `nix copy`. Never put the secret key for that in this folder. Do not upload NVIDIA's driver to a cache that others can read.
 
 ## Your own NixOS settings
 

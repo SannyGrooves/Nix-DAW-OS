@@ -7,6 +7,15 @@ let
     ++ lib.optional profile.twinDesk "twindesk"
     ++ lib.optionals (profile.theme.colors != [ ]) [ "theme-sdk" "base16" "from-yaml" ]
     ++ lib.optional (profile.desktop == "plasma" && profile.theme.glassEffect != "off") "liquid-glass";
+  # NVIDIA's driver gives no picture on a computer with another card, so there is always a way around it.
+  # tools/studio/rules.py knows of this entry too: menu().
+  basic = entry: lib.elem "nomodeset" (entry.parameters or [ ]);
+  entries =
+    profile.boot.entries
+    ++ lib.optional (profile.hardware.graphics != "auto" && !lib.any basic profile.boot.entries) {
+      name = "Safe graphics";
+      parameters = [ "nomodeset" "vga=792" ];
+    };
 in
 {
   imports = [
@@ -34,15 +43,16 @@ in
       value.configuration = {
         isoImage.configurationName = entry.name;
         daw.kernel = lib.mkIf (entry ? kernel) entry.kernel;
+        daw.graphics = lib.mkIf (entry ? graphics || basic entry) (entry.graphics or "auto");
         boot.kernelParams = entry.parameters or [ ];
       };
-    }) profile.boot.entries
+    }) entries
   );
   isoImage.syslinuxTheme = ''
     MENU TITLE ${profile.branding.name}
     MENU RESOLUTION 800 600
     MENU CLEAR
-    MENU ROWS ${toString (lib.max 6 (4 + builtins.length profile.boot.entries))}
+    MENU ROWS ${toString (lib.max 6 (4 + builtins.length entries))}
     MENU VSHIFT 11
     MENU WIDTH 60
     MENU HSHIFT 19
@@ -97,6 +107,8 @@ in
     user = "nixos";
   };
   programs.kde-pim.enable = false;
+
+  zramSwap.enable = profile.memory.zram; # compressed swap in memory; an installed system always has it
 
   users.users.nixos.extraGroups = [ "audio" ] ++ lib.optional (profile.audio.server == "jack2") "jackaudio";
 

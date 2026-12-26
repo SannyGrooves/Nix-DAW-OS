@@ -16,7 +16,7 @@ The builder already covers branding, desktop, theme, audio basics, Windows progr
 | 2 | **A field for your own NixOS settings**. *Done in 1.9.0* | Puts every NixOS option within reach, without waiting for a page in the builder ([section 15](#15-testing-records-and-maintenance)) |
 | 3 | **Zen kernel** as a fourth kernel. *Done in 1.8.0* | Full preemption and a 1000 Hz timer, ready built, so nothing to compile |
 | 4 | **Sound-card settings**: headroom, period size, no suspend, Pro Audio | Fixes crackles and wake-up clicks for one card without touching the rest |
-| 5 | **Graphics driver choice**, with NVIDIA | NVIDIA's own driver is not in the image now |
+| 5 | **Graphics driver choice**, with NVIDIA. *Done in 1.13.0* | One stick can hold NVIDIA's own driver as a second start entry |
 | 6 | **Smaller image** switches: manuals, ZFS, installer tools. *Done in 1.8.0* | Measured: together they save only about 85 MB. The large parts are firmware, Wine and graphics |
 | 7 | **Installer choices**: encryption, file system, swap, boot loader | The installer always makes one unencrypted Btrfs disk now |
 
@@ -81,7 +81,7 @@ A sample shows the proportions, not the exact figures of your ISO. They do fit: 
 | Setting | Values | What it gives you | Now | Add? |
 |---|---|---|---|---|
 | `specialisation.<name>.configuration` | any settings | **An extra entry in the ISO's menu**, with its own kernel, settings or desktop. Shared files are stored once; another kernel adds its modules and start-up files | yes (1.10.0) | – ; `boot.entries` |
-| `isoImage.configurationName` | text | Name of each of those entries | no | **1** with the above |
+| `isoImage.configurationName` | text | Name of each of those entries | yes (1.10.0) | – ; with the above |
 | `isoImage.showConfiguration` | **true**, false | Hides an entry | no | – |
 | `isoImage.prependToMenuLabel` | text | Text before the name, such as "Start " | yes (1.8.0) | – ; `branding.menuPrefix` |
 | `isoImage.appendToMenuLabel` | text | Text after the name | yes | – |
@@ -137,9 +137,9 @@ Versions are those in the pinned release. "Ready" means that the cache of NixOS 
 |---|---|---|---|---|
 | `boot.kernelPackages` | see above | The kernel | yes | – |
 | `boot.kernelPatches` | patches, and `structuredExtraConfig` | Any kernel build option. **Every change means compiling the kernel** | fixed, for `realtime` | **3** `kernel.options` |
-| `boot.extraModulePackages` | packages from the kernel's set | Drivers outside the kernel: `nvidia_x11`, `rtl8821cu` and other Wi-Fi, `v4l2loopback`, `xone` | fixed: `nixdaw` | **2** `hardware.extraDrivers` |
+| `boot.extraModulePackages` | packages from the kernel's set | Drivers outside the kernel: `nvidia_x11`, `rtl8821cu` and other Wi-Fi, `v4l2loopback`, `xone` | yes (1.13.0) | – ; `hardware.extraDrivers` |
 | `boot.kernelModules` | names | Load a driver at every start | fixed: `ntsync` | **3** |
-| `boot.blacklistedKernelModules` | names | Never load a driver, for example one that disturbs audio | no | **2** `kernel.blockModules` |
+| `boot.blacklistedKernelModules` | names | Never load a driver, for example one that disturbs audio | yes (1.13.0) | – ; `kernelSettings.blockModules` |
 | `boot.extraModprobeConfig` | text | Settings of drivers ([section 6](#6-audio)) | fixed | **2** through audio keys |
 | `nixpkgs.hostPlatform` with `gcc.arch` | `x86-64-v3` and others | Programs built for newer processors. **Nothing comes from the cache**, so all of NixOS is compiled | no | – |
 
@@ -159,7 +159,7 @@ All go in `boot.kernelParams`.
 | `nmi_watchdog=0` | 0, 1 | One periodic interrupt less | fixed with `maximum` | – |
 | `usbcore.autosuspend=-1` | seconds, -1 is never | USB devices never sleep | fixed with `maximum` | – |
 | `pcie_aspm.policy=` | `default`, `performance`, `powersave` | Power saving of PCI Express | fixed with `maximum` | – |
-| `nosmt` | on or absent | Turns off the second thread of each core. Steadier timing, less total power | no | **2** `tuning.smt` |
+| `nosmt` | on or absent | Turns off the second thread of each core. Steadier timing, less total power | yes (1.13.0) | – ; `tuning.smt` |
 | `irqaffinity=` | processors | Keeps interrupts on chosen cores | no | **3** `tuning.irqCores` |
 | `isolcpus=` | processors | Reserves cores. The kernel's documentation calls it deprecated, and a DAW cannot use those cores by itself | no | – |
 | `mitigations=off` | `auto`, `off` | Drops protection against processor flaws such as Spectre, for some speed | no | **3** `tuning.mitigations`, with a warning |
@@ -194,8 +194,8 @@ Good material for a "safe mode" entry:
 | `services.ananicy.enable` | true, **false** | Priorities by program name | no | – ; same reason |
 | `services.irqbalance.enable` | true, **false** | Spreads interrupts over cores. DAW mode sets sound interrupts itself | no | – |
 | `powerManagement.cpuFreqGovernor` | `performance`, `schedutil`, `powersave` | Processor speed control | yes, `tuning.power` | – |
-| `services.tlp.enable`, `services.tuned.enable`, `services.auto-cpufreq.enable` | true, **false** | Battery life on laptops. Use at most one | no | **2** `tuning.laptop` |
-| `services.thermald.enable` | true, **false** | Heat control on Intel laptops | no | **2** with `tuning.laptop` |
+| `services.tlp.enable`, `services.tuned.enable`, `services.auto-cpufreq.enable` | true, **false** | Battery life on laptops. Use at most one | yes (1.13.0) | – ; `tuning.laptop` |
+| `services.thermald.enable` | true, **false** | Heat control on Intel laptops | no | **2** only for Intel, so in your own NixOS settings |
 
 ## 4. Memory and storage
 
@@ -203,10 +203,10 @@ Good material for a "safe mode" entry:
 |---|---|---|---|---|
 | `boot.kernel.sysctl` | any kernel setting | `vm.swappiness`, `vm.dirty_bytes`, `fs.inotify.max_user_watches` and so on | fixed: a few | **3** `kernel.sysctl` |
 | `boot.kernel.sysfs` | any | The same for `/sys`, such as large pages | no | – |
-| `zramSwap.enable`, `zramSwap.memoryPercent`, `zramSwap.algorithm` | **false**, **50**, **`zstd`** | Compressed swap in memory. Useful for the live system on small computers | installed system only | **2** `memory.zram` |
+| `zramSwap.enable`, `zramSwap.memoryPercent`, `zramSwap.algorithm` | **false**, **50**, **`zstd`** | Compressed swap in memory. Useful for the live system on small computers | yes (1.13.0) | – ; `memory.zram` |
 | `boot.zswap.enable` | true, **false** | Compressed cache before swap on disk. Not together with zram | no | – |
 | `boot.tmp.useTmpfs`, `boot.tmp.tmpfsSize` | **false**, **50%** | Temporary files in memory | no | **3** |
-| `hardware.block.defaultScheduler`, `hardware.block.defaultSchedulerRotational` | `none`, `kyber`, `mq-deadline`, `bfq` | Order of disk work. `bfq` can keep a hard disk responsive while a DAW streams samples | no | **2** `storage.scheduler` |
+| `hardware.block.defaultScheduler`, `hardware.block.defaultSchedulerRotational` | `none`, `kyber`, `mq-deadline`, `bfq` | Order of disk work. `bfq` can keep a hard disk responsive while a DAW streams samples | yes (1.13.0) | – ; `storage.scheduler` |
 | `services.fstrim.enable` | **true** | Keeps SSDs fast | default | – |
 | `boot.supportedFilesystems` | `ext4`, `btrfs`, `xfs`, `ntfs`, `exfat`, `zfs`, `apfs` and others | Disks the live system can read. Removing ZFS saves little space | yes (1.8.0) | – ; `storage.filesystems` |
 | `boot.swraid.enable` | true, false | Linux software RAID | on, from the installer base | – |
@@ -220,18 +220,18 @@ Good material for a "safe mode" entry:
 | `hardware.enableAllFirmware` | true, **false** | Also firmware that may not be passed on freely. Needs `unfree` | no | **3** `hardware.allFirmware` |
 | `hardware.enableAllHardware` | true, **false** | All disk drivers at the start | fixed: on | – |
 | `hardware.cpu.intel.updateMicrocode`, `hardware.cpu.amd.updateMicrocode` | true, **false** | Processor corrections | fixed: on | – |
-| `services.xserver.videoDrivers` | `nvidia`, `amdgpu`, **`modesetting`** | `nvidia` installs NVIDIA's own driver. Needs `unfree`, and is compiled on your PC because the cache does not have it | no | **1** `hardware.graphics` |
-| `hardware.nvidia.open` | true, false | NVIDIA's open kernel module, for RTX and GTX 16 cards or newer | no | **1** with the above |
-| `hardware.nvidia.branch`, `hardware.nvidia.package` | production (620.73), `legacy_580`, `legacy_470` and older | Which driver fits which card | no | **1** with the above |
+| `services.xserver.videoDrivers` | `nvidia`, `amdgpu`, **`modesetting`** | `nvidia` installs NVIDIA's own driver. Needs `unfree`. The cache has the open part for the kernel; the older drivers are compiled on your PC | yes (1.13.0) | – ; `hardware.graphics` |
+| `hardware.nvidia.open` | true, false | NVIDIA's open kernel module, for RTX and GTX 16 cards or newer | yes (1.13.0) | – ; with the above |
+| `hardware.nvidia.branch`, `hardware.nvidia.package` | production (620.73), `legacy_580`, `legacy_470` and older | Which driver fits which card | yes (1.13.0) | – ; with the above |
 | `hardware.nvidia.prime.offload.enable` | true, **false** | Laptops with two graphics chips. Needs the bus numbers of that one laptop, so it belongs in the installer, not in the ISO | no | **3** |
-| `hardware.graphics.extraPackages` | packages | Video acceleration and OpenCL, such as `intel-media-driver` | no | **2** `hardware.videoAcceleration` |
+| `hardware.graphics.extraPackages` | packages | Video acceleration and OpenCL, such as `intel-media-driver` | yes (1.13.0) | – ; `hardware.videoAcceleration` |
 | `hardware.amdgpu.legacySupport.enable` | true, **false** | The newer driver for AMD cards of the HD 7000 and R9 200 time | no | **3** |
 | `hardware.amdgpu.opencl.enable` | true, **false** | OpenCL on AMD, for video editors. Large | no | **3** |
-| `hardware.bluetooth.enable`, `hardware.bluetooth.powerOnBoot` | **false**, **true** | Bluetooth | fixed: on | **2** `hardware.bluetooth` |
-| `networking.networkmanager.wifi.powersave` | true, false, `null` | Wi-Fi without power saving: steadier network audio | no | **2** in `tuning.power` |
+| `hardware.bluetooth.enable`, `hardware.bluetooth.powerOnBoot` | **false**, **true** | Bluetooth | yes (1.13.0) | – ; `hardware.bluetooth` |
+| `networking.networkmanager.wifi.powersave` | true, false, `null` | Wi-Fi without power saving: steadier network audio | yes (1.13.0) | – ; `tuning.wifiAwake` |
 | `services.fwupd.enable` | true, **false** | Firmware updates | fixed: on | – |
-| `hardware.opentabletdriver.enable` | true, **false** | Drawing tablets | no | **2** `hardware.devices` |
-| `programs.streamdeck-ui.enable` | true, **false** | Elgato Stream Deck as a DAW remote | no | **2** `hardware.devices` |
+| `hardware.opentabletdriver.enable` | true, **false** | Drawing tablets | yes (1.13.0) | – ; `hardware.devices` |
+| `programs.streamdeck-ui.enable` | true, **false** | Elgato Stream Deck as a DAW remote | yes (1.13.0) | – ; `hardware.devices` |
 | `services.hardware.openrgb.enable`, `hardware.openrazer.enable`, `services.ratbagd.enable` | true, **false** | Lights and buttons of keyboards and mice | no | **3** `hardware.devices` |
 | `hardware.xone.enable`, `hardware.xpadneo.enable`, `hardware.steam-hardware.enable` | true, **false** | Game controllers | no | **3** |
 | `services.hardware.bolt.enable` | true, **false** | Permission for Thunderbolt devices, among them audio interfaces | on, with GNOME | – |
@@ -433,8 +433,8 @@ The live system forgets everything when it stops. NixOS has no switch for this, 
 | `hardware.enableRedistributableFirmware = false` | A large saving, but Wi-Fi, graphics and sound fail on many computers | on | – |
 | `system.forbiddenDependenciesRegexes` | Stops the build when something unwanted gets in | no | **2** check in the builder |
 | `system.etc.overlay.enable`, `services.userborn.enable`, `system.nixos-init.enable` | A start-up without Perl or Bash. New, and the first is marked experimental | no | – |
-| `nix.settings.substituters`, `nix.settings.trusted-public-keys` | A cache of your own (Cachix, Attic), so that the realtime kernel is compiled once and downloaded afterwards | no | **1** for `realtime` and NVIDIA |
-| `nix.settings.max-jobs`, `nix.settings.cores` | How hard the building PC works | no | **2** builder setting, not in the profile |
+| `nix.settings.substituters`, `nix.settings.trusted-public-keys` | A cache of your own (Cachix, Attic), so that the realtime kernel is compiled once and downloaded afterwards | yes (1.13.0) | – ; page Maintain |
+| `nix.settings.max-jobs`, `nix.settings.cores` | How hard the building PC works | yes (1.13.0) | – ; page Maintain, not in the profile |
 | `nix.buildMachines` | Builds on another PC | no | **3** |
 
 What takes space can be seen with `nix path-info -rsSh` or the program `nix-tree`. **Add, priority 1:** show the 20 largest parts after each build.

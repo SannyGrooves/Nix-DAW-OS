@@ -82,7 +82,7 @@ Where things go for each phase:
 | 0, done | `scripts/check-same.sh`, `scripts/check-systems.sh`, `tests/smoke.py` |
 | 1, done | `modules/extras.nix`, `kernel.nix`, `audio.nix`, `base.nix`, `branding.nix`, `hosts/iso.nix` |
 | 2, done | `modules/default.nix`, `tools/studio/custom.py`, `profiles.py`, `share.py`, `pipeline.py`, `installer/linux/` |
-| 3 | `modules/kernel.nix`, `hosts/iso.nix`, `tests/smoke.py`, `tests/boot-screens.py` |
+| 3, done | `modules/kernel.nix`, `hosts/iso.nix`, `tests/smoke.py`, `tests/boot-screens.py` |
 | 4 | `modules/audio.nix`, `pkgs/nixdaw-tuning/` |
 | 5 | `modules/windows.nix`, `gnome.nix`, `desktop.nix`, `theme.nix`, `file-manager.nix` |
 | 6 | `modules/hardware.nix`, `performance.nix`, `pipeline.py` |

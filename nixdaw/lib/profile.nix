@@ -11,6 +11,9 @@ let
       splash = true; # a picture while the computer starts; false: text
       splashTheme = "bgrt"; # bgrt: the logo of the computer or yours | spinner
       messages = false; # everything the kernel says while it starts
+      # More entries in the start menu of the ISO: { "name", and "kernel" or "parameters" or both }.
+      entries = [ ];
+      textMenu = false; # a start menu without pictures (UEFI)
     };
     # gnome | plasma. The profile.json that comes with the builder says gnome. One that says nothing
     # is from before there was a choice, and keeps the desktop it had.
@@ -180,6 +183,15 @@ assert check (p.schema == 1) "schema must be 1";
 assert check (safe p.name && builtins.stringLength p.name <= 16) "name: letters, digits, . _ - only, at most 16";
 assert check (lib.elem p.kernel [ "default" "latest" "zen" "realtime" ]) "kernel must be default, latest, zen or realtime";
 assert check (between 1 60 p.boot.timeout) "boot.timeout must be from 1 to 60 seconds";
+assert check (bool [ "boot" "textMenu" ]) "boot.textMenu must be true or false";
+assert check (builtins.isList p.boot.entries && builtins.length p.boot.entries <= 6 && lib.all (
+  e: builtins.isAttrs e && removeAttrs e [ "name" "kernel" "parameters" ] == { } && (e ? kernel || (e.parameters or [ ]) != [ ])
+    && matches "[A-Za-z0-9][A-Za-z0-9 ._-]{0,31}" (e.name or "")
+    && lib.elem (e.kernel or "default") [ "default" "latest" "zen" "realtime" ]
+    && builtins.isList (e.parameters or [ ]) && builtins.length (e.parameters or [ ]) <= 10
+    && lib.all (word: matches "[A-Za-z0-9._,:=-]{1,100}" word) (e.parameters or [ ])
+) p.boot.entries) "boot.entries: at most 6, each with a name, and a kernel or parameters";
+assert check (lib.allUnique (map (e: lib.toLower e.name) p.boot.entries)) "two entries of the start menu have the same name";
 assert check (bool [ "boot" "memtest" ] && bool [ "boot" "splash" ] && bool [ "boot" "messages" ]) "boot.memtest, boot.splash and boot.messages must be true or false";
 assert check (lib.elem p.boot.splashTheme [ "bgrt" "spinner" ]) "boot.splashTheme must be bgrt or spinner";
 assert check (lib.elem p.desktop [ "gnome" "plasma" ]) "desktop must be gnome or plasma";

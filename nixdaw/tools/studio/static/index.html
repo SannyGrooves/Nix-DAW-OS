@@ -50,6 +50,9 @@
   }
   [aria-invalid=true] { border-color: var(--bad) !important; }
   textarea { width: 100%; margin-top: 3px; padding: 9px 11px; min-height: 300px; resize: vertical; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); font: 13px/1.5 "Cascadia Code", Consolas, monospace; tab-size: 2; }
+  .entry { display: grid; grid-template-columns: 1fr 1fr 1.4fr auto; gap: 0 12px; align-items: end; padding: 0 0 12px; border-bottom: 1px solid var(--line); }
+  .entry .actions { display: flex; gap: 12px; padding-bottom: 8px; } .entry .hint { grid-column: 1 / -1; }
+  @media (max-width: 760px) { .entry { grid-template-columns: 1fr; } .entry .actions { padding: 8px 0 0; } }
   .caution { border-left: 4px solid var(--warn); background: #fdf6ea; padding: 10px 14px; margin: 0 0 12px; border-radius: 0 6px 6px 0; }
   .caution p { margin: 0 0 8px; }
   #profileList td:last-child { white-space: nowrap; }
@@ -337,7 +340,7 @@
         <svg class="back" data-art="boot" preserveAspectRatio="xMidYMid slice" viewBox="0 0 2560 1440"></svg>
         <img class="mark" alt="">
         <div class="title" data-text="name"></div>
-        <ul><li class="on" data-text="entry"></li><li>Options</li><li>Memtest86+</li><li>Firmware Setup</li><li>Shutdown</li></ul>
+        <ul><li class="on" data-text="entry"></li><li id="moreEntries" hidden></li><li>Options</li><li>Memtest86+</li><li>Firmware Setup</li><li>Shutdown</li></ul>
       </div>
       <div class="screen splash" id="s-splash" hidden><span class="spinner"></span><img class="mark" alt=""></div>
       <div class="screen desktop" id="s-desktop" hidden>
@@ -504,6 +507,14 @@
       <p class="hint" data-when="kernel=latest">For hardware the standard kernel does not know yet. Tested less.</p>
       <p class="hint" data-when="kernel=zen">Ready made, and as new as Latest. Its makers tune it to answer fast. Compare it with Standard in the Latency Checker: on many computers there is little difference. ZFS disks do not work with it.</p>
       <p class="hint" data-when="kernel=realtime">Compiling takes an hour or more. This kernel has no Intel i915 graphics driver, so many Intel laptops get a very basic screen.</p>
+    </div>
+    <div class="card">
+      <h3>More entries in the start menu</h3>
+      <p>The same system with another kernel or other start settings, on one stick. Useful for computers that do not start, and to compare kernels. The installer always installs the main settings, not one of these.</p>
+      <div data-part="boot.entries" id="entries"></div>
+      <p class="hint" id="entrySize">Another kernel adds about 290 MB to the ISO; an entry with only start settings adds almost nothing. The full start test starts every entry, so it takes longer.</p>
+      <div class="row" id="entryAdd" style="margin-top:10px"></div>
+      <label class="tick"><input type="checkbox" data-key="boot.textMenu"><span><strong>Start menu without pictures</strong> For computers that show the menu wrongly. Only for computers that start through UEFI.</span></label>
     </div>
   </section>
 
@@ -856,6 +867,8 @@ function fill() {
   branding = { ...state.profile.branding };
   lists["theme.colors"] = [...state.profile.theme.colors];
   drawSwatches();
+  lists["boot.entries"] = structuredClone(state.profile.boot.entries);
+  drawEntries();
   $("custom").value = state.custom.text;
 }
 function touched() {
@@ -883,7 +896,7 @@ function showErrors(errors) {
   let first = null;
   for (const [name, text] of Object.entries(errors || {})) {
     const path = LONG[name] || name;
-    const el = path === "out" ? $("out") : key(path) || document.querySelector(`[data-list="${path}"]`) || key(`branding.${path}`);
+    const el = path === "out" ? $("out") : key(path) || document.querySelector(`[data-list="${path}"], [data-part="${path}"]`) || key(`branding.${path}`);
     if (!el) { rest.push(text); continue; }
     el.setAttribute("aria-invalid", "true");
     el.after(node("p", { class: "error" }, text));
@@ -964,6 +977,32 @@ function drawList(box) {
   box.replaceChildren(...(list.length ? [chips] : [node("p", { class: "hint" }, "None.")]), line, ...(search ? [found] : []));
 }
 
+/* ---- more entries in the start menu ---- */
+const READY = [{ name: "Zen kernel", kernel: "zen" }, { name: "Newest kernel", kernel: "latest" }, { name: "Safe graphics", parameters: ["nomodeset"] }, { name: "All in memory", parameters: ["copytoram"] }];
+const ABOUT = { nomodeset: "For a screen that stays black.", copytoram: "Needs 8 GB of memory or more. You can take the stick out once it has started." };
+function drawEntries() {
+  const list = lists["boot.entries"];
+  const again = () => { drawEntries(); touched(); };
+  $("entries").replaceChildren(...(list.length ? list.map((entry, i) => {
+    const change = (part, value) => { if (value === undefined || value === "" || value.length === 0) delete entry[part]; else entry[part] = value; touched(); };
+    const field = (value, part, read) => { const el = node("input", { type: "text" }); el.value = value; el.oninput = (event) => { event.stopPropagation(); change(part, read(el.value)); }; return el; };
+    const kernel = node("select", {}, node("option", { value: "" }, "The main one"), ...Object.entries(KERNELS).map(([value, title]) => node("option", { value }, title)));
+    kernel.value = entry.kernel || "";
+    kernel.onchange = () => change("kernel", kernel.value);
+    const name = field(entry.name || "", "name", (text) => text.trim());
+    name.maxLength = 32;
+    return node("div", { class: "entry" },
+      node("label", {}, "Name", name), node("label", {}, "Kernel", kernel),
+      node("label", {}, "Start settings", field((entry.parameters || []).join(" "), "parameters", (text) => text.split(/\s+/).filter(Boolean))),
+      node("div", { class: "actions" }, i ? node("button", { type: "button", class: "plain", "aria-label": `Move ${entry.name} up`, onclick: () => { list.splice(i - 1, 0, ...list.splice(i, 1)); again(); } }, "Move up") : null,
+        node("button", { type: "button", class: "plain", "aria-label": `Remove ${entry.name}`, onclick: () => { list.splice(i, 1); again(); } }, "Remove")),
+      ...(entry.parameters || []).filter((word) => ABOUT[word]).map((word) => node("p", { class: "hint" }, ABOUT[word])));
+  }) : [node("p", { class: "hint" }, "None.")]));
+  const add = (entry, title) => node("button", { type: "button", onclick: () => { list.push(structuredClone(entry)); again(); } }, title);
+  $("entryAdd").replaceChildren(...(list.length < 6 ? [
+    ...READY.filter((r) => !list.some((entry) => entry.name === r.name)).map((r) => add(r, `Add ${r.name}`)), add({ name: "" }, "Add an empty one")] : []));
+}
+
 /* ---- overview, programs, history ---- */
 function overview() {
   if (!state) return;
@@ -978,6 +1017,7 @@ function overview() {
     ["File manager", key("fileManager").querySelector(`[value=${p.fileManager}]`).text],
     ["TwinDesk", p.twinDesk ? "Included" : "Not included"],
     ["Kernel", KERNELS[p.kernel]],
+    ...(p.boot.entries.length ? [["Start menu", `also ${p.boot.entries.map((entry) => entry.name).join(", ")}`]] : []),
     ["Performance", p.tuning.power === "maximum" ? "Maximum" : "Automatic"],
     ["Audio", `${p.audio.server === "jack2" ? "JACK 2" : "PipeWire"}, ${p.audio.quantum} frames at ${p.audio.rate} Hz`],
     ["Own NixOS settings", p.customModule ? "On" : "Off"],
@@ -1513,7 +1553,7 @@ const EXAMPLE = `{ pkgs, lib, ... }:
   services.flatpak.enable = true;
 
   # Something that DAW-OS sets itself needs mkForce
-  # time.timeZone = lib.mkForce "Europe/Lisbon";
+  # hardware.bluetooth.enable = lib.mkForce false;
 }
 `;
 function customWrong(text) { $("customError").textContent = text; $("customError").hidden = !text; }
@@ -1572,6 +1612,9 @@ function preview() {
   const title = `${name} ${value("branding.version")}`.trim();
   const texts = { name, title, entry: `${value("branding.menuPrefix")} ${title} ${value("branding.menuLabel")}`.trim(), website: value("branding.website") };
   document.querySelectorAll("[data-text]").forEach((el) => { el.textContent = texts[el.dataset.text]; });
+  const more = lists["boot.entries"] || [];
+  $("moreEntries").hidden = !more.length;
+  $("moreEntries").textContent = more.length ? `${texts.entry} ${more[0].name || "..."}${more.length > 1 ? `, and ${more.length - 1} more` : ""}` : "";
   document.querySelector(".tray").toggleAttribute("hidden", !key("tray.latencyChecker").checked);
   const logo = branding.logo ? assetUrl("logo") : logoUrl(accent);
   document.querySelectorAll("img.mark").forEach((el) => { el.src = logo; });

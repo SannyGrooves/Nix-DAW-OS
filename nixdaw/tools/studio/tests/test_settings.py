@@ -69,6 +69,11 @@ class Rules(unittest.TestCase):
             ("packages", ["x", "x"]), ("unfree", None), ("iso.compression", "xz"), ("locale.language", "Dutch"),
             ("locale.keyboard", "us'"), ("locale.timeZone", "../etc/passwd"), ("taskbar.pinned", ["a"] * 13), ("fileManager", "thunar"),
             ("desktop", "xfce"), ("twinDesk", "yes"), ("theme.macStyle", "sonoma"),
+            ("boot.textMenu", "no"), ("boot.entries", {}), ("boot.entries", [{"name": "x"}]), ("boot.entries", [{"kernel": "zen"}]),
+            ("boot.entries", [{"name": "x", "kernel": "hardened"}]), ("boot.entries", [{"name": "x", "parameters": ["a b"]}]),
+            ("boot.entries", [{"name": "x'", "kernel": "zen"}]), ("boot.entries", [{"name": "x", "kernel": "zen", "init": "y"}]),
+            ("boot.entries", [{"name": "x", "kernel": "zen"}, {"name": "X", "kernel": "latest"}]),
+            ("boot.entries", [{"name": f"x{n}", "kernel": "zen"} for n in range(7)]), ("boot.entries", [{"name": "x", "parameters": "quiet"}]),
             ("boot.timeout", 0), ("boot.splashTheme", "../x"), ("boot.memtest", "on"), ("branding.menuPrefix", "a\nb"), ("branding.edition", "'x"),
             ("iso.manuals", 1), ("iso.rescueTools", None), ("storage.filesystems", ["btrfs"]), ("storage.filesystems", ["zfs", "zfs"]),
             ("extras.flatpak", "yes"), ("extras.appimage", 0), ("locale.formats", "nl"), ("audio.minQuantum", 8), ("audio.maxQuantum", 9000),
@@ -88,7 +93,7 @@ class Rules(unittest.TestCase):
     def test_every_new_setting_has_a_control_on_the_page(self):
         page = (REPO / "tools/studio/static/index.html").read_text()
         for path, _ in rules.flatten(rules.DEFAULTS):
-            if path in ("schema", "apps", "plugins", "icons.sha256", "branding.logo", "branding.wallpaper", "branding.bootImage", "theme.colors"):
+            if path in ("schema", "apps", "plugins", "icons.sha256", "branding.logo", "branding.wallpaper", "branding.bootImage", "theme.colors", "boot.entries"):
                 continue  # these have a part of the page of their own
             self.assertRegex(page, rf'data-(key|list|set)="{re.escape(path)}"', path)
         for path in ("kernel", "iso.compression", "boot.splashTheme"):

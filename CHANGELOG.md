@@ -33,6 +33,7 @@ Not released yet. The first version that is meant for other people.
 - Quick settings (builder 1.8.0): the Zen kernel; how long the start menu waits; a start-up picture or text; a memory test or not; the name of an edition; dates, paper and money of another country; the smallest and largest audio buffer; Flatpak with Flathub, and AppImage files.
 - After an export the builder shows what takes the most space on the ISO. You can leave out manuals, repair tools and support for disks you do not use, which saves about 85 MB. A new size, "a little larger, much quicker to build" (builder 1.8.0).
 - A field for your own NixOS settings, on the page "Expert": every option of NixOS, on the live and the installed system. The builder shows what NixOS says about a mistake. Settings of someone else stay off until you have read and allowed them (builder 1.9.0).
+- More entries in the start menu of the ISO: the same system with another kernel, with safe graphics, or completely in memory. The full start test starts each of them (builder 1.10.0).
 - Profiles: save your settings under a name and make several editions side by side (builder 1.9.0).
 
 ### Changed

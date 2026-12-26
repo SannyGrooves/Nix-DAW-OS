@@ -2,7 +2,7 @@
 
 What can be set when building a NixOS or Linux ISO, what each setting gives you, and which ones are worth adding to the ISO DAW Builder.
 
-Written 26 December 2026 for ISO DAW Builder 1.7.1 (column "Now": 1.9.0) and the NixOS release that this project pins (26.11, `1fbe61b5b277`). NixOS has 26,323 options in that release. This file lists the ones that matter for an image. All of them can be searched at <https://search.nixos.org/options>.
+Written 26 December 2026 for ISO DAW Builder 1.7.1 (column "Now": 1.10.0) and the NixOS release that this project pins (26.11, `1fbe61b5b277`). NixOS has 26,323 options in that release. This file lists the ones that matter for an image. All of them can be searched at <https://search.nixos.org/options>.
 
 ## The short version
 
@@ -12,7 +12,7 @@ The builder already covers branding, desktop, theme, audio basics, Windows progr
 
 | # | Feature | Why |
 |---|---|---|
-| 1 | **Several start entries on one ISO**: standard, realtime kernel, safe graphics | NixOS builds this in (`specialisation`). One stick can then start on difficult computers and compare kernels |
+| 1 | **Several start entries on one ISO**: standard, realtime kernel, safe graphics. *Done in 1.10.0* | NixOS builds this in (`specialisation`). One stick can then start on difficult computers and compare kernels |
 | 2 | **A field for your own NixOS settings**. *Done in 1.9.0* | Puts every NixOS option within reach, without waiting for a page in the builder ([section 15](#15-testing-records-and-maintenance)) |
 | 3 | **Zen kernel** as a fourth kernel. *Done in 1.8.0* | Full preemption and a 1000 Hz timer, ready built, so nothing to compile |
 | 4 | **Sound-card settings**: headroom, period size, no suspend, Pro Audio | Fixes crackles and wake-up clicks for one card without touching the rest |
@@ -80,7 +80,7 @@ A sample shows the proportions, not the exact figures of your ISO. They do fit: 
 
 | Setting | Values | What it gives you | Now | Add? |
 |---|---|---|---|---|
-| `specialisation.<name>.configuration` | any settings | **An extra entry in the ISO's menu**, with its own kernel, settings or desktop. Shared files are stored once; another kernel adds its modules and start-up files | no | **1** `boot.entries` |
+| `specialisation.<name>.configuration` | any settings | **An extra entry in the ISO's menu**, with its own kernel, settings or desktop. Shared files are stored once; another kernel adds its modules and start-up files | yes (1.10.0) | – ; `boot.entries` |
 | `isoImage.configurationName` | text | Name of each of those entries | no | **1** with the above |
 | `isoImage.showConfiguration` | **true**, false | Hides an entry | no | – |
 | `isoImage.prependToMenuLabel` | text | Text before the name, such as "Start " | yes (1.8.0) | – ; `branding.menuPrefix` |
@@ -90,7 +90,7 @@ A sample shows the proportions, not the exact figures of your ISO. They do fit: 
 | `isoImage.efiSplashImage` | picture | UEFI menu background without a theme | yes, from branding | – |
 | `isoImage.splashImage` | picture | BIOS menu background | yes, from branding | – |
 | `isoImage.syslinuxTheme` | text | Colours and place of the BIOS menu | fixed, uses your accent | – |
-| `isoImage.forceTextMode` | true, **false** | Text menu, for computers with a broken graphic menu. Pressing `t` does the same once | no | **3** `boot.textMenu` |
+| `isoImage.forceTextMode` | true, **false** | Text menu, for computers with a broken graphic menu. Pressing `t` does the same once | yes (1.10.0) | – ; `boot.textMenu` |
 | `boot.loader.grub.memtest86.enable` | true, false | Memory test in the menu | yes (1.8.0) | – ; `boot.memtest` |
 | `boot.plymouth.enable` | true, **false** | Start-up picture in place of text | yes (1.8.0) | – ; `boot.splash` |
 | `boot.plymouth.theme`, `boot.plymouth.themePackages` | **`bgrt`**, `spinner` and others; more in the package `adi1090x-plymouth-themes` | Start-up animation | yes (1.8.0) | – ; `boot.splashTheme` |

@@ -67,6 +67,8 @@ A flake inside a git repository **only sees files that git tracks**. After addin
 | `boot.memtest` | `true` | a memory test in that menu |
 | `boot.splash`, `boot.splashTheme` | `true`, `"bgrt"` | a picture while starting: `bgrt` or `spinner`. `false`: text |
 | `boot.messages` | `false` | `true` shows everything the kernel says while starting |
+| `boot.entries` | `[]` | up to 6 more entries in the start menu of the ISO. [More](#more-entries-in-the-start-menu) |
+| `boot.textMenu` | `false` | a start menu without pictures, for computers that show it wrongly. Only for UEFI |
 | `branding.menuPrefix`, `branding.edition` | `""` | a word before the name in the start menu; the name of an edition, such as `Studio`, in the system information |
 | `desktop` | `"gnome"` | `gnome` or `plasma`. Without this key: `plasma`, so an older `profile.json` keeps its desktop |
 | `theme.macStyle` | `"off"` | the MacOSStyle theme: `off`, `whitesur` or `tahoe`. The last two need `"desktop": "gnome"` ([guide 06](06-desktop.md#macosstyle-theme)) |
@@ -150,6 +152,26 @@ The files are in `payload/plugins/`, which git ignores, so they are never pushed
 
 `hosts/iso.nix` turns off screen locking and blanking for the live session, because its user has no password. It also turns off the Xen guest agent the base ISO enables, which failed at every boot on other machines.
 
+## More entries in the start menu
+
+One stick can start the same system in several ways:
+
+```json
+"boot": {
+  "entries": [
+    { "name": "Zen kernel", "kernel": "zen" },
+    { "name": "Safe graphics", "parameters": ["nomodeset"] }
+  ]
+}
+```
+
+Each entry has a `name`, and a `kernel`, `parameters` or both. The builder has ready-made ones on the page **Kernel and power**: Zen kernel, newest kernel, safe graphics, and everything in memory.
+
+- Another kernel makes the ISO about 290 MB larger, measured with Zen next to the standard kernel. Entries with only parameters add almost nothing.
+- The entries are for the live system. The installer always installs the main settings.
+- An entry with the kernel `realtime` compiles that kernel, which takes an hour or more.
+- The full start test before an export starts every entry. By hand: `python3 tests/smoke.py ... --quick --entry 1`.
+
 ## Your own NixOS settings
 
 The page **Expert** has a field for `payload/custom.nix`. It is an ordinary NixOS module, so every option on <https://search.nixos.org/options> works, on the live system and on the installed one:
@@ -166,6 +188,7 @@ The page **Expert** has a field for `payload/custom.nix`. It is an ordinary NixO
 
 - Everyone who has the ISO can read this file. Write no passwords or keys in it.
 - A settings zip holds the file when it is on. When you load a zip, its `custom.nix` stays off until you have read it and pressed **I have read them: allow them**. Such a file can do anything on DAW-OS.
+- The start test compares the ISO with the settings on the pages. If yours change one of those on purpose, such as the time zone above, that check fails and you choose **Export anyway**.
 - A line `# check: COMMAND` is a test of your own. The full start test runs that command on the started ISO, and it has to succeed: `# check: command -v htop`.
 
 ## Profiles

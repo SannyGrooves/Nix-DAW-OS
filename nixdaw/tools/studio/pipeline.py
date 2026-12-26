@@ -19,7 +19,6 @@ import shutil
 import signal
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -267,6 +266,11 @@ def tested_file(project, iso):
     return project / ".studio" / "tests" / (iso.parts[3] if iso.parts[:3] == ("/", "nix", "store") else iso.name) / "result.json"
 
 
+def entries(project):
+    """The extra entries in the start menu of the ISO."""
+    return json.loads((project / "profile.json").read_text()).get("boot", {}).get("entries", [])
+
+
 def boot_test(project, iso, kind, override=False):
     """Start the ISO that will be exported, in an emulator. Returns the entry for the record."""
     if kind == "none":
@@ -287,23 +291,39 @@ def boot_test(project, iso, kind, override=False):
         ovmf = output([*NIX, "build", ".#ovmf", "--no-link", "--print-out-paths"], cwd=project).split()[0]
         qemu = output([*NIX, "build", ".#qemu", "--no-link", "--print-out-paths"], cwd=project).split()[0]
         argv = [sys.executable, "tests/smoke.py", str(iso), "--ovmf", ovmf, "--qemu", f"{qemu}/bin/qemu-system-x86_64",
-                "--out", str(file.parent), "--result", str(file)]
-        started, done = time.time(), 0
-        with subprocess.Popen(argv + (["--quick"] if kind == "quick" else []), cwd=project, stdout=subprocess.PIPE,
-                              stderr=subprocess.STDOUT, text=True, errors="replace") as process:
-            for line in process.stdout:
-                print(line, end="", flush=True)
-                if line.startswith("["):
-                    done += 1
-                    tell(progress={"step": "test", "text": f"{done} checks done. Last: {line[7:60].split(':')[0].strip()}"})
-        if not file.is_file():
-            raise Failed("The boot test stopped before it had a result.")
-        result = json.loads(file.read_text())
+                "--out"]
+        done = 0
+
+        def start(out, part, *options):
+            nonlocal done
+            part.unlink(missing_ok=True)
+            with subprocess.Popen([*argv, str(out), "--result", str(part), *options], cwd=project, stdout=subprocess.PIPE,
+                                  stderr=subprocess.STDOUT, text=True, errors="replace") as process:
+                for line in process.stdout:
+                    print(line, end="", flush=True)
+                    if line.startswith("["):
+                        done += 1
+                        tell(progress={"step": "test", "text": f"{done} checks done. Last: {line[7:60].split(':')[0].strip()}"})
+            if not part.is_file():
+                raise Failed("The boot test stopped before it had a result.")
+            return json.loads(part.read_text())
+
+        whole = file.with_name("whole.json")
+        result = start(file.parent, whole, *(["--quick"] if kind == "quick" else []))
+        if kind == "full":  # then every other entry of the start menu has to start as well
+            for number, entry in enumerate(entries(project), 1):
+                print(f"== Start entry {number}: {entry['name']}", flush=True)
+                extra = start(file.parent / f"entry-{number}", file.with_name(f"entry-{number}.json"), "--quick", "--entry", str(number))
+                result["checks"] += [{**c, "name": f"{entry['name']}: {c['name']}"} for c in extra["checks"]]
+                result["passed"], result["failed"] = result["passed"] + extra["passed"], result["failed"] + extra["failed"]
+        write(file, json.dumps(result, indent=2))
     failed = [c["name"] for c in result["checks"] if not c["ok"]]
     if failed and not override:
         step("test", "failed", f"{len(failed)} of {len(result['checks'])} checks failed")
         tell(blocked=failed, screenshots=str(file.parent))
-        raise Failed("The boot test failed, so nothing was exported: " + "; ".join(failed[:5]) + ".", BLOCKED)
+        own = json.loads((project / "profile.json").read_text()).get("customModule")
+        raise Failed("The boot test failed, so nothing was exported: " + "; ".join(failed[:5]) + "."
+                     + (" Your own NixOS settings can be the reason. If they change this on purpose, export anyway." if own else ""), BLOCKED)
     note = f"{result['passed']} of {len(result['checks'])} checks passed"
     step("test", "done", note + (", exported anyway" if failed else ""))
     return {"run": True, "kind": "quick" if result["quick"] else "full", "firmware": result["firmware"],

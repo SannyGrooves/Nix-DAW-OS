@@ -48,6 +48,14 @@ for firmware in uefi bios; do
     --out "test-output/release-$firmware" --result "$part/tests/$firmware.json" ||
     stop "the ISO failed its $firmware test. Nothing was released; see test-output/release-$firmware."
 done
+entries=$(python3 -c 'import json; print(len(json.load(open("profile.json")).get("boot", {}).get("entries", [])))')
+for ((number = 1; number <= entries; number++)); do
+  for firmware in uefi bios; do
+    python3 tests/smoke.py "$iso" --ovmf "$ovmf" --qemu "$qemu/bin/qemu-system-x86_64" --firmware "$firmware" --entry "$number" --quick \
+      --out "test-output/release-$firmware-$number" --result "$part/tests/$firmware-entry-$number.json" ||
+      stop "entry $number of the start menu failed its $firmware test. Nothing was released; see test-output/release-$firmware-$number."
+  done
+done
 if [ "${SKIP_INSTALL_TEST:-}" != 1 ]; then
   echo "== Install it on a virtual disk"
   python3 tests/install_test.py "$iso" --ovmf "$ovmf" --qemu "$qemu/bin/qemu-system-x86_64" \

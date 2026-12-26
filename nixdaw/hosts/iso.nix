@@ -24,11 +24,25 @@ in
   isoImage.grubTheme = "${config.daw.branding.assets}/grub-theme";
   isoImage.efiSplashImage = "${config.daw.branding.assets}/grub-theme/background.png";
   isoImage.splashImage = "${config.daw.branding.assets}/isolinux.png";
+  isoImage.forceTextMode = profile.boot.textMenu;
+
+  # More entries in the start menu: this same system with another kernel or other parameters.
+  # The number keeps them in the order of the profile, because NixOS sorts them by name.
+  specialisation = lib.listToAttrs (
+    lib.imap1 (number: entry: {
+      name = "entry-${toString number}";
+      value.configuration = {
+        isoImage.configurationName = entry.name;
+        daw.kernel = lib.mkIf (entry ? kernel) entry.kernel;
+        boot.kernelParams = entry.parameters or [ ];
+      };
+    }) profile.boot.entries
+  );
   isoImage.syslinuxTheme = ''
     MENU TITLE ${profile.branding.name}
     MENU RESOLUTION 800 600
     MENU CLEAR
-    MENU ROWS 6
+    MENU ROWS ${toString (lib.max 6 (4 + builtins.length profile.boot.entries))}
     MENU VSHIFT 11
     MENU WIDTH 60
     MENU HSHIFT 19

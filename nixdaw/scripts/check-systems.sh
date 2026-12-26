@@ -171,6 +171,16 @@ own="p['customModule'] = 'custom.nix'; open(path.replace('profile.json', 'payloa
 try own iso "$own"
 try own-installed installed "$own"
 
+entries="p['boot'] = dict(textMenu=True, entries=[dict(name='Zen kernel', kernel='zen'), dict(name='Newest', kernel='latest'), dict(name='Safe graphics', parameters=['nomodeset'])])"
+try entries iso "$entries"
+try entries-zen iso "p['kernel'] = 'zen'; p['boot'] = dict(entries=[dict(name='Standard', kernel='default')])"
+if wanted entries; then
+  got=$("${nix[@]}" eval --raw "path:$work/entries#nixosConfigurations.iso.config" --apply 'c:
+    builtins.concatStringsSep "; " (map (s: "${s.configuration.isoImage.configurationName}=${if builtins.elem "nomodeset" s.configuration.boot.kernelParams then "nomodeset " else ""}${s.configuration.boot.kernelPackages.kernel.version} zfs=${if s.configuration.boot.supportedFilesystems.zfs then "1" else "0"}") (builtins.attrValues c.specialisation))')
+  [[ "$got" =~ ^"Zen kernel="[0-9.]+" zfs=0; Newest="[0-9.]+" zfs=0; Safe graphics=nomodeset "[0-9.]+" zfs=1"$ ]] || { echo "FAILED  entries: $got"; exit 1; }
+  echo "ok      entries: $got"
+fi
+
 # lib/profile.nix and tools/studio/rules.py each have a list of defaults. They must be the same.
 if wanted defaults; then
   echo '{}' >"$work/empty.json"

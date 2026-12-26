@@ -624,6 +624,19 @@ def load_profile(path=None):
     return merged
 
 
+def choose_entry(qmp, number, picture):
+    """Pick an entry of the start menu with the arrow keys. Any key stops the countdown, and "up" on the first
+    entry changes nothing, so "up" is pressed until the menu must be there: how long that takes is not known."""
+    for _ in range(100):
+        qmp.keys("up")
+        time.sleep(0.5)
+    for _ in range(number):
+        qmp.keys("down")
+        time.sleep(1)
+    qmp.screenshot(picture)
+    qmp.keys("ret")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("iso")
@@ -635,10 +648,17 @@ def main():
     ap.add_argument("--firmware", choices=("uefi", "bios"), default="uefi")
     ap.add_argument("--result", help="write the outcome of every check to this JSON file")
     ap.add_argument("--quick", action="store_true", help="only boot, desktop, sound and no failed services")
+    ap.add_argument("--entry", type=int, default=0, metavar="NUMBER",
+                    help="choose this one of the profile's boot.entries in the start menu, from 1")
     ap.add_argument("--keep", action="store_true", help="leave the VM running and print how to reach it")
     args = ap.parse_args()
 
     profile = load_profile(args.profile)
+    extra = profile["boot"]["entries"]
+    if not 0 <= args.entry <= len(extra):
+        ap.error(f"the profile has {len(extra)} extra entries")
+    entry = extra[args.entry - 1] if args.entry else {}
+    profile["kernel"] = entry.get("kernel", profile["kernel"])
     os.makedirs(args.out, exist_ok=True)
     tmp = tempfile.mkdtemp(prefix="nixdaw-test-")
     nvram = os.path.join(tmp, "vars.fd")
@@ -687,6 +707,8 @@ def main():
             time.sleep(0.2)
         serial = Serial(serial_path, os.path.join(args.out, "serial.log"))
         qmp = Qmp(qmp_path)
+        if entry:
+            choose_entry(qmp, args.entry, os.path.join(args.out, "menu.png"))
 
         serial.read_until(r"nixos@[\w-]+:", 300 * slow)
         check("boots to a login", True, f"{time.time() - started:.0f}s")
@@ -700,6 +722,13 @@ def main():
 
         status, out = sh("uname -r")
         check("kernel", status == 0 and ("-zen" in out) == (profile["kernel"] == "zen"), out.splitlines()[-1] if out else "")
+
+        if extra:
+            # Only the system of the first entry holds the others.
+            status, _ = sh("ls -A /run/current-system/specialisation | grep -q .")
+            _, out = sh("cat /proc/cmdline")
+            check(f"the chosen start entry runs: {entry.get('name', 'the first')}",
+                  (status == 0) == (not entry) and set(entry.get("parameters", [])) <= set(out.split()), out.strip()[-200:])
 
         status, out = sh("cat /proc/nixdaw")
         check("example module loaded", status == 0 and "release:" in out, " ".join(out.split()))
@@ -844,7 +873,7 @@ def main():
     failed = len(results) - passed
     if args.result:
         with open(args.result, "w") as f:
-            json.dump({"iso": os.path.basename(args.iso), "firmware": args.firmware, "quick": args.quick,
+            json.dump({"iso": os.path.basename(args.iso), "firmware": args.firmware, "quick": args.quick, "entry": entry.get("name"),
                        "kvm": kvm, "passed": passed, "failed": failed, "checks": results}, f, indent=2)
     print(f"{passed} passed, {failed} failed")
     return 0 if results and not failed else 1

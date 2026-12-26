@@ -179,6 +179,17 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(self.export("--replace"), 0)
         self.assertEqual((self.out / "demo-1.0-x86_64.iso").read_bytes(), b"an image")
 
+    def test_the_full_start_test_starts_every_entry_of_the_menu(self):
+        profile = json.loads((self.root / "profile.json").read_text())
+        profile["boot"] = {"entries": [{"name": "Zen", "kernel": "zen"}, {"name": "Safe", "parameters": ["nomodeset"]}]}
+        (self.root / "profile.json").write_text(json.dumps(profile))
+        self.assertEqual(self.export(), 0, self.text)
+        self.assertEqual((self.fake / "tested").read_text(), "xxx")
+        self.assertIn('"passed": 6', self.text)
+        # The same image again: the result of all of them is known.
+        self.assertEqual(self.export("--replace"), 0, self.text)
+        self.assertEqual((self.fake / "tested").read_text(), "xxx")
+
     def test_a_wrong_setting_is_explained(self):
         (self.fake / "bad-profile").touch()
         self.assertEqual(self.export(), 1)

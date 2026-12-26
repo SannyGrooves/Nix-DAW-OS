@@ -23,7 +23,7 @@ DEFAULTS = {
     "schema": 1,
     "name": "daw-os",
     "kernel": "default",
-    "boot": {"timeout": 10, "memtest": True, "splash": True, "splashTheme": "bgrt", "messages": False},
+    "boot": {"timeout": 10, "memtest": True, "splash": True, "splashTheme": "bgrt", "messages": False, "entries": [], "textMenu": False},
     "desktop": "plasma",  # a settings file without a desktop is from before there was a choice
     "fileManager": "rustyfiles",
     "twinDesk": False,
@@ -97,6 +97,30 @@ def names(pattern, message, most=200):
 
 
 PACKAGE = r"[A-Za-z0-9_][A-Za-z0-9_+.-]{0,79}"
+KERNELS = ("default", "latest", "zen", "realtime")
+
+
+def entries(value):
+    """More entries in the start menu of the ISO."""
+    if not isinstance(value, list) or len(value) > 6:
+        return "at most 6 entries"
+    for entry in value:
+        if not isinstance(entry, dict) or set(entry) - {"name", "kernel", "parameters"}:
+            return "each entry has a name, and a kernel or parameters"
+        name, words = entry.get("name"), entry.get("parameters", [])
+        if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 ._-]{0,31}", name):
+            return "each entry needs a name, of letters, digits, space . _ - only, at most 32"
+        if entry.get("kernel", "default") not in KERNELS:
+            return f"{name}: no such kernel"
+        if not isinstance(words, list) or len(words) > 10 or not all(isinstance(w, str) and re.fullmatch(r"[A-Za-z0-9._,:=-]{1,100}", w) for w in words):
+            return f"{name}: at most 10 parameters, of letters, digits and . _ , : = -"
+        if "kernel" not in entry and not words:
+            return f"{name}: choose a kernel, or give a parameter"
+    if len({entry["name"].lower() for entry in value}) != len(value):
+        return "two entries have the same name"
+    return None
+
+
 APP_NAME = r"[A-Za-z0-9][A-Za-z0-9 ._+-]{0,47}"
 APP_FILE = r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}\.[eE][xX][eE]"
 
@@ -188,6 +212,8 @@ RULES = {
     "boot.splash": switch,
     "boot.splashTheme": one_of("bgrt", "spinner"),
     "boot.messages": switch,
+    "boot.entries": entries,
+    "boot.textMenu": switch,
     "theme.macStyle": one_of("off", "whitesur", "tahoe"),
     "theme.mode": one_of("dark", "light"),
     "theme.accent": text(r"#[0-9A-Fa-f]{6}", "a colour such as #0078D4"),

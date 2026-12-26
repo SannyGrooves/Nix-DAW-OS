@@ -539,17 +539,17 @@ def check_more(sh, check, qmp, out_dir, slow, profile):
         check(name, all(w in out for w in wanted), " ".join(out.split())[-300:])
 
     def kwin(group, key):
-        return f"kreadconfig6 --file kwinrc --group {group} --key {key}"
+        return f"echo \"<$(kreadconfig6 --file kwinrc --group {group} --key {key})>\""
 
     desk, locale, windows = profile["desktopSettings"], profile["locale"], profile["windows"]
     if desk["nightLight"]:
-        holds("night light is on", "gsettings get org.gnome.settings-daemon.plugins.color night-light-enabled" if gnome else kwin("NightColor", "Active"), "true")
+        holds("night light is on", "dconf read /org/gnome/settings-daemon/plugins/color/night-light-enabled" if gnome else kwin("NightColor", "Active"), "true")
     if desk["windowButtons"] != "standard":
         left = desk["windowButtons"] == "left"
         if gnome:
             holds("the window buttons are as chosen", "gsettings get org.gnome.desktop.wm.preferences button-layout", "'close,minimize,maximize:'" if left else "':close'")
         else:
-            holds("the window buttons are as chosen", kwin("org.kde.kdecoration2", "ButtonsOnLeft" if left else "ButtonsOnRight"), "XIA" if left else "X")
+            holds("the window buttons are as chosen", kwin("org.kde.kdecoration2", "ButtonsOnLeft" if left else "ButtonsOnRight"), "<XIA>" if left else "<X>")
     if desk["screenScale"] and gnome:
         holds("the size of the screen is as chosen", "gdbus call --session --dest org.gnome.Mutter.DisplayConfig --object-path /org/gnome/Mutter/DisplayConfig "
               "--method org.gnome.Mutter.DisplayConfig.GetCurrentState | grep -oE \"\\(0, 0, [0-9.]+, uint32\"", f"0, 0, {desk['screenScale'] / 100},")
@@ -575,7 +575,10 @@ def check_more(sh, check, qmp, out_dir, slow, profile):
         holds("the special keys are set", "gsettings get org.gnome.desktop.input-sources xkb-options" if gnome else "cat /etc/xdg/kxkbrc", *locale["keyboardOptions"])
     if locale["inputMethod"]:
         engines = {"chinese": "libpinyin", "japanese": "mozc-on", "korean": "hangul"} if gnome else {"chinese": "pinyin", "japanese": "mozc", "korean": "hangul"}
-        command = "gsettings get org.gnome.desktop.input-sources sources; for i in $(seq 30); do ibus list-engine 2>/dev/null | grep -qE 'pinyin|mozc|hangul' && break; sleep 2; done; ibus list-engine" \
+        if gnome:
+            holds("the input methods are in the list of keyboards", "gsettings get org.gnome.desktop.input-sources sources", *(f"'{engines[language]}'" for language in locale["inputMethod"]))
+        # IBus itself has to know them, or choosing one does nothing.
+        command = "export WAYLAND_DISPLAY=wayland-0; for i in $(seq 30); do ibus list-engine 2>/dev/null | grep -qE 'pinyin|mozc|hangul' && break; sleep 2; done; ibus list-engine 2>&1 | grep -E 'IBus|pinyin|mozc|hangul'" \
             if gnome else "for i in $(seq 30); do pgrep fcitx5 >/dev/null && break; sleep 2; done; pgrep -a fcitx5; cat /etc/xdg/fcitx5/profile"
         holds("typing with an input method", command, *(engines[language] for language in locale["inputMethod"]), *([] if gnome else ["bin/fcitx5"]), seconds=200)
     if profile["extras"]["printing"]:
@@ -593,13 +596,19 @@ def check_more(sh, check, qmp, out_dir, slow, profile):
     if not windows["asio"]:
         check("there is no ASIO driver", sh("command -v wineasio-settings")[0] != 0)
     if windows["scale"] != 100:
-        quiet = "export WINEDEBUG=-all WINEDLLOVERRIDES=mscoree,mshtml=; "
-        _, out = sh(quiet + "nixdaw-wine reg query 'HKCU\\Control Panel\\Desktop' /v LogPixels", 900)
-        check(f"Windows programs are {windows['scale']} percent", f"0x{96 * windows['scale'] // 100:x}" in out, " ".join(out.split())[-120:])
-        sh("systemd-run --user --collect --unit=scaled --setenv=WINEDEBUG=-all --setenv=WINEDLLOVERRIDES=mscoree,mshtml= /run/current-system/sw/bin/nixdaw-wine winecfg", 60)
-        time.sleep(30 * slow)
+        # The very first program in a new Wine folder, and its real size: the registry alone says too little.
+        run = "systemd-run --user --collect -q"
+        sh(f"{run} --unit=scaled --setenv=WINEPREFIX=/home/nixos/scaled --setenv=WINEDEBUG=-all --setenv=WINEDLLOVERRIDES=mscoree,mshtml= /run/current-system/sw/bin/nixdaw-wine winecfg", 60)
+        # Not by its title: GNOME's frame around the window has the same one.
+        xprop = f"{run} --pipe --wait /run/current-system/sw/bin/xprop"
+        size = (f"for w in $({xprop} -root _NET_CLIENT_LIST 2>/dev/null | grep -o '0x[0-9a-f]*'); do {xprop} -id $w WM_CLASS WM_NORMAL_HINTS 2>/dev/null; done"
+                " | grep -A9 winecfg.exe | grep 'minimum size'")
+        _, out = sh(f"for i in $(seq 100); do {size} && break; sleep 5; done", 200)
+        width = re.search(r"minimum size: (\d+)", out)
+        check(f"Windows programs are {windows['scale']} percent", width and abs(int(width[1]) / 406 - windows["scale"] / 100) < 0.1, out.strip())
+        time.sleep(5 * slow)
         qmp.screenshot(os.path.join(out_dir, "windows-scale.png"))
-        sh("systemctl --user stop scaled", 60)
+        sh("systemctl --user stop scaled; WINEPREFIX=/home/nixos/scaled wineserver -k; sleep 3; rm -rf /home/nixos/scaled", 60)
 
 
 def check_choices(sh, check, profile):

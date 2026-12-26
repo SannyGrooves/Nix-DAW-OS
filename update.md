@@ -15,7 +15,8 @@ Change this table in the same commit as the work.
 | [2](#phase-2-your-own-nixos-settings-and-profiles) | A field for your own NixOS settings, and several profiles | 1.9.0 | M | 0 | **done** in an emulator |
 | [3](#phase-3-several-start-entries-on-one-iso) | Several start entries on one ISO | 1.10.0 | M | 1 | **done** in an emulator |
 | [4](#phase-4-sound-card-and-music-software) | Settings for your sound card, music software in bundles | 1.11.0 | L | 1 | **done** in an emulator, not yet with a real card |
-| [5](#phase-5-windows-programs-and-desktop) | Larger Windows programs, more desktop and language choices | 1.12.0 | L | 1 | open |
+| [5](#phase-5-windows-programs-and-desktop) | Larger Windows programs, more desktop and language choices | 1.12.0 | L | 1 | **done** in an emulator, XFCE moved to 5b |
+| [5b](#phase-5b-xfce) | XFCE, a light desktop for older computers | – | M | 5 | open |
 | [6](#phase-6-graphics-and-devices) | NVIDIA, laptops, extra devices, a cache of your own | 1.13.0 | L | 3 | open |
 | [7](#phase-7-installer) | Installer: encryption, swap, snapshots, answers in a file, Secure Boot | 1.14.0 | L | 1 | open |
 | [8](#phase-8-next-to-windows) | Installing next to Windows | 1.15.0 | L | 7 | open |
@@ -280,6 +281,7 @@ Also: the system check `rtcqs`, and access for the group `audio` to the processo
 
 - `xfce` was moved to a phase of its own, as allowed above: [phase 5b](#phase-5b-xfce).
 - Still open: `dotnet48` and `gdiplus` in `windows.parts`. They come from Microsoft's website, which could not be reached where this was built, so they could not be tested. Test them with `PARTS="dotnet48 gdiplus" scripts/test-first-start.sh`. `nixdaw-winetricks` switches off `mscoree`, which `dotnet48` needs.
+- After setting the size, Wine has to stop once. What it had already started keeps the old size, so without that the very first Windows program came up small, although the registry said 200 percent. The start test therefore measures the window of the first program in a new Wine folder.
 - GNOME takes only whole steps as its standard screen size, so `screenScale` is 100 or 200. KDE Plasma keeps a size for each screen and has no standard, so the setting is for GNOME only.
 - GNOME already has the fonts for Chinese, Japanese and Korean.
 - A wrong name in `defaultApps` would do nothing without a word. The build now stops and says so.

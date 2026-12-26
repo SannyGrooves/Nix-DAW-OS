@@ -86,6 +86,9 @@ let
       if [ -d "$prefix/drive_c" ] && [ "$(cat "$scale" 2>/dev/null)" != ${dpi} ]; then
         if ${wine}/bin/wine reg add 'HKCU\Control Panel\Desktop' /v LogPixels /t REG_DWORD /d ${dpi} /f >/dev/null; then
           echo ${dpi} > "$scale"
+          # What Wine started for that still draws at the old size, so let it stop first. A program that
+          # was already open keeps it running: then the new size comes at the next start.
+          timeout 60 ${wine}/bin/wineserver -w || true
         fi
       fi
     ''

@@ -35,7 +35,7 @@ if ! $everything; then
   keep="$target-settings"
   [ ! -e "$keep" ] || keep="$keep-$(date +%Y%m%d-%H%M%S)"
   mkdir -p "$keep"
-  for item in profile.json flake.lock payload branding .studio/history dist; do
+  for item in profile.json flake.lock payload branding profiles .studio/history dist; do
     if [ -e "$going/$item" ]; then
       mkdir -p "$keep/$(dirname "$item")"
       mv "$going/$item" "$keep/$item"

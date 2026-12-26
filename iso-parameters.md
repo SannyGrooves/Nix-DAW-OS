@@ -2,7 +2,7 @@
 
 What can be set when building a NixOS or Linux ISO, what each setting gives you, and which ones are worth adding to the ISO DAW Builder.
 
-Written 26 December 2026 for ISO DAW Builder 1.7.1 and the NixOS release that this project pins (26.11, `1fbe61b5b277`). NixOS has 26,323 options in that release. This file lists the ones that matter for an image. All of them can be searched at <https://search.nixos.org/options>.
+Written 26 December 2026 for ISO DAW Builder 1.7.1 (column "Now": 1.11.0) and the NixOS release that this project pins (26.11, `1fbe61b5b277`). NixOS has 26,323 options in that release. This file lists the ones that matter for an image. All of them can be searched at <https://search.nixos.org/options>.
 
 ## The short version
 
@@ -12,12 +12,12 @@ The builder already covers branding, desktop, theme, audio basics, Windows progr
 
 | # | Feature | Why |
 |---|---|---|
-| 1 | **Several start entries on one ISO**: standard, realtime kernel, safe graphics | NixOS builds this in (`specialisation`). One stick can then start on difficult computers and compare kernels |
-| 2 | **A field for your own NixOS settings** | Puts every NixOS option within reach, without waiting for a page in the builder ([section 15](#15-testing-records-and-maintenance)) |
-| 3 | **Zen kernel** as a fourth kernel | Full preemption and a 1000 Hz timer, ready built, so nothing to compile |
+| 1 | **Several start entries on one ISO**: standard, realtime kernel, safe graphics. *Done in 1.10.0* | NixOS builds this in (`specialisation`). One stick can then start on difficult computers and compare kernels |
+| 2 | **A field for your own NixOS settings**. *Done in 1.9.0* | Puts every NixOS option within reach, without waiting for a page in the builder ([section 15](#15-testing-records-and-maintenance)) |
+| 3 | **Zen kernel** as a fourth kernel. *Done in 1.8.0* | Full preemption and a 1000 Hz timer, ready built, so nothing to compile |
 | 4 | **Sound-card settings**: headroom, period size, no suspend, Pro Audio | Fixes crackles and wake-up clicks for one card without touching the rest |
 | 5 | **Graphics driver choice**, with NVIDIA | NVIDIA's own driver is not in the image now |
-| 6 | **Smaller image** switches: manuals, ZFS, installer tools | The ISO is 4.0 GiB; just under 4 GiB would fit on a FAT32 drive as a file |
+| 6 | **Smaller image** switches: manuals, ZFS, installer tools. *Done in 1.8.0* | Measured: together they save only about 85 MB. The large parts are firmware, Wine and graphics |
 | 7 | **Installer choices**: encryption, file system, swap, boot loader | The installer always makes one unencrypted Btrfs disk now |
 
 **Do not build on these.** Older guides still name them, but they are gone or do not work in this release:
@@ -45,7 +45,7 @@ The builder already covers branding, desktop, theme, audio basics, Windows progr
 | `image.baseName` | text | Name of the ISO file | yes | – |
 | `isoImage.volumeID` | up to 32 characters | Label of the stick. The start-up looks for the disc **by this label**, so two sticks with the same label in one computer can mix up | yes | – |
 | `isoImage.edition` | text, **empty** | Edition in the default name and label | fixed | – |
-| `isoImage.squashfsCompression` | `zstd`, `xz`, `gzip`, `lz4` with a level, or `null`. **`zstd` level 19** | File size against build time and start speed | yes, 2 choices | **2** `iso.compression`: add `balanced`, `none` |
+| `isoImage.squashfsCompression` | `zstd`, `xz`, `gzip`, `lz4` with a level, or `null`. **`zstd` level 19** | File size against build time and start speed | yes, 4 choices (1.8.0) | – ; `iso.compression` |
 | `isoImage.compressImage` | true, **false** | Packs the whole ISO again as `.iso.zst`. It must be unpacked before use, and gains little | no | – |
 | `isoImage.makeEfiBootable` | true, false | Starts on UEFI computers | fixed: on | – |
 | `isoImage.makeBiosBootable` | **true** on x86 | Starts on old BIOS computers | fixed: on | **3** `iso.bios` |
@@ -53,7 +53,7 @@ The builder already covers branding, desktop, theme, audio basics, Windows progr
 | `isoImage.contents` | list of files | Plain files on the stick, readable in Windows: a read-me, licences, a manual | no | **2** `iso.files` |
 | `isoImage.storeContents` | list of packages | Packages carried along but not installed, for installing without internet | no | **2** `iso.offlinePackages` |
 | `isoImage.includeSystemBuildDependencies` | true, **false** | All sources and build tools, to rebuild everything offline. Makes the image very much larger | no | **3** `iso.fullOffline` |
-| `system.nixos.variantName`, `system.nixos.variant_id` | text | Edition name in the system information, such as "Studio" | no | **2** `branding.edition` |
+| `system.nixos.variantName`, `system.nixos.variant_id` | text | Edition name in the system information, such as "Studio" | yes (1.8.0) | – ; `branding.edition` |
 | `system.nixos.distroName`, `system.nixos.label` | text | Name and version in the menu and system files | yes | – |
 
 "Application ID" and "publisher" inside the ISO are always `nixos`: they are written into the NixOS build script. Changing them needs a changed copy of that script.
@@ -74,28 +74,28 @@ Measured for this file: 515 MiB of programs (the LSP plug-ins with everything th
 | `zstd -Xcompression-level 19` | 44.1 s | 166 MiB | 1.0 s | the builder's `release` |
 | `xz -Xdict-size 100%` | 42.7 s | 157 MiB | 6.6 s | smallest, but starts programs slowly |
 
-A sample shows the proportions, not the exact figures of your ISO. They do fit: `fast` is 12% larger than `release` here, and the real ISOs are 4.5 and 4.0 GiB. So `balanced` should give about 4.3 GiB, and pack about ten times faster than `release`. Unpacking matters as well: it happens every time a program starts from the stick.
+A sample shows the proportions, not the exact figures of your ISO. They do fit: `fast` is 12% larger than `release` here, and the real ISOs are 4.5 and 4.0 GiB. So `balanced` was expected to give an ISO between those two. Measured on real ISOs of builder 1.8.0 it is 4.63 GiB, against 4.86 GiB for `fast`. The sample packs about ten times faster than `release`. Unpacking matters as well: it happens every time a program starts from the stick.
 
 ## 2. Boot menu and start-up
 
 | Setting | Values | What it gives you | Now | Add? |
 |---|---|---|---|---|
-| `specialisation.<name>.configuration` | any settings | **An extra entry in the ISO's menu**, with its own kernel, settings or desktop. Shared files are stored once; another kernel adds its modules and start-up files | no | **1** `boot.entries` |
+| `specialisation.<name>.configuration` | any settings | **An extra entry in the ISO's menu**, with its own kernel, settings or desktop. Shared files are stored once; another kernel adds its modules and start-up files | yes (1.10.0) | – ; `boot.entries` |
 | `isoImage.configurationName` | text | Name of each of those entries | no | **1** with the above |
 | `isoImage.showConfiguration` | **true**, false | Hides an entry | no | – |
-| `isoImage.prependToMenuLabel` | text | Text before the name, such as "Start " | no | **2** `branding.menuPrefix` |
+| `isoImage.prependToMenuLabel` | text | Text before the name, such as "Start " | yes (1.8.0) | – ; `branding.menuPrefix` |
 | `isoImage.appendToMenuLabel` | text | Text after the name | yes | – |
-| `boot.loader.timeout` | seconds, or `null` to wait; the ISO uses **10** | How long the menu waits. Use 1 or more: the BIOS menu reads 0 as "wait for ever" | no | **1** `boot.timeout` |
+| `boot.loader.timeout` | seconds, or `null` to wait; the ISO uses **10** | How long the menu waits. Use 1 or more: the BIOS menu reads 0 as "wait for ever" | yes (1.8.0) | – ; `boot.timeout` |
 | `isoImage.grubTheme` | theme folder or `null` | Look of the UEFI menu | yes, from branding | – |
 | `isoImage.efiSplashImage` | picture | UEFI menu background without a theme | yes, from branding | – |
 | `isoImage.splashImage` | picture | BIOS menu background | yes, from branding | – |
 | `isoImage.syslinuxTheme` | text | Colours and place of the BIOS menu | fixed, uses your accent | – |
-| `isoImage.forceTextMode` | true, **false** | Text menu, for computers with a broken graphic menu. Pressing `t` does the same once | no | **3** `boot.textMenu` |
-| `boot.loader.grub.memtest86.enable` | true, false | Memory test in the menu | fixed: on | **2** `boot.memtest` |
-| `boot.plymouth.enable` | true, **false** | Start-up picture in place of text | fixed: on | **2** `boot.splash` |
-| `boot.plymouth.theme`, `boot.plymouth.themePackages` | **`bgrt`**, `spinner` and others; more in the package `adi1090x-plymouth-themes` | Start-up animation | fixed: `bgrt` | **2** `boot.splashTheme` |
+| `isoImage.forceTextMode` | true, **false** | Text menu, for computers with a broken graphic menu. Pressing `t` does the same once | yes (1.10.0) | – ; `boot.textMenu` |
+| `boot.loader.grub.memtest86.enable` | true, false | Memory test in the menu | yes (1.8.0) | – ; `boot.memtest` |
+| `boot.plymouth.enable` | true, **false** | Start-up picture in place of text | yes (1.8.0) | – ; `boot.splash` |
+| `boot.plymouth.theme`, `boot.plymouth.themePackages` | **`bgrt`**, `spinner` and others; more in the package `adi1090x-plymouth-themes` | Start-up animation | yes (1.8.0) | – ; `boot.splashTheme` |
 | `boot.plymouth.logo` | PNG | Logo on the start-up picture | yes, from branding | – |
-| `boot.consoleLogLevel`, `quiet` | 0 to 7, **4** | Fewer or more messages while starting | partly | **2** `boot.messages` |
+| `boot.consoleLogLevel`, `quiet` | 0 to 7, **4** | Fewer or more messages while starting | yes (1.8.0) | – ; `boot.messages` |
 | `boot.initrd.compressor` | **`zstd`**, `lz4`, `xz` and others | Size and speed of the start-up file | no | – |
 
 ### Already in the menu under "Options"
@@ -124,7 +124,7 @@ Versions are those in the pinned release. "Ready" means that the cache of NixOS 
 | `linuxPackages` | 6.18.70, long support | yes | 1000 Hz, `lazy`; DAW-OS sets `full` | Everyone | yes, `default` |
 | `linuxPackages_latest` | 7.3.10 | yes | as above | Very new hardware | yes, `latest` |
 | the same with `PREEMPT_RT` | 6.18.70 | no, compiles for a long time | fully preemptible | Lowest worst-case delay. No Intel `i915` graphics | yes, `realtime` |
-| `linuxPackages_zen` | 7.3.10 | yes | 1000 Hz, `full` | Desktop and audio | **1** `zen` |
+| `linuxPackages_zen` | 7.3.10 | yes | 1000 Hz, `full` | Desktop and audio | yes, `zen` (1.8.0) |
 | `linuxPackages_xanmod` | 6.18.69 | yes | **250 Hz**, `lazy` | Games and throughput. For audio a step back from the default | – |
 | `linuxPackages_xanmod_latest` | 7.3.10 | yes | **250 Hz**, `lazy` | as above | – |
 | `linuxPackages_6_12` | 6.12.123 | yes | 1000 Hz, `voluntary`; DAW-OS sets `full` | When a new kernel breaks a device | **3** |
@@ -208,7 +208,7 @@ Good material for a "safe mode" entry:
 | `boot.tmp.useTmpfs`, `boot.tmp.tmpfsSize` | **false**, **50%** | Temporary files in memory | no | **3** |
 | `hardware.block.defaultScheduler`, `hardware.block.defaultSchedulerRotational` | `none`, `kyber`, `mq-deadline`, `bfq` | Order of disk work. `bfq` can keep a hard disk responsive while a DAW streams samples | no | **2** `storage.scheduler` |
 | `services.fstrim.enable` | **true** | Keeps SSDs fast | default | – |
-| `boot.supportedFilesystems` | `ext4`, `btrfs`, `xfs`, `ntfs`, `exfat`, `zfs`, `apfs` and others | Disks the live system can read. **Removing ZFS makes the image smaller and frees newer kernels** | fixed | **1** `storage.filesystems` |
+| `boot.supportedFilesystems` | `ext4`, `btrfs`, `xfs`, `ntfs`, `exfat`, `zfs`, `apfs` and others | Disks the live system can read. Removing ZFS saves little space | yes (1.8.0) | – ; `storage.filesystems` |
 | `boot.swraid.enable` | true, false | Linux software RAID | on, from the installer base | – |
 | `services.earlyoom.enable`, `systemd.oomd.enable` | **false**, **true** | Ends a program before memory runs out | fixed: `oomd` | – |
 
@@ -247,37 +247,37 @@ These go in `services.pipewire.extraConfig.pipewire`:
 | Property | Values | What it does | Now | Add? |
 |---|---|---|---|---|
 | `default.clock.rate` | 44100 to 192000 | Sample rate | yes, `audio.rate` | – |
-| `default.clock.allowed-rates` | list | Rates it may switch to without converting | fixed: six rates | **2** `audio.allowedRates` |
+| `default.clock.allowed-rates` | list | Rates it may switch to without converting | yes (1.11.0) | – ; `audio.allowedRates` |
 | `default.clock.quantum` | frames | Normal buffer. 128 at 48 kHz is 2.7 ms | yes, `audio.quantum` | – |
-| `default.clock.min-quantum`, `default.clock.max-quantum` | frames | Limits for programs that ask for another buffer | fixed: 32 and 2048 | **1** `audio.minQuantum`, `audio.maxQuantum` |
+| `default.clock.min-quantum`, `default.clock.max-quantum` | frames | Limits for programs that ask for another buffer | yes (1.8.0) | – ; `audio.minQuantum`, `audio.maxQuantum` |
 
 And next to it:
 
 | Setting | What it does | Now | Add? |
 |---|---|---|---|
-| `services.pipewire.extraConfig.pipewire` with `context.modules` | Virtual cables, noise removal, an equaliser for your room, 7.1 on headphones, sound over the network | no | **2** `audio.modules` |
+| `services.pipewire.extraConfig.pipewire` with `context.modules` | Virtual cables, noise removal, an equaliser for your room, 7.1 on headphones, sound over the network | yes (1.11.0) | – ; `audio.modules` |
 | `services.pipewire.extraConfig.pipewire-pulse` | Buffers of ordinary desktop programs | no | **3** |
-| `services.pipewire.extraConfig.client` with `resample.quality` | 0 to 14, **4**. Higher is cleaner and costs more processor time | no | **2** `audio.resampleQuality` |
-| `services.pipewire.jack.enable` | JACK programs reach PipeWire without the `pw-jack` command. **Deprecated**: it affects every program. Menu entries that start with `pw-jack` do the same safely | no | **1** `audio.jackByDefault`, through menu entries |
+| `services.pipewire.extraConfig.client` with `resample.quality` | 0 to 14, **4**. Higher is cleaner and costs more processor time | yes (1.11.0) | – ; `audio.resampleQuality` |
+| `services.pipewire.jack.enable` | JACK programs reach PipeWire without the `pw-jack` command. **Deprecated**: it affects every program. Menu entries that start with `pw-jack` do the same safely | through menu entries (1.11.0) | – ; `audio.jackByDefault` |
 | `services.pipewire.raopOpenFirewall` | AirPlay speakers | no | **3** |
 | `security.rtkit.enable` | Realtime priority for PipeWire | fixed: on | – |
 | `security.pam.loginLimits` | Realtime priority and locked memory for the group `audio` | fixed: 95, unlimited | – |
 
 ### Per sound card
 
-These are rules in `services.pipewire.wireplumber.extraConfig`. The builder could offer them as "My sound card":
+These are rules in `services.pipewire.wireplumber.extraConfig`. The builder offers them as "My sound card", on the page Audio:
 
 | Property | Default | What it does | Add? |
 |---|---|---|---|
-| `api.alsa.headroom` | 0 | Extra room in the buffer. Raise it when a card crackles | **1** `audio.card.headroom` |
-| `api.alsa.period-size` | 0 (automatic) | Block size of the card | **1** `audio.card.periodSize` |
-| `api.alsa.period-num` | 0 (as many as possible) | Number of blocks | **2** |
-| `api.alsa.disable-tsched` | false | Follow the card's interrupts, not a timer | **2** `audio.card.irqMode` |
-| `api.alsa.disable-batch` | false | Can lower the delay of USB cards | **2** |
-| `session.suspend-timeout-seconds` | 3 | 0: the card never sleeps, so no click or lost first note | **1** `audio.card.neverSleep` |
-| `audio.rate`, `audio.format` | automatic | Fix one card to one rate or format | **2** |
-| `device.profile` = `pro-audio` | off | All inputs and outputs as they are, without mixing | **1** `audio.card.proAudio` |
-| `node.description` | from the card | A readable name | **2** |
+| `api.alsa.headroom` | 0 | Extra room in the buffer. Raise it when a card crackles | yes (1.11.0); `soundCard.headroom` |
+| `api.alsa.period-size` | 0 (automatic) | Block size of the card | yes (1.11.0); `soundCard.periodSize` |
+| `api.alsa.period-num` | 0 (as many as possible) | Number of blocks | yes (1.11.0); `soundCard.periods` |
+| `api.alsa.disable-tsched` | false | Follow the card's interrupts, not a timer | yes (1.11.0); `soundCard.irqMode` |
+| `api.alsa.disable-batch` | false | Can lower the delay of USB cards | yes (1.11.0); `soundCard.disableBatch` |
+| `session.suspend-timeout-seconds` | 3 | 0: the card never sleeps, so no click or lost first note | yes (1.11.0); `soundCard.neverSleep` |
+| `audio.rate`, `audio.format` | automatic | Fix one card to one rate or format | yes (1.11.0); `soundCard.rate`, `soundCard.format` |
+| `device.profile` = `pro-audio` | off | All inputs and outputs as they are, without mixing | yes (1.11.0); `soundCard.proAudio` |
+| `node.description` | from the card | A readable name | yes (1.11.0); `soundCard.name` |
 
 ### Drivers and older cards
 
@@ -286,10 +286,10 @@ These are rules in `services.pipewire.wireplumber.extraConfig`. The builder coul
 | `snd_hda_intel` `power_save=` | seconds, 0 is off | No sleeping of built-in sound | fixed with `maximum` | – |
 | `snd_hda_intel` `model=` | from the kernel's list | Built-in sound without headphones or microphone | no | **3** |
 | `snd_hda_intel` `enable_msi=`, `position_fix=`, `bdl_pos_adj=` | numbers | Crackles on old chips | no | **3** |
-| `snd_usb_audio` `implicit_fb=1` | 0, 1 | USB interfaces that crackle or drift because of their clock | no | **2** `audio.usb.implicitFeedback` |
+| `snd_usb_audio` `implicit_fb=1` | 0, 1 | USB interfaces that crackle or drift because of their clock | yes (1.11.0) | – ; `soundCard.implicitFeedback` |
 | `snd_usb_audio` `quirk_flags=`, `device_setup=` | numbers | Corrections for one USB device | no | **3** |
 | `snd_usb_audio` `lowlatency=` | **1** | Already on in the kernel | default | – |
-| `hardware.alsa.cardAliases` | names | Fixed order and names of cards | no | **2** `audio.card.name` |
+| `hardware.alsa.cardAliases` | names | Fixed order and names of cards | a name, in PipeWire (1.11.0) | – ; `soundCard.name` |
 | `hardware.alsa.enablePersistence` | true, false | Keeps mixer levels | fixed: on | – |
 | `hardware.alsa.config` | text | Your own `asound.conf` | no | **3** |
 
@@ -297,11 +297,11 @@ These are rules in `services.pipewire.wireplumber.extraConfig`. The builder coul
 
 | Setting | What it does | Now | Add? |
 |---|---|---|---|
-| `services.jack.jackd.enable`, `services.jack.jackd.extraOptions` | A JACK server that owns one card | yes, `audio.server` | **2** periods `-n`, now fixed at 2 |
-| `services.jack.loopback.enable` | Desktop sound beside JACK, through a loopback | no | **2** `audio.jackDesktopSound` |
-| packages `sonobus`, `jacktrip`, `jamulus` | Playing together over the internet | through `packages` | **2** as a tick list |
+| `services.jack.jackd.enable`, `services.jack.jackd.extraOptions` | A JACK server that owns one card | yes (1.11.0) | – ; `audio.jackPeriods` |
+| `services.jack.loopback.enable` | Desktop sound beside JACK, through a loopback | yes (1.11.0) | – ; `audio.jackDesktopSound` |
+| packages `sonobus`, `jacktrip`, `jamulus` | Playing together over the internet | yes (1.11.0) | – ; the choice "Playing together" |
 
-[musnix](https://github.com/musnix/musnix) is a well-known NixOS module for the same purpose. DAW-OS already does most of what it does: governor, swappiness, limits, plug-in folders, realtime kernel. What it has on top is `rtirq`, `rtcqs` (a system check), `das_watchdog`, and access for the audio group to `/dev/cpu_dma_latency`, `rtc0` and `hpet`. `rtcqs` and that access are worth taking over.
+[musnix](https://github.com/musnix/musnix) is a well-known NixOS module for the same purpose. DAW-OS already does most of what it does: governor, swappiness, limits, plug-in folders, realtime kernel. What it has on top is `rtirq`, `rtcqs` (a system check), `das_watchdog`, and access for the audio group to `/dev/cpu_dma_latency`, `rtc0` and `hpet`. `rtcqs` and the access to `cpu_dma_latency` are in since 1.11.0: `audio.systemCheck`.
 
 ## 7. Music software
 
@@ -323,7 +323,7 @@ All are in the pinned release. "Size" is the program with everything it needs, u
 | DJ | `mixxx`, `giada` | search |
 | Video and pictures | `obs-studio` (2059), `kdePackages.kdenlive` (2882), `blender` (4942), `gimp` (1891) | search |
 
-**Add, priority 1:** ready-made bundles in the builder, such as "Recording", "Electronic", "Guitar", "Live coding" and "DJ", with the size shown before you tick them.
+**Since 1.11.0** the builder has ready-made choices, with their size: Recording, Electronic, Guitar, Live coding, DJ and Playing together.
 
 ## 8. Windows programs
 
@@ -358,14 +358,14 @@ All are in the pinned release. "Size" is the program with everything it needs, u
 | `xdg.mime.defaultApplications` | program per file type | What opens a WAV, MP3 or MIDI file | file manager only | **2** `defaultApps` |
 | `services.orca.enable`, `services.speechd.enable` | true, **false** | Screen reader and speech | on, with GNOME | – |
 | `programs.firefox.policies`, `programs.firefox.languagePacks` | many | Start page, extensions, no telemetry, browser language | no | **2** `browser` |
-| `services.flatpak.enable`, `programs.appimage.enable`, `programs.appimage.binfmt` | true, **false** | Programs from Flathub, and AppImage files that start with a click | no | **1** `extras.flatpak`, `extras.appimage` |
+| `services.flatpak.enable`, `programs.appimage.enable`, `programs.appimage.binfmt` | true, **false** | Programs from Flathub, and AppImage files that start with a click | yes (1.8.0) | – ; `extras.flatpak`, `extras.appimage` |
 
 ## 10. Language, user and network
 
 | Setting | Values | What it does | Now | Add? |
 |---|---|---|---|---|
 | `time.timeZone`, `i18n.defaultLocale`, `services.xserver.xkb.layout` | | Time zone, language, keyboard | yes, `locale.*` | – |
-| `i18n.extraLocaleSettings` | per kind | English menus with Dutch dates and A4 paper | no | **1** `locale.formats` |
+| `i18n.extraLocaleSettings` | per kind | English menus with Dutch dates and A4 paper | yes (1.8.0) | – ; `locale.formats` |
 | `i18n.extraLocales` | list, or `"all"` | More languages to choose after the start | no | **2** `locale.more` |
 | `services.xserver.xkb.options` | such as `caps:escape`, `compose:ralt` | Special keys | no | **2** `locale.keyboardOptions` |
 | `i18n.inputMethod.enable`, `i18n.inputMethod.type` | `ibus`, `fcitx5` | Typing Chinese, Japanese and Korean | no | **2** `locale.inputMethod` |
@@ -426,9 +426,9 @@ The live system forgets everything when it stops. NixOS has no switch for this, 
 
 | Setting | Effect | Now | Add? |
 |---|---|---|---|
-| `documentation.enable`, `documentation.nixos.enable`, `documentation.man.enable` | Leaves out manuals. The installer base forces the first two on, so they need `lib.mkForce false` | on | **1** `iso.manuals` |
-| `boot.supportedFilesystems.zfs = false` | Leaves out ZFS | on with the default kernel | **1** `storage.filesystems` |
-| `environment.defaultPackages` | GParted, Firefox, Vim, graphics test programs | on, from the installer base | **2** `iso.rescueTools` |
+| `documentation.enable`, `documentation.nixos.enable`, `documentation.man.enable` | Leaves out manuals. The installer base forces the first two on, so they need `lib.mkForce false`. GNOME and KDE link the manuals of programs all the same, so `/share/man` has to be removed as well | yes (1.8.0) | – ; `iso.manuals` |
+| `boot.supportedFilesystems.zfs = false` | Leaves out ZFS | yes (1.8.0) | – ; `storage.filesystems` |
+| `environment.defaultPackages` | GParted, Firefox, Vim, graphics test programs | yes (1.8.0) | – ; `iso.rescueTools` |
 | `services.speechd.enable`, `fonts.enableDefaultPackages`, `xdg.sounds.enable` | Small savings | default | **3** |
 | `hardware.enableRedistributableFirmware = false` | A large saving, but Wi-Fi, graphics and sound fail on many computers | on | – |
 | `system.forbiddenDependenciesRegexes` | Stops the build when something unwanted gets in | no | **2** check in the builder |
@@ -468,8 +468,8 @@ These build from a normal system, not from the live one: `hosts/iso.nix` cannot 
 | What changed since the last ISO | `nix store diff-closures`, `nvd` | on update | – |
 | Signature | SSH key; `minisign` or `cosign` are others | in releases | – |
 | Forced checks | `assertions`, as in `lib/profile.nix` | yes | – |
-| Several profiles side by side | One `profile.json` per edition | no | **1** `profiles/<name>.json` |
-| Your own NixOS module | A file `custom.nix` that is read last | no | **1** `customModule`: every option of NixOS without waiting for the builder |
+| Several profiles side by side | One `profile.json` per edition | yes (1.9.0) | – ; `profiles/<name>.json` |
+| Your own NixOS module | A file `payload/custom.nix`: every option of NixOS without waiting for the builder | yes (1.9.0) | – ; `customModule` |
 
 The last one matters most for experts: with one text field in the builder, all 26,323 options are within reach, and the builder needs a page only for the common ones.
 

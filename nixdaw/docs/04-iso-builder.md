@@ -62,7 +62,14 @@ A flake inside a git repository **only sees files that git tracks**. After addin
 |---|---|---|
 | `schema` | `1` | must be `1` |
 | `name` | `"daw-os"` | up to 16 of `A-Z a-z 0-9 . _ -`; used as host name and ISO name |
-| `kernel` | `"default"` | `default` (6.18 LTS), `latest` (7.3), `realtime` (6.18 + PREEMPT_RT, compiled locally) |
+| `kernel` | `"default"` | `default` (6.18 LTS), `latest` (7.3), `zen` (7.3, made for desktop and audio, ready built), `realtime` (6.18 + PREEMPT_RT, compiled locally) |
+| `boot.timeout` | `10` | seconds that the ISO's start menu waits, 1 to 60 |
+| `boot.memtest` | `true` | a memory test in that menu |
+| `boot.splash`, `boot.splashTheme` | `true`, `"bgrt"` | a picture while starting: `bgrt` or `spinner`. `false`: text |
+| `boot.messages` | `false` | `true` shows everything the kernel says while starting |
+| `boot.entries` | `[]` | up to 6 more entries in the start menu of the ISO. [More](#more-entries-in-the-start-menu) |
+| `boot.textMenu` | `false` | a start menu without pictures, for computers that show it wrongly. Only for UEFI |
+| `branding.menuPrefix`, `branding.edition` | `""` | a word before the name in the start menu; the name of an edition, such as `Studio`, in the system information |
 | `desktop` | `"gnome"` | `gnome` or `plasma`. Without this key: `plasma`, so an older `profile.json` keeps its desktop |
 | `theme.macStyle` | `"off"` | the MacOSStyle theme: `off`, `whitesur` or `tahoe`. The last two need `"desktop": "gnome"` ([guide 06](06-desktop.md#macosstyle-theme)) |
 | `theme.mode` | `"dark"` | `dark`, `light` |
@@ -70,6 +77,7 @@ A flake inside a git repository **only sees files that git tracks**. After addin
 | `theme.*`, `icons.*` | | colours, fonts, taskbar and icons: [guide 06](06-desktop.md#icons-and-theme) |
 | `locale.timeZone` | `"Europe/Amsterdam"` | a name such as `America/New_York` |
 | `locale.language` | `"en_US"` | `nl_NL`, `de_DE` and so on; always UTF-8 |
+| `locale.formats` | `""` | dates, paper size and money as in another country, such as `nl_NL`. Numbers keep the format of the language, because a decimal comma confuses some music programs |
 | `locale.keyboard` | `"us"` | an XKB layout, with an optional variant: `"us:intl"` |
 | `fileManager` | `"rustyfiles"` | what opens folders and `Meta+E`: `rustyfiles`, `dolphin`, or on GNOME `nautilus` (Files). The desktop's own is always installed ([guide 06](06-desktop.md#file-manager)) |
 | `twinDesk` | `false` | TwinDesk: one mouse and keyboard, clipboard, files and screens for all your computers and your phone ([guide 06](06-desktop.md#twindesk)); also a tick box in the builder |
@@ -78,7 +86,15 @@ A flake inside a git repository **only sees files that git tracks**. After addin
 | `audio.jackDevice` | `"hw:0"` | the ALSA device `jack2` opens |
 | `audio.rate` | `48000` | 44100, 48000, 88200, 96000, 176400 or 192000 |
 | `audio.quantum` | `128` | buffer size, 32 to 2048 frames |
-| `audio.daws` | `["ardour"]` | nixpkgs package names |
+| `audio.minQuantum`, `audio.maxQuantum` | `32`, `2048` | the smallest and largest buffer a program may ask for: 16 to 2048, and 32 to 8192. `audio.quantum` must lie between them |
+| `audio.allowedRates` | all six | rates the card may switch to; other sound is converted. `audio.rate` must be one of them |
+| `audio.resampleQuality` | `4` | 0 to 14: cleaner converting of sample rates, for more processor time |
+| `audio.jackByDefault` | `false` | the menu entries of `audio.daws` start with `pw-jack` |
+| `audio.modules` | `[]` | extra parts: `noiseRemoval`, `virtualCable`, `equalizer` (EasyEffects), `network` ([guide 07](07-audio.md#extra-parts-of-the-sound-server)) |
+| `audio.jackPeriods`, `audio.jackDesktopSound` | `2`, `false` | for `jack2`: number of buffers, 2 to 8; and sound for programs that use ALSA |
+| `audio.systemCheck` | `false` | the command `rtcqs`, and music programs may keep the processor from sleeping deeply |
+| `soundCard.*` | nothing set | settings for one sound card ([guide 07](07-audio.md#settings-for-one-sound-card)) |
+| `audio.daws` | `["ardour"]` | nixpkgs package names. The page Audio has six ready-made choices, from `lib/bundles.json` |
 | `audio.plugins` | `["lsp-plugins","calf","surge-xt","x42-plugins","dragonfly-reverb"]` | nixpkgs package names |
 | `tuning.power` | `"maximum"` | `maximum`: always full speed, light sleep only, no USB suspend. `automatic`: only while a DAW runs |
 | `tuning.idlePolling` | `false` | no processor sleep at all, not even C1. Hot and loud; try it only when nothing else helps |
@@ -94,7 +110,13 @@ A flake inside a git repository **only sees files that git tracks**. After addin
 | `unfree` | `false` | must be `true` for proprietary packages |
 | `apps` | `[]` | `{ "name": "...", "file": "x.exe" }`, the file taken from `payload/` |
 | `plugins` | `[]` | `{ "name": "...", "file": "x.msi", "sha256": "..." }`, an installer in `payload/plugins/`. Let the builder fill this in. Optional: `"firstStart": true`, `"target"`: `linux`, `windows` or `both`, and `"switches": "/S"` |
-| `iso.compression` | `"release"` | `release` (smaller, slower to build), `fast` |
+| `iso.compression` | `"release"` | `release` (smallest, slow to build), `balanced` (a little larger, much quicker), `fast`, `none` (very large, only for tests) |
+| `iso.manuals` | `true` | the manuals of NixOS and of the programs |
+| `iso.rescueTools` | `true` | GParted, Vim, Nano and graphics tests |
+| `storage.filesystems` | `["cifs","f2fs","ntfs","xfs","zfs"]` | disks the live system has tools for, next to ext4, Btrfs and FAT. Also possible: `exfat`. ZFS only works with the `default` kernel |
+| `extras.flatpak` | `false` | Flatpak, with Flathub as its shop. DAW-OS adds Flathub at the first start with internet |
+| `extras.appimage` | `false` | AppImage files start with a double click |
+| `customModule` | `""` | `custom.nix`: also use your own NixOS settings, from `payload/custom.nix`. [More](#your-own-nixos-settings) |
 
 A misspelled key stops the build with a message naming it.
 
@@ -116,7 +138,7 @@ The files are in `payload/plugins/`, which git ignores, so they are never pushed
 
 **Add a Linux program.** Add its name to `packages`. Search names at <https://search.nixos.org/packages>.
 
-**Change something the profile cannot.** Edit the matching module:
+**Change something the profile cannot.** Write it in your [own NixOS settings](#your-own-nixos-settings). An update of the builder keeps those. To change DAW-OS itself, edit the matching module:
 
 | Module | Owns |
 |---|---|
@@ -137,6 +159,52 @@ The files are in `payload/plugins/`, which git ignores, so they are never pushed
 
 `hosts/iso.nix` turns off screen locking and blanking for the live session, because its user has no password. It also turns off the Xen guest agent the base ISO enables, which failed at every boot on other machines.
 
+## More entries in the start menu
+
+One stick can start the same system in several ways:
+
+```json
+"boot": {
+  "entries": [
+    { "name": "Zen kernel", "kernel": "zen" },
+    { "name": "Safe graphics", "parameters": ["nomodeset", "vga=792"] }
+  ]
+}
+```
+
+Each entry has a `name`, and a `kernel`, `parameters` or both. The builder has ready-made ones on the page **Kernel and power**: Zen kernel, newest kernel, safe graphics, and everything in memory.
+
+- Another kernel makes the ISO about 290 MB larger, measured with Zen next to the standard kernel. Entries with only parameters add almost nothing.
+- `nomodeset` starts without the graphics driver, for a screen that stays black. A computer that starts through BIOS then needs `vga=792` as well (1024 by 768), or the desktop does not appear. UEFI ignores it.
+- The entries are for the live system. The installer always installs the main settings.
+- An entry with the kernel `realtime` compiles that kernel, which takes an hour or more.
+- The full start test before an export starts every entry. By hand: `python3 tests/smoke.py ... --quick --entry 1`.
+
+## Your own NixOS settings
+
+The page **Expert** has a field for `payload/custom.nix`. It is an ordinary NixOS module, so every option on <https://search.nixos.org/options> works, on the live system and on the installed one:
+
+```nix
+{ pkgs, lib, ... }:
+{
+  environment.systemPackages = [ pkgs.htop ];
+  time.timeZone = lib.mkForce "Europe/Lisbon"; # DAW-OS sets this itself, so it needs mkForce
+}
+```
+
+**Check settings** asks NixOS whether it accepts them, and shows its answer under the field. When a build fails, turn **Use these settings** off first, to see whether they are the reason.
+
+- Everyone who has the ISO can read this file. Write no passwords or keys in it.
+- A settings zip holds the file when it is on. When you load a zip, its `custom.nix` stays off until you have read it and pressed **I have read them: allow them**. Such a file can do anything on DAW-OS.
+- The start test compares the ISO with the settings on the pages. If yours change one of those on purpose, such as the time zone above, that check fails and you choose **Export anyway**.
+- A line `# check: COMMAND` is a test of your own. The full start test runs that command on the started ISO, and it has to succeed: `# check: command -v htop`.
+
+## Profiles
+
+On the page **Overview** you save the current settings under a name, and open, rename or delete what you saved. The files are `profiles/NAME.json`.
+
+A profile holds settings only. Pictures, programs, plug-in installers and `custom.nix` are shared by all profiles; whether `custom.nix` is used is a setting, so that can differ. The profiles stay on your computer: they do not go on the ISO, in a settings zip or to GitHub. When you open one, the settings of that moment go into the history under **Maintain**.
+
 ## Size and time seen while writing this
 
 Measured with 2 CPU cores and everything from the binary cache:
@@ -146,11 +214,23 @@ Measured with 2 CPU cores and everything from the binary cache:
 | ISO size | 4.5 GiB | 4.0 GiB |
 | Time to build the ISO | about 4 minutes the first time (3.5 GiB downloaded, 10.8 GiB unpacked), about 2 minutes after a small change | 28 minutes, with the downloads already done |
 
+Measured on 26 December 2026 with 4 cores, everything downloaded already, GNOME, and Files in place of RustyFiles:
+
+| ISO | Size | Time to build |
+|---|---|---|
+| `"fast"` | 4.86 GiB | 1.5 minutes, of which packing 23 seconds |
+| `"balanced"` | 4.63 GiB | 2 minutes, of which packing 1 minute |
+| `"balanced"` without manuals, repair tools, ZFS, XFS, F2FS and SMB tools | 4.55 GiB | 2 minutes |
+
+So leaving those out saves little. The largest parts, unpacked: firmware (839 MiB), Wine (682), the Wine of yabridge (621), Surge XT (609), and LLVM for graphics (550 and 422). The builder lists the 20 largest after every export.
+
 While you are still changing things, set `"compression": "fast"`. A PC with more cores is quicker. The `realtime` kernel adds a full kernel compile.
 
 Both ISOs are over 4 GiB, so neither can be stored as a file on a FAT32 drive. Writing one to a stick with Etcher or Rufus is not affected.
 
 ## Testing
+
+`scripts/check-same.sh` says whether today's settings still give the same image as before your change. It builds nothing. `scripts/check-systems.sh` checks many sets of settings, or only the ones you name.
 
 `scripts/test-iso.sh` boots the test ISO with UEFI firmware and checks it over a serial console, then saves screenshots to `test-output/`. Checks: login, kernel release, example module, `/dev/ntsync`, preemption mode, panic screen setting, `.exe` registration, GNOME or Plasma, the MacOSStyle theme and its extensions, PipeWire and its latency file, plugins, Wine, SDK sample programs (if they are in `payload/`), NTSYNC use, low-latency settings, DAW mode, WineASIO, the Latency Checker and its tray icon, Windows-style shortcuts, and failed services.
 

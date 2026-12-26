@@ -37,6 +37,8 @@ in
       distroName = b.name;
       distroId = lib.toLower b.fileName;
       label = b.version;
+      variantName = lib.mkIf (b.edition != "") b.edition;
+      variant_id = lib.mkIf (b.edition != "") (lib.toLower (lib.replaceStrings [ " " ] [ "-" ] b.edition));
       extraOSReleaseArgs = {
         LOGO = "daw-os-logo";
         PRETTY_NAME = "${b.name} ${b.version}";
@@ -45,7 +47,14 @@ in
     };
 
     environment.systemPackages = [ art ];
-    boot.plymouth.logo = "${art}/plymouth.png";
+
+    # What the screen shows while the computer starts.
+    boot.plymouth = {
+      logo = "${art}/plymouth.png";
+      enable = lib.mkIf (!profile.boot.splash) (lib.mkForce false);
+      theme = lib.mkIf (profile.boot.splashTheme != "bgrt") profile.boot.splashTheme;
+    };
+    boot.consoleLogLevel = lib.mkIf profile.boot.messages (lib.mkForce 7);
 
     # The "About this System" page.
     environment.etc."xdg/kcm-about-distrorc".text = ''

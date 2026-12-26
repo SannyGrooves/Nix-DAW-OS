@@ -10,11 +10,11 @@ Change this table in the same commit as the work.
 
 | Phase | What you get | Builder | Size | Needs phase | State |
 |:-:|---|:-:|:-:|:-:|---|
-| [0](#phase-0-safety-net) | A safety net: proof that a new setting changes nothing until you use it | – | S | – | open |
-| [1](#phase-1-quick-settings) | Quick settings: Zen kernel, menu time, smaller image, Flatpak, date formats | 1.8.0 | M | 0 | open |
-| [2](#phase-2-your-own-nixos-settings-and-profiles) | A field for your own NixOS settings, and several profiles | 1.9.0 | M | 0 | open |
-| [3](#phase-3-several-start-entries-on-one-iso) | Several start entries on one ISO | 1.10.0 | M | 1 | open |
-| [4](#phase-4-sound-card-and-music-software) | Settings for your sound card, music software in bundles | 1.11.0 | L | 1 | open |
+| [0](#phase-0-safety-net) | A safety net: proof that a new setting changes nothing until you use it | – | S | – | **done** |
+| [1](#phase-1-quick-settings) | Quick settings: Zen kernel, menu time, smaller image, Flatpak, date formats | 1.8.0 | M | 0 | **done** in an emulator |
+| [2](#phase-2-your-own-nixos-settings-and-profiles) | A field for your own NixOS settings, and several profiles | 1.9.0 | M | 0 | **done** in an emulator |
+| [3](#phase-3-several-start-entries-on-one-iso) | Several start entries on one ISO | 1.10.0 | M | 1 | **done** in an emulator |
+| [4](#phase-4-sound-card-and-music-software) | Settings for your sound card, music software in bundles | 1.11.0 | L | 1 | **done** in an emulator, not yet with a real card |
 | [5](#phase-5-windows-programs-and-desktop) | Larger Windows programs, more desktop and language choices | 1.12.0 | L | 1 | open |
 | [6](#phase-6-graphics-and-devices) | NVIDIA, laptops, extra devices, a cache of your own | 1.13.0 | L | 3 | open |
 | [7](#phase-7-installer) | Installer: encryption, swap, snapshots, answers in a file, Secure Boot | 1.14.0 | L | 1 | open |
@@ -100,9 +100,9 @@ The comparison was tried for this plan: an unused setting gave exactly the same 
 | `boot.messages` | `false` | Shows what happens while starting | `boot.consoleLogLevel`, `quiet` |
 | `branding.menuPrefix`, `branding.edition` | empty | Text before the name in the menu; edition name | `isoImage.prependToMenuLabel`, `system.nixos.variantName` |
 | `iso.compression` | adds `balanced`, `none` | `balanced`: packs about ten times faster than `release`, and is a little larger | `isoImage.squashfsCompression` |
-| `iso.manuals` | `true` | Off: smaller image | `documentation.enable`, `documentation.nixos.enable` |
+| `iso.manuals` | `true` | Off: a slightly smaller image | `documentation.enable`, `documentation.nixos.enable` |
 | `iso.rescueTools` | `true` | Off: no GParted and other repair tools | `environment.defaultPackages` |
-| `storage.filesystems` | today's list | Which disks the live system can read. Without ZFS the image is smaller | `boot.supportedFilesystems` |
+| `storage.filesystems` | today's list | Which disks the live system can read. ZFS needs the standard kernel | `boot.supportedFilesystems` |
 | `extras.flatpak`, `extras.appimage` | `false` | Programs from Flathub, and AppImage files that start with a click | `services.flatpak.enable`, `programs.appimage.*` |
 | `locale.formats` | empty; such as `nl_NL` | English menus with Dutch dates and paper size | `i18n.extraLocaleSettings` |
 | `audio.minQuantum`, `audio.maxQuantum` | `32`, `2048` | Smallest and largest buffer a program may ask for | `default.clock.min-quantum`, `default.clock.max-quantum` |
@@ -117,6 +117,13 @@ Also: after each build, the page shows the **20 largest parts** of the image.
 - The buffer has to lie between the smallest and the largest: `minQuantum` ≤ `quantum` ≤ `maxQuantum`.
 - `extras.flatpak` needs an internet connection on DAW-OS to get programs.
 - `test_settings.py` uses `none` as an example of a wrong value for `iso.compression`. Choose another example there.
+
+**Found while building it** (26 December 2026)
+
+- Leaving out manuals, repair tools and four file systems saves only about 85 MB: 4.55 against 4.63 GiB. The large parts are firmware, Wine and graphics. A smaller ISO has to come from fewer programs.
+- `balanced` gives 4.63 GiB, against 4.86 for `fast`. Packing took 1 minute against 23 seconds, on 4 cores.
+- Numbers keep the format of the language with `locale.formats`: a decimal comma confuses some music programs.
+- NixOS has Flatpak without a shop, so DAW-OS adds Flathub by itself at the first start with internet.
 
 **Done when:** the test ISO starts with `zen`; an ISO without manuals, ZFS and rescue tools is built and its size is written down; and the size of `balanced` is measured on a real ISO.
 
@@ -145,6 +152,10 @@ Also: after each build, the page shows the **20 largest parts** of the image.
 **Done when:** a program from `custom.nix` is in a started ISO; a typing mistake gives a message with the right name (`flatpack` gives "Did you mean services.flatpak?"); an imported file stays off until you allow it; and an update of the builder keeps your profiles.
 
 **Risk:** medium, because of files from others. A `custom.nix` can break a build, so the page names it as the first thing to turn off.
+
+**Found while building it** (26 December 2026)
+
+- The start test compares the ISO with the pages of the builder. A `custom.nix` that changes one of those settings on purpose makes that check fail. The message says so, and **Export anyway** is there for it.
 
 ## Phase 3: several start entries on one ISO
 
@@ -180,6 +191,12 @@ Each entry has a `name`, and may have a `kernel` and `parameters`:
 **Done when:** each entry starts in the emulator, through UEFI and through BIOS; the release test covers them; and the ISO with two entries is measured against the one without.
 
 **Risk:** medium. NixOS accepted a plan with Zen, the newest kernel and safe graphics together. It has not been built.
+
+**Found while building it** (26 December 2026)
+
+- Zen next to the standard kernel makes the ISO 294 MB larger. The safe graphics entry adds almost nothing.
+- `nomodeset` alone gives no desktop through BIOS, only text. With `vga=792` it does. UEFI does not need it.
+- The BIOS menu also goes to the serial port and stands still when a test connects to that port without reading it. `tests/smoke.py` chooses the entry first and connects after that.
 
 ## Phase 4: sound card and music software
 
@@ -217,6 +234,16 @@ Also: the system check `rtcqs`, and access for the group `audio` to the processo
 **Done when:** each value can be read back in a started ISO with `pw-dump`; every bundle evaluates; and [the hardware checklist](nixdaw/docs/hardware-checklist.md), part B, is filled in for one real card.
 
 **Risk:** medium. Without a real card this phase can be written, but not called tested.
+
+**Found while building it** (26 December 2026)
+
+- NixOS's own "sound next to JACK" waits forever, because its service cannot find `alsa_in` and `jack_lsp`. `modules/audio.nix` gives it the path.
+- `plugdata` is not in the cache of NixOS and would be compiled, so it is not in the bundle Live coding. `scripts/bundle-sizes.py` refuses such names.
+- The equaliser is the program EasyEffects. The one inside PipeWire can only be set by typing numbers in a file.
+- `rtcqs` is not in NixOS; it is in `pkgs/rtcqs.nix`. It and the access to the processor's sleep control are one setting, `audio.systemCheck`, because the standard image had to stay the same.
+- The bundles hold only free programs. The page says how to add REAPER, Bitwig Studio and Renoise.
+
+**Still open:** part B of the hardware checklist, with a real sound card.
 
 ## Phase 5: Windows programs and desktop
 

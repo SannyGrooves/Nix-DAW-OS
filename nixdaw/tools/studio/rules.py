@@ -4,13 +4,16 @@ import re
 from pathlib import Path
 
 LOOKS = json.loads((Path(__file__).resolve().parents[2] / "lib" / "looks.json").read_text())
+BUNDLES = json.loads((Path(__file__).resolve().parents[2] / "lib" / "bundles.json").read_text())
 
 BRANDING = {
     "name": "DAW-OS",
     "version": "1.0",
     "volumeId": "DAWOS",
     "fileName": "daw-os",
+    "menuPrefix": "",
     "menuLabel": "Live",
+    "edition": "",
     "website": "https://github.com/SannyGrooves/Nix-DAW-OS",
     "logo": "",
     "wallpaper": "",
@@ -21,6 +24,7 @@ DEFAULTS = {
     "schema": 1,
     "name": "daw-os",
     "kernel": "default",
+    "boot": {"timeout": 10, "memtest": True, "splash": True, "splashTheme": "bgrt", "messages": False, "entries": [], "textMenu": False},
     "desktop": "plasma",  # a settings file without a desktop is from before there was a choice
     "fileManager": "rustyfiles",
     "twinDesk": False,
@@ -30,11 +34,17 @@ DEFAULTS = {
         "panelPosition": "bottom", "panelSize": "normal", "panelFloating": False, "panelCentred": True, "panelOpacity": "adaptive", "glassEffect": "off", "glassOptics": None, "glassBlur": None,
     },
     "icons": {"set": "daw-os-glass", "theme": "", "sha256": ""},
-    "locale": {"timeZone": "Europe/Amsterdam", "language": "en_US", "keyboard": "us"},
+    "locale": {"timeZone": "Europe/Amsterdam", "language": "en_US", "formats": "", "keyboard": "us"},
     "taskbar": {"pinned": ["com.rustyfiles.linux", "firefox", "org.kde.konsole", "systemsettings"]},
     "audio": {
-        "server": "pipewire", "jackDevice": "hw:0", "rate": 48000, "quantum": 128, "daws": ["ardour"],
+        "server": "pipewire", "jackDevice": "hw:0", "rate": 48000, "quantum": 128, "minQuantum": 32, "maxQuantum": 2048,
+        "allowedRates": [44100, 48000, 88200, 96000, 176400, 192000], "resampleQuality": 4, "jackByDefault": False, "modules": [],
+        "jackPeriods": 2, "jackDesktopSound": False, "systemCheck": False, "daws": ["ardour"],
         "plugins": ["lsp-plugins", "calf", "surge-xt", "x42-plugins", "dragonfly-reverb"],
+    },
+    "soundCard": {
+        "match": "", "name": "", "headroom": 0, "periodSize": 0, "periods": 0, "neverSleep": False, "proAudio": False, "irqMode": False,
+        "disableBatch": False, "rate": 0, "format": "", "implicitFeedback": False,
     },
     "tuning": {"power": "maximum", "idlePolling": False, "dawMode": True, "tickless": False, "extraDaws": []},
     "tray": {"latencyChecker": True},
@@ -44,7 +54,10 @@ DEFAULTS = {
     "unfree": False,
     "apps": [],
     "plugins": [],
-    "iso": {"compression": "release"},
+    "iso": {"compression": "release", "manuals": True, "rescueTools": True},
+    "storage": {"filesystems": ["cifs", "f2fs", "ntfs", "xfs", "zfs"]},
+    "extras": {"flatpak": False, "appimage": False},
+    "customModule": "",
 }
 
 
@@ -91,6 +104,30 @@ def names(pattern, message, most=200):
 
 
 PACKAGE = r"[A-Za-z0-9_][A-Za-z0-9_+.-]{0,79}"
+KERNELS = ("default", "latest", "zen", "realtime")
+
+
+def entries(value):
+    """More entries in the start menu of the ISO."""
+    if not isinstance(value, list) or len(value) > 6:
+        return "at most 6 entries"
+    for entry in value:
+        if not isinstance(entry, dict) or set(entry) - {"name", "kernel", "parameters"}:
+            return "each entry has a name, and a kernel or parameters"
+        name, words = entry.get("name"), entry.get("parameters", [])
+        if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 ._-]{0,31}", name):
+            return "each entry needs a name, of letters, digits, space . _ - only, at most 32"
+        if entry.get("kernel", "default") not in KERNELS:
+            return f"{name}: no such kernel"
+        if not isinstance(words, list) or len(words) > 10 or not all(isinstance(w, str) and re.fullmatch(r"[A-Za-z0-9._,:=-]{1,100}", w) for w in words):
+            return f"{name}: at most 10 parameters, of letters, digits and . _ , : = -"
+        if "kernel" not in entry and not words:
+            return f"{name}: choose a kernel, or give a parameter"
+    if len({entry["name"].lower() for entry in value}) != len(value):
+        return "two entries have the same name"
+    return None
+
+
 APP_NAME = r"[A-Za-z0-9][A-Za-z0-9 ._+-]{0,47}"
 APP_FILE = r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}\.[eE][xX][eE]"
 
@@ -140,10 +177,12 @@ def plugins(value):
     return "two installers use the same file" if len(set(files)) != len(files) else None
 
 
-def parts(value):
-    if not isinstance(value, list) or not all(v in PARTS for v in value) or len(set(value)) != len(value):
-        return "each at most once, from: " + ", ".join(PARTS)
-    return None
+def some_of(*choices):
+    def rule(value):
+        if not isinstance(value, list) or not all(any(type(v) is type(c) and v == c for c in choices) for v in value) or len(set(value)) != len(value):
+            return "each at most once, from: " + ", ".join(map(str, choices))
+        return None
+    return rule
 
 
 def colors(value):
@@ -151,6 +190,8 @@ def colors(value):
         return "none, or sixteen colours such as 1e1e2e"
     return None
 
+
+RATES = (44100, 48000, 88200, 96000, 176400, 192000)
 
 RULES = {
     "theme.colors": colors,
@@ -174,12 +215,20 @@ RULES = {
     "icons.sha256": text(r"([0-9a-f]{64})?", "import the icons instead"),
     "schema": one_of(1),
     "name": text(r"[A-Za-z0-9]([A-Za-z0-9-]{0,14}[A-Za-z0-9])?", "letters, digits and - only, at most 16"),
-    "kernel": one_of("default", "latest", "realtime"),
+    "kernel": one_of("default", "latest", "zen", "realtime"),
+    "boot.timeout": number(1, 60),
+    "boot.memtest": switch,
+    "boot.splash": switch,
+    "boot.splashTheme": one_of("bgrt", "spinner"),
+    "boot.messages": switch,
+    "boot.entries": entries,
+    "boot.textMenu": switch,
     "theme.macStyle": one_of("off", "whitesur", "tahoe"),
     "theme.mode": one_of("dark", "light"),
     "theme.accent": text(r"#[0-9A-Fa-f]{6}", "a colour such as #0078D4"),
     "locale.timeZone": text(r"[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+){0,2}", "a name such as Europe/Amsterdam"),
     "locale.language": text(r"[a-z]{2,3}_[A-Z]{2}", "a code such as en_US or nl_NL"),
+    "locale.formats": text(r"([a-z]{2,3}_[A-Z]{2})?", "empty, or a code such as nl_NL"),
     "locale.keyboard": text(r"[a-z]{2,8}(:[a-z0-9_-]{1,24})?", "a layout such as us, de or us:intl"),
     "desktop": one_of("gnome", "plasma"),
     "fileManager": one_of("rustyfiles", "dolphin", "nautilus"),
@@ -187,8 +236,29 @@ RULES = {
     "taskbar.pinned": names(PACKAGE, "not a program name", 12),
     "audio.server": one_of("pipewire", "jack2"),
     "audio.jackDevice": text(r"hw:[A-Za-z0-9_]{1,32}(,[0-9]{1,2})?", "a sound card such as hw:0"),
-    "audio.rate": one_of(44100, 48000, 88200, 96000, 176400, 192000),
+    "audio.rate": one_of(*RATES),
     "audio.quantum": number(32, 2048),
+    "audio.minQuantum": number(16, 2048),
+    "audio.maxQuantum": number(32, 8192),
+    "audio.allowedRates": some_of(*RATES),
+    "audio.resampleQuality": number(0, 14),
+    "audio.jackByDefault": switch,
+    "audio.modules": some_of("noiseRemoval", "virtualCable", "equalizer", "network"),
+    "audio.jackPeriods": number(2, 8),
+    "audio.jackDesktopSound": switch,
+    "audio.systemCheck": switch,
+    "soundCard.match": text(r"[A-Za-z0-9._-]{0,100}", "letters, digits . _ - only, at most 100"),
+    "soundCard.name": text(r"([A-Za-z0-9][A-Za-z0-9 ._+-]{0,39})?", "letters, digits, space . _ + - only, at most 40"),
+    "soundCard.headroom": number(0, 8192),
+    "soundCard.periodSize": one_of(0, 16, 32, 64, 128, 256, 512, 1024, 2048),
+    "soundCard.periods": one_of(0, 2, 3, 4, 6, 8, 16),
+    "soundCard.neverSleep": switch,
+    "soundCard.proAudio": switch,
+    "soundCard.irqMode": switch,
+    "soundCard.disableBatch": switch,
+    "soundCard.rate": one_of(0, *RATES),
+    "soundCard.format": one_of("", "S16LE", "S24LE", "S24_32LE", "S32LE"),
+    "soundCard.implicitFeedback": switch,
     "audio.daws": names(PACKAGE, "not a package name"),
     "audio.plugins": names(PACKAGE, "not a package name"),
     "tuning.power": one_of("maximum", "automatic"),
@@ -199,12 +269,14 @@ RULES = {
     "tray.latencyChecker": switch,
     "windows.enable": switch,
     "windows.vstBridge": switch,
-    "windows.parts": parts,
+    "windows.parts": some_of(*PARTS),
     "windows.installLive": switch,
     "branding.name": text(r"[A-Za-z0-9][A-Za-z0-9 ._-]{0,31}", "letters, digits, space . _ - only, at most 32"),
     "branding.version": text(r"[A-Za-z0-9._-]{1,16}", "letters, digits . _ - only, at most 16"),
     "branding.volumeId": text(r"[A-Z0-9_-]{1,32}", "capital letters, digits _ - only, at most 32"),
     "branding.fileName": text(r"[A-Za-z0-9][A-Za-z0-9._-]{0,47}", "letters, digits . _ - only"),
+    "branding.menuPrefix": text(r"[A-Za-z0-9 ._-]{0,16}", "letters, digits, space . _ - only, at most 16"),
+    "branding.edition": text(r"([A-Za-z0-9][A-Za-z0-9 ._-]{0,31})?", "letters, digits, space . _ - only, at most 32"),
     "branding.menuLabel": text(r"[A-Za-z0-9 ._-]{0,32}", "letters, digits, space . _ - only, at most 32"),
     "branding.website": text(r"(https://[A-Za-z0-9._~/-]{1,200})?", "empty, or an https:// address"),
     "branding.logo": text(r"(logo\.(png|svg))?", "upload the logo instead"),
@@ -214,7 +286,13 @@ RULES = {
     "unfree": switch,
     "apps": apps,
     "plugins": plugins,
-    "iso.compression": one_of("release", "fast"),
+    "iso.compression": one_of("release", "balanced", "fast", "none"),
+    "iso.manuals": switch,
+    "iso.rescueTools": switch,
+    "storage.filesystems": some_of("cifs", "exfat", "f2fs", "ntfs", "xfs", "zfs"),
+    "extras.flatpak": switch,
+    "extras.appimage": switch,
+    "customModule": one_of("", "custom.nix"),
 }
 
 
@@ -250,6 +328,14 @@ def validate(profile):
             errors[path] = problem
     if not errors and profile.get("theme", {}).get("macStyle", "off") != "off" and profile.get("desktop") != "gnome":
         errors["desktop"] = "the MacOSStyle theme is made for GNOME. Choose GNOME, or turn that theme off first"
+    audio = merge(DEFAULTS["audio"], profile.get("audio", {})) if not errors else {}
+    if audio and not audio["minQuantum"] <= audio["quantum"] <= audio["maxQuantum"]:
+        errors["audio.quantum"] = f"between the smallest and the largest buffer, {audio['minQuantum']} and {audio['maxQuantum']}"
+    if audio and audio["rate"] not in audio["allowedRates"]:
+        errors["audio.allowedRates"] = f"the sample rate itself, {audio['rate']}, must be one of them"
+    card = profile.get("soundCard", {})
+    if not errors and card.get("name") and not card.get("match"):
+        errors["soundCard.match"] = "say which card gets that name, or every card gets it"
     icons = profile.get("icons", {})
     if not errors and icons.get("set") == "import" and not (icons.get("theme") and icons.get("sha256")):
         errors["icons.set"] = "import a zip with icons first"
@@ -267,5 +353,5 @@ def complete(profile):
     chosen = names.get(str(done["fileManager"]))
     if chosen and chosen not in pins:
         named = [chosen if pin in names.values() else pin for pin in pins]
-        done["taskbar"]["pinned"] = list(dict.fromkeys(named))
+        done["taskbar"] = {**done["taskbar"], "pinned": list(dict.fromkeys(named))}
     return done

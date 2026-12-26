@@ -61,29 +61,29 @@ Some files are large. Search them, and read the part you need.
 |---|:-:|---|
 | `update.md`: "Rules for every phase" and your phase | 90 | The task |
 | `nixdaw/profile.json` | 37 | The settings in use |
-| `nixdaw/lib/profile.nix` | 219 | Defaults and checks. Has the final word |
-| `nixdaw/tools/studio/rules.py` | 271 | The same defaults and checks in Python |
+| `nixdaw/lib/profile.nix` | 254 | Defaults and checks. Has the final word |
+| `nixdaw/tools/studio/rules.py` | 296 | The same defaults and checks in Python |
 
 | Read when you need it | Lines | For |
 |---|:-:|---|
 | `nixdaw/modules/`, one file for each subject | 18 to 293 | What the system contains |
-| `nixdaw/hosts/iso.nix`, `installed.nix`, `test.nix` | 129, 115, 14 | Live ISO, installed system, additions for tests |
+| `nixdaw/hosts/iso.nix`, `installed.nix`, `test.nix` | 146, 112, 14 | Live ISO, installed system, additions for tests |
 | `nixdaw/tools/studio/studio.py` | 764 | The server. Search for `/api/` |
-| `nixdaw/tools/studio/static/index.html` | 1678 | The page. **Search for `data-key`; do not read all of it** |
-| `nixdaw/tools/studio/pipeline.py` | 507 | Check, build, test, export |
-| `nixdaw/tests/smoke.py` | 822 | The start test. Search for `^def check_` |
+| `nixdaw/tools/studio/static/index.html` | 1726 | The page. **Search for `data-key`; do not read all of it** |
+| `nixdaw/tools/studio/pipeline.py` | 524 | Check, build, test, export |
+| `nixdaw/tests/smoke.py` | 841 | The start test. Search for `^def check_` |
 | `nixdaw/pkgs/daw-os-install/install.py`, `nixdaw/tests/install_test.py` | 292, 201 | Phases 7 and 8 |
-| `nixdaw/docs/04-iso-builder.md` | 202 | Reference of every setting |
+| `nixdaw/docs/04-iso-builder.md` | 226 | Reference of every setting |
 
 Where things go for each phase:
 
 | Phase | Mostly in |
 |:-:|---|
-| 0 | `scripts/`, `tools/studio/tests/`, `tests/smoke.py` |
-| 1 | `modules/kernel.nix`, `modules/audio.nix`, `modules/base.nix`, `hosts/iso.nix` |
-| 2 | `modules/default.nix`, `studio.py`, `share.py`, `pipeline.py`, `installer/linux/` |
-| 3 | `modules/kernel.nix`, `hosts/iso.nix`, `tests/smoke.py`, `tests/boot-screens.py` |
-| 4 | `modules/audio.nix`, `pkgs/nixdaw-tuning/` |
+| 0, done | `scripts/check-same.sh`, `scripts/check-systems.sh`, `tests/smoke.py` |
+| 1, done | `modules/extras.nix`, `kernel.nix`, `audio.nix`, `base.nix`, `branding.nix`, `hosts/iso.nix` |
+| 2, done | `modules/default.nix`, `tools/studio/custom.py`, `profiles.py`, `share.py`, `pipeline.py`, `installer/linux/` |
+| 3, done | `modules/kernel.nix`, `hosts/iso.nix`, `tests/smoke.py`, `tests/boot-screens.py` |
+| 4, done | `modules/audio.nix`, `modules/audio-extras.nix`, `lib/bundles.json`, `scripts/bundle-sizes.py` |
 | 5 | `modules/windows.nix`, `gnome.nix`, `desktop.nix`, `theme.nix`, `file-manager.nix` |
 | 6 | `modules/hardware.nix`, `performance.nix`, `pipeline.py` |
 | 7, 8 | `pkgs/daw-os-install/`, `hosts/installed.nix`, `tests/install_test.py` |
@@ -135,7 +135,7 @@ Where things go for each phase:
 
 ## Example: one setting from start to finish
 
-`iso.manuals` from phase 1. These exact changes were tried on builder 1.7.1: the unit tests passed, the standard ISO kept the same plan, and turning the setting off gave another plan.
+`iso.manuals` from phase 1. It is in builder 1.8.0, so you can look up every part of it. The code below is the short form, for this one setting alone.
 
 **1. Default and check**, in `lib/profile.nix`. The default keeps today's image.
 
@@ -170,10 +170,10 @@ assert check (bool [ "iso" "manuals" ]) "iso.manuals must be true or false";
   };
 ```
 
-**4. The control**, in `index.html` on the page Export. `data-key` is all it needs: the page then reads, saves and marks mistakes by itself. (This part and the next two were not in the trial.)
+**4. The control**, in `index.html` on the page Export. `data-key` is all it needs: the page then reads, saves and marks mistakes by itself.
 
 ```html
-<label class="tick"><input type="checkbox" data-key="iso.manuals"><span><strong>Manuals on the ISO</strong> Off: a smaller image. The same manuals are on nixos.org.</span></label>
+<label class="tick"><input type="checkbox" data-key="iso.manuals"><span><strong>Manuals on the ISO</strong> Off: a slightly smaller image. The same manuals are on nixos.org.</span></label>
 ```
 
 **5. Tests.** In `tools/studio/tests/test_settings.py`, add a wrong value to `test_wrong_values_are_named_by_their_path`. In `scripts/check-systems.sh`:
@@ -188,15 +188,15 @@ try no-manuals iso "p['iso']['manuals'] = False"
 | `iso.manuals` | `true` | the manuals of NixOS and of the programs. `false` makes the ISO smaller |
 ```
 
-An existing test checks that every key in `DEFAULTS` has a rule and is named in `lib/profile.nix`. It does not compare the values, until phase 0 adds that.
+An existing test checks that every key in `DEFAULTS` has a rule and is named in `lib/profile.nix`. `scripts/check-systems.sh defaults` compares the values.
 
 ## Commands
 
 Run everything from `nixdaw/`. If Nix says that flakes are off, add `--extra-experimental-features "nix-command flakes"`.
 
 ```bash
-# Unit tests: no Nix needed. On 26 December 2026: 218 tests, all passed
-python3 -m unittest discover -s tools/studio/tests              # 105, builder
+# Unit tests: no Nix needed. On 26 December 2026: 230 tests, all passed
+python3 -m unittest discover -s tools/studio/tests              # 117, builder
 (cd pkgs/nixdaw-tuning && python3 -m unittest discover -s tests)    # 50, DAW mode and Latency Checker
 python3 -m unittest discover -s installer/tests                 # 39, Linux installer
 (cd pkgs/plugin-installer && python3 -m unittest test_plugins)      # 13, Windows plug-ins
@@ -207,6 +207,10 @@ python3 -m unittest discover -s tests                           # 3, scripts
 nix eval --raw .#nixosConfigurations.iso.config.system.build.toplevel.drvPath
 nix eval --raw .#nixosConfigurations.installed.config.system.build.toplevel.drvPath
 scripts/check-systems.sh                                        # many sets of settings; minutes
+scripts/check-systems.sh small zen defaults                     # only these sets
+
+# Is the standard image still the same as on GitHub? A minute or two
+scripts/check-same.sh                                           # or: scripts/check-same.sh COMMIT
 
 # What will it download or compile?
 python3 tools/studio/pipeline.py preview
@@ -260,7 +264,7 @@ Climb as far as your change needs. Report the highest step you reached.
 |:-:|---|---|
 | 1 | Unit tests | every change |
 | 2 | NixOS accepts it, for `iso` and `installed` | every change in `lib/`, `modules/`, `hosts/`, `pkgs/` |
-| 3 | The standard image stayed the same | every new setting |
+| 3 | The standard image stayed the same: `scripts/check-same.sh` | every new setting |
 | 4 | `scripts/check-systems.sh`, with your setting in it | every new setting |
 | 5 | The page in a browser, 1360 and 390 pixels wide, with a screenshot | every change of the page |
 | 6 | `scripts/test-iso.sh`, with your setting on | every phase, before it is done |

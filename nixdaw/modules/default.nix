@@ -1,3 +1,4 @@
+{ lib, profile, ... }:
 {
   imports = [
     ./base.nix
@@ -5,6 +6,7 @@
     ./kernel.nix
     ./hardware.nix
     ./audio.nix
+    ./audio-extras.nix
     ./performance.nix
     ./tray.nix
     ./windows.nix
@@ -15,6 +17,9 @@
     ./file-manager-extras.nix
     ./theme.nix
     ./twindesk.nix
+    ./extras.nix
     ./impossible.nix
-  ];
+  ]
+  # The person's own NixOS settings, on the ISO and on the installed system.
+  ++ lib.optional (profile.customModule != "") (../payload + "/${profile.customModule}");
 }

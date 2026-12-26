@@ -1,12 +1,18 @@
 #!/usr/bin/env bash
 # Evaluate every system with the settings that change the most. Builds nothing; takes minutes.
+#   scripts/check-systems.sh            all of them
+#   scripts/check-systems.sh zen small  only these names
 set -euo pipefail
 cd "$(dirname "$0")/.."
 nix=(nix --extra-experimental-features "nix-command flakes")
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
+only=" $* "
+wanted() { [ "$only" = "  " ] || [[ "$only" == *" $1 "* ]]; }
+
 try() { # name, system, changes to profile.json as Python
+  wanted "$1" || return 0
   local dir="$work/$1"
   mkdir "$dir"
   cp -r flake.nix flake.lock profile.json lib modules hosts pkgs tests patches payload branding tools scripts "$dir/"
@@ -31,6 +37,7 @@ kde="p['desktop'] = 'plasma'; "
 # Which file manager a system really gets: the default program for folders, the parts that come
 # with rustyfiles, and the first pin of the taskbar.
 files() { # name, changes to profile.json as Python, what is wanted
+  wanted "$1" || return 0
   try "$1" iso "$2"
   local got
   got=$("${nix[@]}" eval --raw "path:$work/$1#nixosConfigurations.iso.config" --apply 'c:
@@ -54,6 +61,7 @@ files old-plasma "$kde$old" "com.rustyfiles.linux.desktop program=1 keys=1 pin=c
 files dolphin "$kde p['fileManager'] = 'dolphin'" "org.kde.dolphin.desktop program=0 keys=0 pin=org.kde.dolphin"
 # TwinDesk: the program, its source for the installer, its ports, and who may run its input helper.
 twindesk() { # name, system, changes to profile.json as Python, what is wanted
+  wanted "$1" || return 0
   try "$1" "$2" "$3"
   local got
   got=$("${nix[@]}" eval --raw "path:$work/$1#nixosConfigurations.$2.config" --apply 'c:
@@ -76,6 +84,7 @@ try plasma-installed installed "$kde"
 
 # The desktop, and the MacOSStyle theme on it: the themes and extensions a new user starts with.
 desktop() { # name, changes to profile.json as Python, what is wanted
+  wanted "$1" || return 0
   try "$1" iso "$2"
   local got
   got=$("${nix[@]}" eval --raw "path:$work/$1#nixosConfigurations.iso.config" --apply 'c:
@@ -96,6 +105,7 @@ desktop kde "$kde" "gnome=0 plasma=1"
 desktop whitesur "p['theme']['macStyle'] = 'whitesur'" "gnome=1 plasma=0 WhiteSur-Dark MacTahoe-dark MacTahoe-cursors dash-to-dock,appindicatorsupport,user-theme,blur-my-shell"
 desktop tahoe "p['theme'].update(macStyle='tahoe', mode='light')" "gnome=1 plasma=0 MacTahoe-Light MacTahoe-light MacTahoe-cursors dash-to-dock,appindicatorsupport,user-theme,blur-my-shell"
 for style in whitesur tahoe; do
+  wanted "kde-$style" || continue
   if try "kde-$style" iso "$kde p['theme']['macStyle'] = '$style'" >"$work/refused"; then
     echo "FAILED  $style was built without GNOME"
     exit 1
@@ -111,6 +121,7 @@ try plasma-theme iso "$kde p['theme'] = {'mode': 'dark', 'accent': '#89B4FA', 'c
 try theme iso "p['theme'] = {'mode': 'dark', 'accent': '#89B4FA', 'colors': $colours, 'font': 'Figtree', 'panelSize': 'large'}; p['icons'] = {'set': 'daw-os'}"
 # The glass effect: which window effect and Plasma style a system starts with.
 glass() { # name, changes to profile.json as Python, what is wanted
+  wanted "$1" || return 0
   try "$1" iso "$2"
   local got
   got=$("${nix[@]}" eval --raw "path:$work/$1#nixosConfigurations.iso.config" --apply 'c:
@@ -132,3 +143,79 @@ try old-profile installed "del p['fileManager'], p['desktop']; p['taskbar']['pin
 try dutch installed "p['locale'].update(language='nl_NL', keyboard='us:intl')"
 try latest installed "p['kernel'] = 'latest'"
 try realtime installed "p['kernel'] = 'realtime'"
+try zen iso "p['kernel'] = 'zen'"
+try zen-installed installed "p['kernel'] = 'zen'"
+
+# The settings about starting, disk space and extra ways to get programs: what reaches the system.
+if wanted small; then
+  try small iso "p['boot'] = dict(timeout=5, memtest=False, splash=False, messages=True); p['iso'] = dict(compression='balanced', manuals=False, rescueTools=False); p['storage'] = dict(filesystems=['exfat', 'ntfs']); p['extras'] = dict(flatpak=True, appimage=True); p['locale']['formats'] = 'nl_NL'; p['audio'].update(minQuantum=64, maxQuantum=1024); p['branding'].update(menuPrefix='Start', edition='Studio Pro')"
+  got=$("${nix[@]}" eval --raw "path:$work/small#nixosConfigurations.iso.config" --apply 'c:
+    let
+      on = b: if b then "1" else "0";
+      fs = c.boot.supportedFilesystems;
+      clock = c.services.pipewire.extraConfig.pipewire."92-nixdaw-latency"."context.properties";
+    in
+    "menu=${toString c.boot.loader.timeout} memtest=${on c.boot.loader.grub.memtest86.enable} picture=${on c.boot.plymouth.enable} messages=${toString c.boot.consoleLogLevel}"
+    + " packed=${c.isoImage.squashfsCompression} manuals=${on (c.documentation.enable || c.documentation.man.man-db.enable)} tools=${toString (builtins.length c.environment.defaultPackages)}"
+    + " zfs=${on fs.zfs} xfs=${on fs.xfs} ntfs=${on fs.ntfs} exfat=${on fs.exfat} btrfs=${on fs.btrfs}"
+    + " flatpak=${on c.services.flatpak.enable} appimage=${on c.programs.appimage.binfmt} dates=${c.i18n.extraLocaleSettings.LC_TIME}"
+    + " buffers=${toString clock."default.clock.min-quantum"}-${toString clock."default.clock.max-quantum"} title=${c.isoImage.prependToMenuLabel}| ${c.system.nixos.variant_id}"')
+  expected="menu=5 memtest=0 picture=0 messages=7 packed=zstd -Xcompression-level 12 manuals=0 tools=1 zfs=0 xfs=0 ntfs=1 exfat=1 btrfs=1 flatpak=1 appimage=1 dates=nl_NL.UTF-8 buffers=64-1024 title=Start | studio-pro"
+  [ "$got" = "$expected" ] || { echo "FAILED  small: $got"; exit 1; }
+  echo "ok      small: $got"
+fi
+try small-installed installed "p['boot'] = dict(splash=False, messages=True); p['extras'] = dict(flatpak=True, appimage=True); p['locale']['formats'] = 'nl_NL'"
+try uncompressed iso "p['iso']['compression'] = 'none'; p['boot'] = dict(splashTheme='spinner')"
+
+own="p['customModule'] = 'custom.nix'; open(path.replace('profile.json', 'payload/custom.nix'), 'w').write('{ pkgs, ... }: { environment.systemPackages = [ pkgs.htop ]; }')"
+try own iso "$own"
+try own-installed installed "$own"
+
+# The settings for sound: what reaches the files of PipeWire, WirePlumber and the kernel.
+if wanted sound; then
+  try sound iso "p['audio'].update(allowedRates=[48000, 96000], resampleQuality=10, jackByDefault=True, modules=['noiseRemoval', 'virtualCable', 'equalizer', 'network'], systemCheck=True); p['soundCard'] = dict(match='alsa_card.usb-X.1', name='Studio', headroom=256, periodSize=512, periods=4, neverSleep=True, proAudio=True, irqMode=True, disableBatch=True, rate=48000, format='S32LE', implicitFeedback=True)"
+  got=$("${nix[@]}" eval --raw "path:$work/sound#nixosConfigurations.iso.config" --apply 'c:
+    let
+      rules = c.services.pipewire.wireplumber.extraConfig."51-daw-os-sound-card"."monitor.alsa.rules";
+      pw = c.services.pipewire.extraConfig;
+      has = name: if builtins.any (p: (p.pname or p.name) == name) c.environment.systemPackages then "1" else "0";
+    in
+    builtins.toJSON (map (r: [ r.matches r.actions.update-props ]) rules)
+    + " rates=${toString pw.pipewire."92-nixdaw-latency"."context.properties"."default.clock.allowed-rates"} quality=${toString pw.client."92-daw-os-resample"."stream.properties"."resample.quality"}"
+    + " parts=${toString (builtins.filter (n: builtins.match "93-.*" n != null) (builtins.attrNames pw.pipewire))} ports=${toString c.networking.firewall.allowedUDPPorts}"
+    + " easyeffects=${has "easyeffects"} rtcqs=${has "rtcqs"} jack=${has "daw-os-jack-entries"} usb=${if builtins.match ".*implicit_fb=1,1.*" (builtins.replaceStrings [ "\n" ] [ " " ] c.boot.extraModprobeConfig) != null then "1" else "0"}"')
+  expected='[[[{"device.name":"~^alsa_card[.].*usb-X\\.1"}],{"device.description":"Studio","device.profile":"pro-audio"}],[[{"node.name":"~^alsa_(input|output)[.].*usb-X\\.1"}],{"api.alsa.disable-batch":true,"api.alsa.disable-tsched":true,"api.alsa.headroom":256,"api.alsa.period-num":4,"api.alsa.period-size":512,"audio.format":"S32LE","audio.rate":48000,"session.suspend-timeout-seconds":0}]] rates=48000 96000 quality=10 parts=93-daw-os-network 93-daw-os-noise-removal 93-daw-os-virtual-cable'
+  [[ "$got" == "$expected"* && "$got" == *"easyeffects=1 rtcqs=1 jack=1 usb=1" && "$got" == *" ports="*9875* ]] || { echo "FAILED  sound: $got"; exit 1; }
+  echo "ok      sound"
+fi
+try sound-jack2 installed "p['audio'].update(server='jack2', jackPeriods=3, jackDesktopSound=True, modules=['equalizer', 'network']); p['soundCard'] = dict(headroom=64, implicitFeedback=True)"
+# Every name in the ready-made choices of music software.
+try bundles iso "
+for b in json.load(open(path.replace('profile.json', 'lib/bundles.json'))).values():
+    for part, names in ((p['audio']['daws'], b['daws']), (p['audio']['plugins'], b['plugins']), (p['packages'], b['packages'])):
+        part.extend(n for n in names if n not in part)"
+
+entries="p['boot'] = dict(textMenu=True, entries=[dict(name='Zen kernel', kernel='zen'), dict(name='Newest', kernel='latest'), dict(name='Safe graphics', parameters=['nomodeset'])])"
+try entries iso "$entries"
+try entries-zen iso "p['kernel'] = 'zen'; p['boot'] = dict(entries=[dict(name='Standard', kernel='default')])"
+if wanted entries; then
+  got=$("${nix[@]}" eval --raw "path:$work/entries#nixosConfigurations.iso.config" --apply 'c:
+    builtins.concatStringsSep "; " (map (s: "${s.configuration.isoImage.configurationName}=${if builtins.elem "nomodeset" s.configuration.boot.kernelParams then "nomodeset " else ""}${s.configuration.boot.kernelPackages.kernel.version} zfs=${if s.configuration.boot.supportedFilesystems.zfs then "1" else "0"}") (builtins.attrValues c.specialisation))')
+  [[ "$got" =~ ^"Zen kernel="[0-9.]+" zfs=0; Newest="[0-9.]+" zfs=0; Safe graphics=nomodeset "[0-9.]+" zfs=1"$ ]] || { echo "FAILED  entries: $got"; exit 1; }
+  echo "ok      entries: $got"
+fi
+
+# lib/profile.nix and tools/studio/rules.py each have a list of defaults. They must be the same.
+if wanted defaults; then
+  echo '{}' >"$work/empty.json"
+  "${nix[@]}" eval --json --impure --expr "import $PWD/lib/profile.nix { lib = (builtins.getFlake \"path:$PWD\").inputs.nixpkgs.lib; file = $work/empty.json; }" >"$work/defaults.json"
+  python3 - "$work/defaults.json" <<'PY'
+import json, sys
+sys.path.insert(0, "tools/studio")
+import rules
+nix, page = (dict(rules.flatten(p)) for p in (json.load(open(sys.argv[1])), rules.DEFAULTS))
+wrong = [f"{k}: {nix.get(k)!r} in lib/profile.nix, {page.get(k)!r} in rules.py" for k in sorted({*nix, *page}) if nix.get(k) != page.get(k)]
+sys.exit("FAILED  defaults\n" + "\n".join(wrong) if wrong else 0)
+PY
+  echo "ok      defaults: lib/profile.nix and rules.py agree"
+fi

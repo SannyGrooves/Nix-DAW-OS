@@ -19,7 +19,6 @@ import shutil
 import signal
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -47,9 +46,10 @@ HEAVY = {
 
 
 class Failed(Exception):
-    def __init__(self, message, code=1):
+    def __init__(self, message, code=1, field=None):
         super().__init__(message)
         self.code = code
+        self.field = field  # the setting that is wrong, when that is known
 
 
 def tell(**message):
@@ -69,12 +69,35 @@ def output(argv, **options):
     done = subprocess.run(argv, capture_output=True, text=True, **options)
     if done.returncode != 0:
         print(done.stderr.strip(), flush=True)
-        raise Failed(explain(done.stderr))
+        raise failed(done.stderr)
     return done.stdout.strip()
+
+
+def in_custom(text):
+    """What NixOS says about a mistake in payload/custom.nix, without its long paths. None when it is about something else."""
+    found = re.split(r"^\s*error:", text or "", flags=re.M)[-1]
+    if not re.search(r"/payload/custom\.nix\b", found):
+        return None
+    place = re.search(r"\n\s*at \S*/payload/custom\.nix:(\d+):\d+:", found)
+    if place:  # then Nix quotes the line itself, but only a few characters of it are of use here
+        hint = re.search(r"^\s*(Did you mean [^\n]+)", found, re.M)
+        return f"Line {place[1]}: {found[:place.start()].strip()}." + (f" {hint[1]}" if hint else "")
+    if "does not exist" in found:  # what the option was set to does not help
+        found = re.sub(r" Definition values:.*?(?=\n\s*\n|\Z)", "", found, flags=re.S)
+    found = re.sub(r"[`'\"]?/nix/store/[a-z0-9]{32}-source/(?:payload/)?([^\s'`\"]+)[`'\"]?", r"\1", found)
+    return re.sub(r"\n\s*\n", "\n", "\n".join(line.strip() for line in found.strip().splitlines()))[:1500]
+
+
+def failed(text):
+    own = in_custom(text)
+    return Failed("Your own NixOS settings have a mistake. " + own, field="customModule") if own else Failed(explain(text))
 
 
 def explain(text):
     """A plain sentence for the messages Nix gives most."""
+    refused = re.search(r"Failed assertions:\s*\n((?:.*\n?)+)", text or "")
+    if refused:
+        return "NixOS does not accept this combination: " + " ".join(refused[1].split())[:600]
     for pattern, answer in (
         (r"profile\.json: no package named ([^\s'\"]+)", r"There is no package named \1. Search for the right name under Linux programs."),
         (r"profile\.json: ([^\n]+)", r"\1."),
@@ -191,7 +214,7 @@ def preview(project):
     done = subprocess.run([*NIX, "build", ".#iso", "--dry-run", "--no-link"], cwd=project, capture_output=True, text=True)
     if done.returncode != 0:
         print(done.stderr, flush=True)
-        raise Failed(explain(done.stderr))
+        raise failed(done.stderr)
     result = read_dry_run(done.stderr)
     result["free"] = free("/nix/store")
     print(f"To download: {result['download']} ({result['unpacked']} unpacked). To build here: {result['build']} small parts.")
@@ -214,7 +237,7 @@ def build(project, target="iso", link="result-iso"):
         if now:
             tell(progress={"step": "build", **now})
     if process.wait() != 0:
-        raise Failed(explain("".join(tail)))
+        raise failed("".join(tail))
     found = sorted((project / link / "iso").glob("*.iso"))
     if len(found) != 1:
         raise Failed("The build ended, but there is no ISO in it.")
@@ -222,8 +245,30 @@ def build(project, target="iso", link="result-iso"):
     return found[0].resolve()
 
 
+def largest(project, count=20):
+    """The parts of the system that take the most space, unpacked: [["name", bytes], ...]."""
+    system = subprocess.run([*NIX, "eval", "--raw", ".#nixosConfigurations.iso.config.system.build.toplevel.outPath"],
+                            cwd=project, capture_output=True, text=True)
+    listed = subprocess.run([*NIX, "path-info", "--recursive", "--size", system.stdout.strip()], capture_output=True, text=True) \
+        if system.returncode == 0 else system
+    if listed.returncode != 0:
+        print("The largest parts could not be listed.", flush=True)  # the ISO itself is fine
+        return []
+    return read_sizes(listed.stdout, count)
+
+
+def read_sizes(text, count):
+    found = re.findall(r"^/nix/store/[a-z0-9]{32}-(\S+)\s+(\d+)$", text, re.M)
+    return [[name, int(size)] for name, size in sorted(found, key=lambda part: -int(part[1]))[:count]]
+
+
 def tested_file(project, iso):
     return project / ".studio" / "tests" / (iso.parts[3] if iso.parts[:3] == ("/", "nix", "store") else iso.name) / "result.json"
+
+
+def entries(project):
+    """The extra entries in the start menu of the ISO."""
+    return json.loads((project / "profile.json").read_text()).get("boot", {}).get("entries", [])
 
 
 def boot_test(project, iso, kind, override=False):
@@ -246,23 +291,39 @@ def boot_test(project, iso, kind, override=False):
         ovmf = output([*NIX, "build", ".#ovmf", "--no-link", "--print-out-paths"], cwd=project).split()[0]
         qemu = output([*NIX, "build", ".#qemu", "--no-link", "--print-out-paths"], cwd=project).split()[0]
         argv = [sys.executable, "tests/smoke.py", str(iso), "--ovmf", ovmf, "--qemu", f"{qemu}/bin/qemu-system-x86_64",
-                "--out", str(file.parent), "--result", str(file)]
-        started, done = time.time(), 0
-        with subprocess.Popen(argv + (["--quick"] if kind == "quick" else []), cwd=project, stdout=subprocess.PIPE,
-                              stderr=subprocess.STDOUT, text=True, errors="replace") as process:
-            for line in process.stdout:
-                print(line, end="", flush=True)
-                if line.startswith("["):
-                    done += 1
-                    tell(progress={"step": "test", "text": f"{done} checks done. Last: {line[7:60].split(':')[0].strip()}"})
-        if not file.is_file():
-            raise Failed("The boot test stopped before it had a result.")
-        result = json.loads(file.read_text())
+                "--out"]
+        done = 0
+
+        def start(out, part, *options):
+            nonlocal done
+            part.unlink(missing_ok=True)
+            with subprocess.Popen([*argv, str(out), "--result", str(part), *options], cwd=project, stdout=subprocess.PIPE,
+                                  stderr=subprocess.STDOUT, text=True, errors="replace") as process:
+                for line in process.stdout:
+                    print(line, end="", flush=True)
+                    if line.startswith("["):
+                        done += 1
+                        tell(progress={"step": "test", "text": f"{done} checks done. Last: {line[7:60].split(':')[0].strip()}"})
+            if not part.is_file():
+                raise Failed("The boot test stopped before it had a result.")
+            return json.loads(part.read_text())
+
+        whole = file.with_name("whole.json")
+        result = start(file.parent, whole, *(["--quick"] if kind == "quick" else []))
+        if kind == "full":  # then every other entry of the start menu has to start as well
+            for number, entry in enumerate(entries(project), 1):
+                print(f"== Start entry {number}: {entry['name']}", flush=True)
+                extra = start(file.parent / f"entry-{number}", file.with_name(f"entry-{number}.json"), "--quick", "--entry", str(number))
+                result["checks"] += [{**c, "name": f"{entry['name']}: {c['name']}"} for c in extra["checks"]]
+                result["passed"], result["failed"] = result["passed"] + extra["passed"], result["failed"] + extra["failed"]
+        write(file, json.dumps(result, indent=2))
     failed = [c["name"] for c in result["checks"] if not c["ok"]]
     if failed and not override:
         step("test", "failed", f"{len(failed)} of {len(result['checks'])} checks failed")
         tell(blocked=failed, screenshots=str(file.parent))
-        raise Failed("The boot test failed, so nothing was exported: " + "; ".join(failed[:5]) + ".", BLOCKED)
+        own = json.loads((project / "profile.json").read_text()).get("customModule")
+        raise Failed("The boot test failed, so nothing was exported: " + "; ".join(failed[:5]) + "."
+                     + (" Your own NixOS settings can be the reason. If they change this on purpose, export anyway." if own else ""), BLOCKED)
     note = f"{result['passed']} of {len(result['checks'])} checks passed"
     step("test", "done", note + (", exported anyway" if failed else ""))
     return {"run": True, "kind": "quick" if result["quick"] else "full", "firmware": result["firmware"],
@@ -333,7 +394,7 @@ def export(project, out, test, override, replace):
         export_steps(project, out, test, override, replace)
     except Failed as problem:
         old = earlier(out / iso_name(project)) if problem.code != EXISTS else None
-        raise Failed(f"{problem} {old}, without your changes." if old else str(problem), problem.code) from problem
+        raise Failed(f"{problem} {old}, without your changes." if old else str(problem), problem.code, problem.field) from problem
 
 
 def refuse_existing(target, replace):
@@ -367,14 +428,14 @@ def export_steps(project, out, test, override, replace):
         "built": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
         "builder": builder.version(project),
         "nixpkgs": release.get("name"), "nixpkgsRev": release.get("revision"),
-        "projectCommit": commit(project), "profile": profile, "test": outcome,
+        "projectCommit": commit(project), "profile": profile, "test": outcome, "largest": largest(project),
     }
     write(out / f"{target.name}.sha256", f"{sha256}  {target.name}\n")
     write(out / f"{target.name}.json", json.dumps(record, indent=2, ensure_ascii=False) + "\n")
     history.add(project, "export", record, folder=str(out))
     step("record", "done")
     print(f"ISO:      {target}\nChecksum: {target}.sha256\nRecord:   {target}.json", flush=True)
-    tell(result={"iso": str(target), "sha256": sha256, "bytes": size, "test": outcome})
+    tell(result={"iso": str(target), "sha256": sha256, "bytes": size, "test": outcome, "largest": record["largest"]})
 
 
 def candidate_folder(project):
@@ -390,7 +451,7 @@ def update(project, test):
         shutil.rmtree(folder)
     step("lock", "running")
     shutil.copytree(project, folder, symlinks=True, ignore=shutil.ignore_patterns(
-        ".studio", ".git", "plugins", "result*", "dist", "test-output", "__pycache__", "*.iso"))
+        ".studio", ".git", "plugins", "profiles", "result*", "dist", "test-output", "__pycache__", "*.iso"))
     if run([*NIX, "flake", "update", "--flake", f"path:{folder}"]) != 0:
         raise Failed("Nix could not look for newer packages. Check the internet connection.")
     before, after = packages.locked(project), packages.locked(folder)
@@ -497,7 +558,7 @@ def main():
         elif args.command == "clean":
             clean(project, args.keep, args.yes)
     except Failed as error:
-        tell(error=str(error))
+        tell(error=str(error), **({"field": error.field} if error.field else {}))
         print(str(error), file=sys.stderr, flush=True)
         return error.code
     return 0

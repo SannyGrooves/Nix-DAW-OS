@@ -25,6 +25,8 @@ echo "nix $*" >> "$FAKE/calls"
 case "$*" in
   *--version*) echo "nix (Nix) 2.34" ;;
   *"flake update"*) [ -e "$FAKE/no-news" ] || sed -i 's/26.11.1.aaaa/26.11.2.bbbb/' "${!##path:}/flake.lock" ;;
+  *path-info*) [ -e "$FAKE/no-sizes" ] && exit 1
+     for i in $(seq 1 25); do echo "/nix/store/$(printf '%032d' "$i")-part-$i   $((i * 1000))"; done ;;
   *diff-closures*) echo "firefox: 1 -> 2" ;;
   *" eval "*) [ ! -e "$FAKE/bad-profile" ] || { echo "error: profile.json: no package named nope" >&2; exit 1; }; echo /nix/store/x.drv ;;
   *--dry-run*) cat "$FAKE/dry-run" >&2 ;;
@@ -127,6 +129,16 @@ class Pipeline(unittest.TestCase):
         self.assertIn("it is missing", self.text)
         self.assertNotIn(" build ", (self.fake / "calls").read_text())
 
+    def test_the_record_names_the_largest_parts(self):
+        self.assertEqual(self.export(), 0, getattr(self, "text", ""))
+        record = json.loads(next(self.out.glob("*.iso.json")).read_text())
+        self.assertEqual((len(record["largest"]), record["largest"][0]), (20, ["part-25", 25000]))
+
+    def test_an_export_does_not_fail_when_the_sizes_are_unknown(self):
+        (self.fake / "no-sizes").touch()
+        self.assertEqual(self.export(), 0, getattr(self, "text", ""))
+        self.assertEqual(json.loads(next(self.out.glob("*.iso.json")).read_text())["largest"], [])
+
     def test_a_failed_boot_test_blocks_the_export(self):
         (self.fake / "broken").touch()
         self.assertEqual(self.export(), pipeline.BLOCKED)
@@ -167,11 +179,44 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(self.export("--replace"), 0)
         self.assertEqual((self.out / "demo-1.0-x86_64.iso").read_bytes(), b"an image")
 
+    def test_the_full_start_test_starts_every_entry_of_the_menu(self):
+        profile = json.loads((self.root / "profile.json").read_text())
+        profile["boot"] = {"entries": [{"name": "Zen", "kernel": "zen"}, {"name": "Safe", "parameters": ["nomodeset"]}]}
+        (self.root / "profile.json").write_text(json.dumps(profile))
+        self.assertEqual(self.export(), 0, self.text)
+        self.assertEqual((self.fake / "tested").read_text(), "xxx")
+        self.assertIn('"passed": 6', self.text)
+        # The same image again: the result of all of them is known.
+        self.assertEqual(self.export("--replace"), 0, self.text)
+        self.assertEqual((self.fake / "tested").read_text(), "xxx")
+
     def test_a_wrong_setting_is_explained(self):
         (self.fake / "bad-profile").touch()
         self.assertEqual(self.export(), 1)
         self.assertIn("There is no package named nope", self.text)
         self.assertEqual(self.exported(), [])
+
+    def test_a_mistake_in_your_own_settings_is_said_without_the_long_paths(self):
+        # What Nix 2.31 and NixOS 26.11 print, shortened.
+        file = "/nix/store/" + "d" * 32 + "-source/payload/custom.nix"
+        start = "error:\n       … while calling the 'seq' builtin\n\n       (stack trace truncated)\n\n       error: "
+        for said, wanted in (
+            (f"The option `services.flatpack' does not exist. Definition values:\n       - In `{file}':\n           {{\n             enable = true;\n           }}\n\n       Did you mean `services.flatpak'?",
+             "The option `services.flatpack' does not exist.\nDid you mean `services.flatpak'?"),
+            (f"A definition for option `services.flatpak.enable' is not of type `boolean'. Definition values:\n       - In `{file}': \"yes\"",
+             "A definition for option `services.flatpak.enable' is not of type `boolean'. Definition values:\n- In custom.nix: \"yes\""),
+            (f"syntax error, unexpected '}}', expecting ';'\n       at {file}:3:34:\n            3| {{ a = true }}\n             |      ^\n",
+             "Line 3: syntax error, unexpected '}', expecting ';'."),
+            (f"attribute 'helo' missing\n       at {file}:1:49:\n            1| pkgs.helo\n             | ^\n            2|\n       Did you mean one of halo or hello?",
+             "Line 1: attribute 'helo' missing. Did you mean one of halo or hello?"),
+        ):
+            self.assertEqual(pipeline.in_custom(start + said), wanted)
+            self.assertEqual(pipeline.failed(start + said).field, "customModule")
+        # It is named in the trace, but the mistake is somewhere else.
+        self.assertIsNone(pipeline.in_custom(f"error:\n   … while evaluating definitions from `{file}'\n\n   error: something else"))
+        self.assertIsNone(pipeline.in_custom(None))
+        self.assertEqual(pipeline.explain("error:\n       Failed assertions:\n       - Choose one\n         of two."),
+                         "NixOS does not accept this combination: - Choose one of two.")
 
     def test_a_copy_that_fails_leaves_nothing(self):
         with self.assertRaises(pipeline.Failed):

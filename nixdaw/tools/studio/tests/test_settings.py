@@ -16,6 +16,7 @@ import zipfile
 from pathlib import Path
 
 import test_studio  # noqa: F401  (puts the tool on the path)
+import custom
 import history
 import packages
 import rules
@@ -64,14 +65,59 @@ class Rules(unittest.TestCase):
         for path, wrong in [
             ("audio.quantum", "lots"), ("audio.quantum", 16), ("audio.quantum", True), ("audio.quantum", 128.0), ("audio.rate", 22050),
             ("audio.server", "oss"), ("audio.jackDevice", "hw:0; reboot"), ("audio.daws", "ardour"), ("audio.plugins", ["a b"]),
-            ("tuning.power", "turbo"), ("tuning.dawMode", 1), ("tuning.extraDaws", ["a/b"]), ("kernel", "zen"), ("windows.enable", "yes"),
-            ("packages", ["x", "x"]), ("unfree", None), ("iso.compression", "none"), ("locale.language", "Dutch"),
+            ("tuning.power", "turbo"), ("tuning.dawMode", 1), ("tuning.extraDaws", ["a/b"]), ("kernel", "hardened"), ("windows.enable", "yes"),
+            ("packages", ["x", "x"]), ("unfree", None), ("iso.compression", "xz"), ("locale.language", "Dutch"),
             ("locale.keyboard", "us'"), ("locale.timeZone", "../etc/passwd"), ("taskbar.pinned", ["a"] * 13), ("fileManager", "thunar"),
             ("desktop", "xfce"), ("twinDesk", "yes"), ("theme.macStyle", "sonoma"),
+            ("boot.textMenu", "no"), ("boot.entries", {}), ("boot.entries", [{"name": "x"}]), ("boot.entries", [{"kernel": "zen"}]),
+            ("boot.entries", [{"name": "x", "kernel": "hardened"}]), ("boot.entries", [{"name": "x", "parameters": ["a b"]}]),
+            ("boot.entries", [{"name": "x'", "kernel": "zen"}]), ("boot.entries", [{"name": "x", "kernel": "zen", "init": "y"}]),
+            ("boot.entries", [{"name": "x", "kernel": "zen"}, {"name": "X", "kernel": "latest"}]),
+            ("boot.entries", [{"name": f"x{n}", "kernel": "zen"} for n in range(7)]), ("boot.entries", [{"name": "x", "parameters": "quiet"}]),
+            ("boot.timeout", 0), ("boot.splashTheme", "../x"), ("boot.memtest", "on"), ("branding.menuPrefix", "a\nb"), ("branding.edition", "'x"),
+            ("iso.manuals", 1), ("iso.rescueTools", None), ("storage.filesystems", ["btrfs"]), ("storage.filesystems", ["zfs", "zfs"]),
+            ("extras.flatpak", "yes"), ("extras.appimage", 0), ("locale.formats", "nl"), ("audio.minQuantum", 8), ("audio.maxQuantum", 9000),
+            ("audio.allowedRates", [22050]), ("audio.allowedRates", [44100]), ("audio.allowedRates", ["48000"]), ("audio.allowedRates", 48000),
+            ("audio.resampleQuality", 15), ("audio.jackByDefault", "yes"), ("audio.modules", ["reverb"]), ("audio.modules", [True]), ("audio.modules", ["network", "network"]),
+            ("audio.jackPeriods", 1), ("audio.jackDesktopSound", 1), ("audio.systemCheck", None),
+            ("soundCard.match", "a b"), ("soundCard.match", "x\"; y"), ("soundCard.name", "'x"), ("soundCard.headroom", -1), ("soundCard.headroom", True),
+            ("soundCard.periodSize", 100), ("soundCard.periods", 1), ("soundCard.neverSleep", 0), ("soundCard.proAudio", "on"), ("soundCard.irqMode", 1),
+            ("soundCard.disableBatch", None), ("soundCard.rate", 22050), ("soundCard.format", "MP3"), ("soundCard.implicitFeedback", "1"), ("soundCard.volume", 1),
+            ("customModule", "../x.nix"), ("customModule", True),
         ]:
             section, _, key = path.partition(".")
             profile = rules.merge(rules.DEFAULTS, {section: {key: wrong}} if key else {section: wrong})
             self.assertEqual(list(rules.validate(profile)), [path], f"{path} = {wrong!r}")
+
+    def test_the_buffer_lies_between_the_smallest_and_the_largest(self):
+        for quantum, low, high, good in ((128, 128, 128, True), (128, 256, 2048, False), (512, 32, 256, False)):
+            errors = rules.validate(rules.merge(rules.DEFAULTS, {"audio": {"quantum": quantum, "minQuantum": low, "maxQuantum": high}}))
+            self.assertEqual(list(errors), [] if good else ["audio.quantum"])
+        # Settings from before there was a choice, with a buffer only.
+        self.assertEqual(rules.validate({"audio": {"quantum": 64}}), {})
+
+    def test_a_name_for_the_sound_card_needs_to_know_which_card(self):
+        for card, wrong in (({"name": "Studio"}, ["soundCard.match"]), ({"name": "Studio", "match": "Focusrite"}, []), ({"match": "usb-"}, [])):
+            self.assertEqual(list(rules.validate(rules.merge(rules.DEFAULTS, {"soundCard": card}))), wrong)
+
+    def test_the_bundles_name_free_packages_that_the_settings_accept(self):
+        for bundle in rules.BUNDLES.values():
+            changes = {"audio": {"daws": bundle["daws"], "plugins": bundle["plugins"]}, "packages": bundle["packages"]}
+            self.assertEqual(rules.validate(rules.merge(rules.DEFAULTS, changes)), {}, bundle["title"])
+            self.assertGreater(bundle["megabytes"], 0)
+            self.assertFalse({"reaper", "bitwig-studio", "renoise"} & {*bundle["daws"], *bundle["plugins"], *bundle["packages"]})
+
+    def test_every_new_setting_has_a_control_on_the_page(self):
+        page = (REPO / "tools/studio/static/index.html").read_text()
+        for path, _ in rules.flatten(rules.DEFAULTS):
+            if path in ("schema", "apps", "plugins", "icons.sha256", "branding.logo", "branding.wallpaper", "branding.bootImage", "theme.colors", "boot.entries"):
+                continue  # these have a part of the page of their own
+            self.assertRegex(page, rf'data-(key|list|set)="{re.escape(path)}"', path)
+        for path in ("kernel", "iso.compression", "boot.splashTheme"):
+            offered = re.findall(r'value="([a-z]+)"', re.search(rf'<select data-key="{path}"[^>]*>(.*?)</select>', page, re.S)[1])
+            self.assertEqual([v for v in offered if rules.RULES[path](v)], [], path)
+        offered = re.findall(r'value="([a-z0-9]+)"', re.search(r'data-set="storage.filesystems">(.*?)</div>', page, re.S)[1])
+        self.assertIsNone(rules.RULES["storage.filesystems"](offered))
 
     def test_the_file_manager_is_the_same_everywhere(self):
         smoke = (REPO / "tests/smoke.py").read_text()
@@ -82,7 +128,7 @@ class Rules(unittest.TestCase):
             self.assertIn(f'{choice}: "{entry}"', page)
         self.assertEqual(rules.DEFAULTS["taskbar"]["pinned"][0], "com.rustyfiles.linux")
         pinned = json.dumps(rules.DEFAULTS["taskbar"]["pinned"])
-        self.assertIn(f'"taskbar": {{"pinned": {pinned}}}', smoke)
+        self.assertIn("rules.merge(rules.DEFAULTS, given)", smoke)
         nix = " ".join((REPO / "lib/profile.nix").read_text().split())
         self.assertIn(" ".join(f'"{name}"' for name in rules.DEFAULTS["taskbar"]["pinned"]), nix)
 
@@ -190,7 +236,8 @@ class Tool(unittest.TestCase):
     def test_every_setting_makes_the_round_trip(self):
         changes = {"kernel": "latest", "fileManager": "dolphin", "twinDesk": True, "audio": {"rate": 96000, "quantum": 256, "server": "jack2", "jackDevice": "hw:PCH", "daws": ["reaper"], "plugins": []},
                    "tuning": {"power": "automatic", "idlePolling": True, "dawMode": False, "tickless": True, "extraDaws": ["bitwig-studio"]},
-                   "windows": {"enable": False, "vstBridge": False}, "iso": {"compression": "fast"}, "packages": ["obs-studio"], "unfree": True,
+                   "boot": {"timeout": 5, "memtest": False, "splashTheme": "spinner"}, "storage": {"filesystems": ["ntfs"]}, "extras": {"flatpak": True},
+                   "windows": {"enable": False, "vstBridge": False}, "iso": {"compression": "balanced", "manuals": False}, "packages": ["obs-studio"], "unfree": True,
                    "locale": {"timeZone": "Europe/Brussels", "language": "nl_NL", "keyboard": "us:intl"}, "taskbar": {"pinned": ["firefox"]}}
         self.assertEqual(self.ask("PUT", "/api/profile", changes), (200, {}))
         profile = self.ask("GET", "/api/state")[1]["profile"]
@@ -325,6 +372,95 @@ class Tool(unittest.TestCase):
         self.assertEqual((self.saved()["audio"]["quantum"], self.saved()["apps"][0]["file"]), (256, "synth.exe"))
         self.assertEqual((self.root / "payload/synth.exe").read_bytes(), EXE)
         self.assertEqual(history.entries(self.root)[0]["kind"], "before import")
+
+    def test_own_nixos_settings_are_saved_and_need_a_text_before_they_are_on(self):
+        on = {"customModule": "custom.nix"}
+        self.assertIn("customModule", self.ask("PUT", "/api/profile", on)[1]["errors"])
+        self.assertEqual(self.ask("PUT", "/api/custom", b"{ }\r\n")[0], 200)
+        self.assertEqual((self.root / "payload/custom.nix").read_bytes(), b"{ }\n")
+        self.assertEqual(self.ask("PUT", "/api/profile", on)[0], 200)
+        self.assertEqual(self.ask("GET", "/api/state")[1]["custom"]["text"], "{ }\n")
+        for wrong in (b"\0", b"\xff\xfe", b"#" * 200_001):
+            self.assertEqual(self.ask("PUT", "/api/custom", wrong)[0], 400)
+        (self.root / "payload/custom.nix").unlink()
+        self.assertIn("custom.nix is missing", " ".join(self.ask("GET", "/api/state")[1]["warnings"]))
+        self.ask("PUT", "/api/custom", b"{ }")
+        self.assertEqual(self.ask("PUT", "/api/custom", b" \n")[0], 200)
+        self.assertEqual((self.saved()["customModule"], (self.root / "payload/custom.nix").exists()), ("", False))
+
+    def test_own_nixos_settings_of_someone_else_stay_off_until_they_are_allowed(self):
+        on = {"customModule": "custom.nix"}
+        self.ask("PUT", "/api/custom", b"{ theirs = 1; }")
+        self.ask("PUT", "/api/profile", on)
+        self.ask("POST", "/api/profiles/save", {"name": "With"})
+        packed = self.ask("GET", "/api/settings.zip")[1]
+        self.ask("PUT", "/api/custom", b"{ mine = 1; }")
+        self.assertEqual(self.ask("POST", "/api/import", packed)[0], 200)
+
+        def shown():
+            return self.ask("GET", "/api/state")[1]["custom"]
+        self.assertEqual((self.saved()["customModule"], shown()["text"], shown()["fromOthers"]), ("", "{ theirs = 1; }\n", True))
+        # Not by turning it on, not by opening a profile that had it on, and not by a small change.
+        self.assertIn("someone else", self.ask("PUT", "/api/profile", on)[1]["errors"]["customModule"])
+        self.assertEqual(self.ask("POST", "/api/profiles/open", {"name": "With"})[0], 200)
+        self.assertEqual(self.saved()["customModule"], "")
+        read = shown()["sha256"]
+        self.ask("PUT", "/api/custom", b"{ theirs = 2; }")
+        self.assertTrue(shown()["fromOthers"])
+        # Only the text that was on the page can be allowed.
+        self.assertEqual(self.ask("POST", "/api/custom/allow", {"sha256": read})[0], 400)
+        self.assertEqual(self.ask("POST", "/api/custom/allow", {"sha256": shown()["sha256"]})[0], 200)
+        self.assertEqual(self.ask("PUT", "/api/profile", on)[0], 200)
+        # What was replaced is in the history, with its text.
+        before = next(e for e in history.entries(self.root) if e["kind"] == "before import")
+        self.assertEqual(self.ask("POST", "/api/restore", {"id": before["id"]})[0], 200)
+        self.assertEqual((shown()["text"], self.saved()["customModule"], shown()["fromOthers"]), ("{ mine = 1; }\n", "custom.nix", False))
+
+    def test_a_zip_that_wants_own_settings_must_hold_them(self):
+        self.ask("PUT", "/api/custom", b"{ }")
+        for files in ({}, {"payload/custom.nix": b"\0"}, {"payload/custom.nix": b"#" * 200_001}, {"payload/other.nix": b"{ }"}):
+            data = io.BytesIO()
+            with zipfile.ZipFile(data, "w") as archive:
+                archive.writestr("profile.json", json.dumps({**test_studio.PROFILE, "customModule": "custom.nix"}))
+                for name, content in files.items():
+                    archive.writestr(name, content)
+            self.assertEqual(self.ask("POST", "/api/import", data.getvalue())[0], 400)
+        self.assertEqual(custom.state(self.root)["text"], "{ }\n")
+        self.assertFalse(custom.from_others(self.root))
+
+    def test_profiles_are_saved_opened_renamed_and_deleted(self):
+        def do(what, code=200, **body):
+            answer = self.ask("POST", f"/api/profiles/{what}", body)
+            self.assertEqual(answer[0], code, answer)
+        do("save", name="Studio")
+        self.ask("PUT", "/api/profile", {"kernel": "zen", "audio": {"quantum": 512}})
+        do("save", name="Laptop 2")
+        found = {p["name"]: p["same"] for p in self.ask("GET", "/api/state")[1]["profiles"]}
+        self.assertEqual(found, {"Laptop 2": True, "Studio": False})
+        # Programs and pictures belong to all profiles.
+        self.ask("POST", "/api/payload", EXE, name="My Synth", file="synth.exe")
+        self.ask("POST", "/api/asset/logo", test_studio.PNG)
+        do("open", name="Studio")
+        now = self.saved()
+        self.assertEqual((now["kernel"], now["audio"]["quantum"], now["apps"][0]["file"], now["branding"]["logo"]), ("default", 256, "synth.exe", "logo.png"))
+        self.assertEqual(history.entries(self.root)[0]["kind"], "before profile")
+        self.assertNotIn("apps", json.loads((self.root / "profiles/Studio.json").read_text()))
+        do("save", 400, name="studio")
+        do("save", name="Studio", replace=True)
+        do("rename", 400, name="Studio", to="laptop 2")
+        do("rename", name="Studio", to="studio")
+        do("delete", name="Laptop 2")
+        self.assertEqual([p.name for p in (self.root / "profiles").iterdir()], ["studio.json"])
+        for name in ("../profile", "a/b", "", ".x", "x.", "x" * 49, None, 3, "gone"):
+            do("open", 400, name=name)
+            do("delete", 400, name=name)
+            do("rename", 400, name="studio", to=name) if name != "gone" else None
+            do("save", 400, name=name) if name != "gone" else None
+        (self.root / "profiles/studio.json").write_text('{"audio": {"quantum": 1}}')
+        before = self.saved()
+        do("open", 400, name="studio")
+        self.assertEqual(self.saved(), before)
+        self.assertFalse(self.ask("GET", "/api/state")[1]["profiles"][0]["good"])
 
     def test_harmful_or_broken_zips_change_nothing(self):
         def packed(**files):

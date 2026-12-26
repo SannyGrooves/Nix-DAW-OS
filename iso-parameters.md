@@ -258,7 +258,7 @@ And next to it:
 | `services.pipewire.extraConfig.pipewire` with `context.modules` | Virtual cables, noise removal, an equaliser for your room, 7.1 on headphones, sound over the network | no | **2** `audio.modules` |
 | `services.pipewire.extraConfig.pipewire-pulse` | Buffers of ordinary desktop programs | no | **3** |
 | `services.pipewire.extraConfig.client` with `resample.quality` | 0 to 14, **4**. Higher is cleaner and costs more processor time | no | **2** `audio.resampleQuality` |
-| `services.pipewire.jack.enable` | JACK programs reach PipeWire without the `pw-jack` command | no | **1** `audio.jackByDefault` |
+| `services.pipewire.jack.enable` | JACK programs reach PipeWire without the `pw-jack` command. **Deprecated**: it affects every program. Menu entries that start with `pw-jack` do the same safely | no | **1** `audio.jackByDefault`, through menu entries |
 | `services.pipewire.raopOpenFirewall` | AirPlay speakers | no | **3** |
 | `security.rtkit.enable` | Realtime priority for PipeWire | fixed: on | – |
 | `security.pam.loginLimits` | Realtime priority and locked memory for the group `audio` | fixed: 95, unlimited | – |
@@ -488,6 +488,8 @@ The last one matters most for experts: with one text field in the builder, all 2
 | Say what is measured and what is not | Many tuning tips have no effect |
 
 ## 17. Proposed `profile.json`
+
+The phases, and the final names of some keys, are in [update.md](update.md). Where the two differ, that file counts.
 
 Only new keys, with the defaults that keep today's image. Keys of priority 1 and the most useful of 2:
 

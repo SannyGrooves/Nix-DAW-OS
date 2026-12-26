@@ -459,8 +459,10 @@ Last updated on 24 December 2026.
 | [07 Audio](nixdaw/docs/07-audio.md) | Buffer sizes, Ardour, plug-ins, JACK |
 | [08 Performance](nixdaw/docs/08-performance.md) | Low-latency settings, DAW mode, ASIO, the Latency Checker |
 | [ISO parameters](iso-parameters.md) | Everything a NixOS image lets you change, what the builder has now, and what to add next |
+| [Update plan](update.md) | The phases in which the new features get into the builder, and what each one needs |
+| [Development guide for AI agents](development.md) | How an AI coding agent carries out the update plan |
 
-What changed is in the [change list](CHANGELOG.md), and what comes next is in [development-prompt.md](development-prompt.md).
+What changed is in the [change list](CHANGELOG.md), and what comes next is in the [update plan](update.md). The earlier milestones are in [development-prompt.md](development-prompt.md).
 
 ## Licence and trademarks
 

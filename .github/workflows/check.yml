@@ -9,8 +9,12 @@ on:
         description: Build the test image and start it
         type: boolean
         default: true
+      install:
+        description: Install on a virtual disk, in seven ways
+        type: boolean
+        default: true
   schedule:
-    - cron: "0 3 * * 1" # Monday night: the boot test
+    - cron: "0 3 * * 1" # Monday night: the boot and installation tests
 
 permissions:
   contents: read
@@ -86,6 +90,47 @@ jobs:
         if: always()
         with:
           name: screenshots-${{ matrix.style }}
+          path: nixdaw/test-output/
+
+  install:
+    name: Installing (${{ matrix.kind }}, ${{ matrix.firmware }})
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.install)
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [plain, encrypted, ext4, everything, secure, beside]
+        firmware: [uefi]
+        include:
+          - { kind: encrypted, firmware: bios }
+    steps:
+      - uses: actions/checkout@v7
+      - name: Choose a small system
+        run: |
+          jq '.desktop = "xfce" | .fileManager = "thunar" | .taskbar.pinned = ["thunar", "firefox"] | .theme.macStyle = "off" | .packages = []
+            | .audio += {daws: [], plugins: ["calf"]} | .iso = {compression: "fast", manuals: false, rescueTools: false} | .storage.filesystems = ["ntfs"]' profile.json >new.json
+          mv new.json profile.json
+        working-directory: nixdaw
+      - uses: cachix/install-nix-action@v32
+        with:
+          enable_kvm: true
+      - name: Make room
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+      - run: |
+          nix build .#iso-test -o result-iso
+          qemu=$(nix build .#qemu --no-link --print-out-paths | head -1)
+          ovmf=$(nix build ".#ovmf$([ "$KIND" = secure ] && echo -secure)" --no-link --print-out-paths | head -1)
+          python3 tests/install_test.py result-iso/iso/*.iso --kind "$KIND" --firmware "$FIRMWARE" --ovmf "$ovmf" \
+            --qemu "$qemu/bin/qemu-system-x86_64" --out test-output --result test-output/result.json
+        working-directory: nixdaw
+        env:
+          KIND: ${{ matrix.kind }}
+          FIRMWARE: ${{ matrix.firmware }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: install-${{ matrix.kind }}-${{ matrix.firmware }}
           path: nixdaw/test-output/
 
   first-start:

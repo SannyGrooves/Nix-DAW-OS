@@ -141,7 +141,7 @@ Reference: <https://wiki.nixos.org/wiki/Installing_NixOS_from_a_USB_stick>
 
 ## Install on a disk
 
-Start the PC from the stick and choose **Install DAW-OS** in the menu, or run `sudo daw-os-install`. **Everything on the disk you choose is erased**, also Windows; it cannot be installed next to another system on the same disk. Back up first.
+Start the PC from the stick and choose **Install DAW-OS** in the menu, or run `sudo daw-os-install`. **Everything on the disk you choose is erased**, also Windows, unless you choose the free space of that disk ([next to Windows](04-iso-builder.md#next-to-windows)). Back up first.
 
 It shows each disk with its size and contents, and asks for the disk, your user name, computer name, password, time zone and keyboard, whether to encrypt the disk, and whether to change what the maker of the ISO chose, such as the file system ([guide 04](04-iso-builder.md#installing)). Nothing changes until you type the disk's name a second time. It needs a disk of at least 32 GB and an internet connection, because it downloads what the ISO does not hold.
 

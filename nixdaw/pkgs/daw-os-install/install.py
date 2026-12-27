@@ -16,12 +16,14 @@ import getpass
 import glob
 import json
 import os
+import pwd
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
+import urllib.request
 from pathlib import Path
 
 SOURCE = Path("/etc/nixdaw/flake")
@@ -258,9 +260,30 @@ def stable_name(disk):
 
 def valid(kind, value):
     pattern, message = NAMES[kind]
-    if not re.fullmatch(pattern, value) or (kind == "user" and value in RESERVED):
+    if not re.fullmatch(pattern, value):
         return message
+    if kind == "user" and (value in RESERVED or value in taken()):
+        return "the system uses that name itself; choose another"
     return None
+
+
+def taken():
+    """Names of the system's own accounts, such as gdm. The new system has the same ones as this image."""
+    return {account.pw_name for account in pwd.getpwall() if not 1000 <= account.pw_uid < 30000}
+
+
+def check_internet(nix_options):
+    """Before anything is erased: without packages the installation stops halfway."""
+    places = [value for name, value in zip(nix_options, nix_options[1:]) if name == "substituters"]
+    address = (places[-1].split() if places else ["https://cache.nixos.org"])[0].rstrip("/") + "/nix-cache-info"
+    for wait in (0, 3, 6):
+        time.sleep(wait)
+        try:
+            with urllib.request.urlopen(address, timeout=15):
+                return
+        except (OSError, ValueError) as reason:
+            problem = reason
+    raise Stop(f"There is no internet, and the installation needs it ({problem}). Connect a cable or Wi-Fi and start again. Nothing was changed.")
 
 
 def question(text, default=None, check=None):
@@ -501,6 +524,7 @@ def install(args):
     profile["locale"] = {"timeZone": "Europe/Amsterdam", "language": "en_US", "keyboard": "us", **profile.get("locale", {})}
     uefi = Path("/sys/firmware/efi").is_dir()
     plan = choose(args, profile, uefi)
+    check_internet(args.nix_option)
     disk, user, choices, secret = plan["disk"], plan["user"], plan["choices"], plan["secret"]
     extra = secret is not None and not uefi  # a partition for the kernels
     device, boot, root = f"/dev/{disk['name']}", partition(disk["name"], 2 if extra else 1), partition(disk["name"], 3 if extra else 2)

@@ -93,6 +93,7 @@ A flake inside a git repository **only sees files that git tracks**. After addin
 | `browser.noTelemetry` | `false` | no reports to Mozilla, no sponsored tiles and stories |
 | `network.openPorts` | `[]` | openings in the firewall, such as `udp:9000` or `tcp:8000-8010`. Everything else stays closed |
 | `install.encrypt` | `"ask"` | what the [installer](#installing) offers first: `ask`, `yes` or `no` for an encrypted disk |
+| `install.besideWindows` | `"ask"` | offer the free space of a disk; `no`: whole disks only |
 | `install.layout`, `install.swap` | `"btrfs"`, `0` | the file system, or `ext4`; and GiB of extra memory on the disk, to 64 |
 | `install.snapshots` | `false` | earlier versions of the files in `/home`. Needs `btrfs` |
 | `install.bootLoader`, `install.secureBoot` | `"auto"`, `false` | or `limine`, the start menu with your picture, which can do [Secure Boot](#secure-boot) |
@@ -269,13 +270,26 @@ Mesa has the version of the NixOS release; **Update packages** under **Maintain*
 
 ## Installing
 
-`daw-os-install` erases a whole disk. No disk is chosen for you, a disk in use is refused, and you type its name before anything changes. It offers what `install` in `profile.json` says, and whoever installs can change it. The new system keeps those choices in its own `/etc/nixos/profile.json`.
+`daw-os-install` erases a whole disk, or uses its free space and keeps the rest ([next to Windows](#next-to-windows)). No disk is chosen for you, a disk in use is refused, and you type its name before anything changes. It offers what `install` in `profile.json` says, and whoever installs can change it. The new system keeps those choices in its own `/etc/nixos/profile.json`.
 
 - **Encryption** is LUKS2 around everything except the kernels. The password is asked at every start, as often as needed. Nobody can recover it. The installer shows how to copy the start of the disk, without which the password opens nothing. When you switch the computer off three times at that question right after an update, the start menu takes the version before it; the next `nixos-rebuild` puts the new one back.
 - **Extra memory on the disk** is a file, `/swap/swapfile`, and is encrypted with the disk. It is much slower than memory.
 - **Earlier versions of your files** are made every hour by [snapper](http://snapper.io): of 12 hours, 7 days and 4 weeks, in `/home/.snapshots`. `snapper -c home list` shows them. It is not a backup.
 - **Limine** shows your picture. It does not count failed starts, so after an update that does not start you choose the older version yourself. The standard start menu goes back by itself. Computers that start through BIOS always get GRUB.
 - **Weekly updates** get newer packages of the same NixOS release. Nothing restarts by itself. When the update fails, everything stays as it was; `journalctl -u daw-os-update` says why. A version of this builder with new functions still has to be installed by you.
+
+### Next to Windows
+
+**Only tried in an emulator, not yet on a computer with Windows 11.** Make a backup on another disk first.
+
+1. In Windows, open **Disk Management**, right-click the large partition, choose **Shrink Volume**, and leave at least 32 GiB of new space empty. DAW-OS never makes a partition of Windows smaller.
+2. When Windows uses BitLocker, or "device encryption", get the [recovery key](https://aka.ms/myrecoverykey) on paper or on another device. Windows can ask for it after the start menu changes.
+3. Turn off fast startup: **Control Panel**, **Power Options**, **Choose what the power buttons do**. Then shut down.
+4. Start the stick, install, choose the disk, and answer `free`.
+
+The installer shows which partitions stay before you type the disk's name. It adds a start partition of its own and one for DAW-OS, and writes nothing else. Afterwards it compares the old partitions with how they were; a list of them is in `/etc/nixos/partitions-before.sfdisk`. When it is stopped, it takes its two partitions away again. After a power cut you do that yourself, in Disk Management: they are called `DAW-OS start` and `daw-os`.
+
+It refuses when the computer starts through BIOS, when the disk has an old partition table (MBR), and when Windows is only asleep. Windows is in the start menu of DAW-OS, and in that of the computer.
 
 For several of the same computers, put the answers in a file:
 
@@ -288,7 +302,7 @@ chmod 600 answers.json
 sudo daw-os-install --answers answers.json
 ```
 
-With `disk` in the file it asks only for missing passwords and for the disk's name; `--confirm nvme0n1` answers that too. The other keys are `host`, `timeZone`, `windowsClock` (`true` when Windows is on another disk of the computer) and those of `install`. A file with a password in it is refused when others can read it. Never put it on the ISO.
+`"space": "free"` uses the free space of the disk; add `"bitlockerKey": true` when you have that key. With `disk` in the file it asks only for missing passwords and for the disk's name; `--confirm nvme0n1` answers that too. The other keys are `host`, `timeZone`, `windowsClock` (`true` when Windows is on another disk of the computer) and those of `install`. A file with a password in it is refused when others can read it. Never put it on the ISO.
 
 ## Your own NixOS settings
 

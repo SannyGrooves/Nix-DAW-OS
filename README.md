@@ -212,9 +212,9 @@ This report comes from an emulator, so its times say nothing about a real PC.
 
 ## Install on a disk
 
-Choose **Install DAW-OS** in the Start menu, or run `sudo daw-os-install`. It needs an internet connection and **erases the whole disk you choose**. No disk is chosen for you, and you have to type the name of the disk before anything changes.
+Choose **Install DAW-OS** in the Start menu, or run `sudo daw-os-install`. It needs an internet connection and **erases the whole disk you choose**, unless that disk has free space and you choose to use only that. No disk is chosen for you, and you have to type the name of the disk before anything changes.
 
-It can encrypt the disk; then you type a password at every start. It cannot install beside Windows on the same disk. The page **Installing** of the builder sets what it offers first.
+It can encrypt the disk; then you type a password at every start. Installing next to Windows was tried in an emulator only, so [read this first](nixdaw/docs/04-iso-builder.md#next-to-windows). The page **Installing** of the builder sets what it offers first.
 
 ## How it fits together
 

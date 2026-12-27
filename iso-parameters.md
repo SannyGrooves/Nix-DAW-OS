@@ -397,9 +397,9 @@ The live system forgets everything when it stops. NixOS has no switch for this, 
 | `fileSystems`, or [disko](https://github.com/nix-community/disko) (in NixOS as a package, 1.13) | Btrfs, ext4, XFS, more disks | Layout as a file. `disko-install` does the whole installation from it | fixed: Btrfs | **1** `install.layout` |
 | `services.snapper.configs`, `services.btrfs.autoScrub.enable` | | Snapshots of your projects, so you can go back | yes (1.14.0) | – ; `install.snapshots` |
 | `swapDevices` | size | Swap on disk. Needed for hibernation | yes (1.14.0) | – ; `install.swap` |
-| Next to Windows | | Installing in free space, without erasing | no | **1** `install.besideWindows`. Most work, and most risk |
+| Next to Windows | | Installing in free space, without erasing | yes (1.15.0) | – ; `install.besideWindows` |
 | `boot.loader.systemd-boot.enable`, `boot.loader.grub.enable`, `boot.loader.limine.enable`, `boot.loader.refind.enable` | | Which start menu the installed system has | yes (1.14.0) | – ; `install.bootLoader` |
-| `boot.loader.systemd-boot.windows` | | Windows in the start menu | no | **1** with "next to Windows" |
+| `boot.loader.systemd-boot.windows` | | Windows in the start menu | yes (1.15.0) | – ; with "next to Windows" |
 | `boot.loader.limine.style.wallpapers`, `boot.loader.grub.theme` | | Your branding in the installed start menu | yes (1.14.0) | – ; `install.bootLoader` |
 | `boot.loader.systemd-boot.configurationLimit` | number | How many older versions stay in the menu | fixed: 10 | **3** |
 | `boot.loader.systemd-boot.bootCounting.enable` | true, **false** | Goes back by itself after a failed update | fixed: on | – |

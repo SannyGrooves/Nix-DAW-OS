@@ -159,6 +159,12 @@ def install(args, work, check):
                 raise RuntimeError("the disk could not be prepared")
         check("an answers file that others can read is refused", status == 1 and "chmod 600" in out, " ".join(out.split())[-120:])
         sh("chmod 600 /tmp/answers.json")
+        _, out = sh("getent passwd | cut -d: -f1 | grep -xE 'gdm|lightdm|sddm|plasmalogin|pipewire|polkituser' | head -1")
+        own = out.split()[-1]
+        status, out = sh(f"sudo daw-os-install --disk vda --confirm vda --user {own} --host {HOST} --password-file /tmp/pw")
+        check("a name the system uses itself is refused", status == 1 and "uses that name" in out, own)
+        status, out = sh(f"sudo daw-os-install --answers /tmp/answers.json --confirm vda --nix-option --option substituters http://10.0.2.2:1", 200)
+        check("without internet nothing is erased", status == 1 and "no internet" in out, " ".join(out.split())[-160:])
         status, out = sh(f"sudo daw-os-install --disk vda --confirm vdb --user {USER} --host {HOST} --password-file /tmp/pw")
         _, empty = sh("sudo wipefs /dev/vda; lsblk -no NAME /dev/vda | wc -l")
         check("a wrong confirmation changes nothing", status == 1 and "Nothing was changed" in out and empty.split()[-1] == ("5" if args.kind == "beside" else "1"), " ".join(out.split())[-120:])

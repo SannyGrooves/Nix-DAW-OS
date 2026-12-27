@@ -47,6 +47,24 @@ class Files(unittest.TestCase):
         for bad in ("root", "Jan", "a b", "-x", "", "a;b", "é"):
             self.assertIsNotNone(install.valid("user", bad), bad)
 
+    def test_names_of_the_system_are_refused(self):
+        accounts = [mock.Mock(pw_name="gdm", pw_uid=132), mock.Mock(pw_name="nixbld1", pw_uid=30001), mock.Mock(pw_name="jan", pw_uid=1000)]
+        with mock.patch.object(install.pwd, "getpwall", return_value=accounts):
+            self.assertIn("system", install.valid("user", "gdm"))
+            self.assertIn("system", install.valid("user", "nixbld1"))
+            self.assertIsNone(install.valid("user", "jan"))
+
+    def test_without_internet_nothing_is_erased(self):
+        asked = []
+        def fails(address, timeout):
+            asked.append(address)
+            raise OSError("no route")
+        with mock.patch.object(install.time, "sleep"), mock.patch.object(install.urllib.request, "urlopen", fails):
+            for options in ([], ["--option", "substituters", "http://10.0.2.2:8088"]):
+                with self.assertRaisesRegex(install.Stop, "Nothing was changed"):
+                    install.check_internet(options)
+        self.assertEqual(asked, ["https://cache.nixos.org/nix-cache-info"] * 3 + ["http://10.0.2.2:8088/nix-cache-info"] * 3)
+
     def test_text_cannot_leave_a_nix_string(self):
         self.assertEqual(install.nix_string('a"${b}\\'), '"a\\"\\${b}\\\\"')
 

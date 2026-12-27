@@ -39,6 +39,7 @@ DEFAULTS = {
     "browser": {"homepage": "", "languages": [], "noTelemetry": False},
     "network": {"openPorts": []},
     "twinDesk": False,
+    "smooth": False,
     "theme": {
         "macStyle": "off", "mode": "dark", "accent": "#0078D4", "colors": [], "font": "Inter", "fontSize": 10, "mono": "Cascadia Code", "monoSize": 10,
         "cursor": "breeze_cursors", "cursorSize": 24, "terminalOpacity": 100,
@@ -155,11 +156,16 @@ def menu(profile):
     return [*listed, {"name": "Safe graphics", "parameters": ["nomodeset", "vga=792"]}]
 
 
-def nvidia(profile, entry=None):
-    """Does this entry of the start menu use NVIDIA's own driver? Without an entry: the first one."""
+def driver(profile, entry=None):
+    """The graphics driver of this entry of the start menu. Without an entry: the first one."""
     entry = entry or {}
     usual = "auto" if "nomodeset" in entry.get("parameters", []) else profile["hardware"]["graphics"]
-    return entry.get("graphics", usual) != "auto"
+    return entry.get("graphics", usual)
+
+
+def nvidia(profile, entry=None):
+    """Does this entry of the start menu use NVIDIA's own driver? Without an entry: the first one."""
+    return driver(profile, entry) != "auto"
 
 
 APP_NAME = r"[A-Za-z0-9][A-Za-z0-9 ._+-]{0,47}"
@@ -308,6 +314,7 @@ RULES = {
     "desktop": one_of("gnome", "plasma", "xfce"),
     "fileManager": one_of(*FOLDERS),
     "twinDesk": switch,
+    "smooth": switch,
     "taskbar.pinned": names(PACKAGE, "not a program name", 12),
     "audio.server": one_of("pipewire", "jack2"),
     "audio.jackDevice": text(r"hw:[A-Za-z0-9_]{1,32}(,[0-9]{1,2})?", "a sound card such as hw:0"),

@@ -61,6 +61,13 @@ class Rules(unittest.TestCase):
         source = re.search(r'href="https://(github\.com/[^"]*TwinDesk)"', page)[1]
         self.assertIn(f'url = "https://{source}/archive/', (REPO / "flake.nix").read_text())
 
+    def test_smooth_is_a_choice_on_the_page_and_off_in_older_settings(self):
+        page = (REPO / "tools/studio/static/index.html").read_text()
+        self.assertIn('type="checkbox" data-key="smooth"', page)
+        self.assertIs(rules.complete({"desktop": "gnome"})["smooth"], False)
+        source = re.search(r'href="https://(github\.com/[^"]*smooth-linux-)"', page)[1]
+        self.assertIn(f'url = "https://{source}/archive/', (REPO / "flake.nix").read_text())
+
     def test_wrong_values_are_named_by_their_path(self):
         for path, wrong in [
             ("audio.quantum", "lots"), ("audio.quantum", 16), ("audio.quantum", True), ("audio.quantum", 128.0), ("audio.rate", 22050),
@@ -298,7 +305,7 @@ class Tool(unittest.TestCase):
         return json.loads((self.root / "profile.json").read_text())
 
     def test_every_setting_makes_the_round_trip(self):
-        changes = {"kernel": "latest", "fileManager": "dolphin", "twinDesk": True, "audio": {"rate": 96000, "quantum": 256, "server": "jack2", "jackDevice": "hw:PCH", "daws": ["reaper"], "plugins": []},
+        changes = {"kernel": "latest", "fileManager": "dolphin", "twinDesk": True, "smooth": True, "audio": {"rate": 96000, "quantum": 256, "server": "jack2", "jackDevice": "hw:PCH", "daws": ["reaper"], "plugins": []},
                    "tuning": {"power": "automatic", "idlePolling": True, "dawMode": False, "tickless": True, "extraDaws": ["bitwig-studio"]},
                    "boot": {"timeout": 5, "memtest": False, "splashTheme": "spinner"}, "storage": {"filesystems": ["ntfs"]}, "extras": {"flatpak": True},
                    "windows": {"enable": False, "vstBridge": False}, "iso": {"compression": "balanced", "manuals": False}, "packages": ["obs-studio"], "unfree": True,

@@ -51,6 +51,7 @@ Not released yet. The first version that is meant for other people.
 - Settings for your own sound card, against crackles, clicks and drifting; six ready-made choices of music software with their size (Recording, Electronic, Guitar, Live coding, DJ, Playing together); a microphone without noise, a virtual cable, an equaliser and sound to other computers; and a system check for sound (builder 1.11.0).
 - Reset to default settings and save (builder 1.19.0): one button, under Maintain and under a build that failed. The settings you had go into the history.
 - Settings that do not go together (builder 1.20.0): before a build, the builder looks for choices that stop it halfway or do nothing, and asks NixOS about every package you chose. Each one has advice and a button that switches it off, removes it or repairs it. Then you go on with the build. The page Overview shows most of them at once.
+- Smooth can go into the ISO (builder 1.21.0): a second desktop to choose on the sign-in screen, with a floating bar, Start and quick settings. Tick it in the builder, on the page "Desktop". It is off unless you choose it.
 - Profiles: save your settings under a name and make several editions side by side (builder 1.9.0).
 
 ### Changed

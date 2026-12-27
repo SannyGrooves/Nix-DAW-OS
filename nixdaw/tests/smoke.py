@@ -800,6 +800,15 @@ def check_first_start(sh, check, qmp, out_dir, slow, profile):
     check("a second sign-in installs nothing again", status == 0)
 
 
+def check_smooth(sh, check, wanted):
+    """Smooth and its source are there when profile.json chooses it, and nothing of it is there otherwise."""
+    status, _ = sh("test -e /run/current-system/sw/bin/smooth || test -e /etc/nixdaw/inputs/smooth")
+    check("Smooth is on the image only when it is chosen", (status == 0) == wanted)
+    if wanted:
+        status, out = sh("test -e /etc/nixdaw/inputs/smooth/flake.nix && smooth --check")
+        check("Smooth understands its settings", status == 0 and "/etc/xdg/smooth/config.toml" in out, out.strip())
+
+
 def check_twindesk(sh, check, qmp, out_dir, slow, wanted):
     """TwinDesk is there and starts when profile.json chooses it, and nothing of it is there otherwise."""
     status, _ = sh("test -e /run/current-system/sw/share/applications/twindesk.desktop || test -e /etc/nixdaw/inputs/twindesk")
@@ -1073,6 +1082,7 @@ def main():
                 check_latency_tray(sh, check, qmp, args.out, slow, profile["tray"]["latencyChecker"])
             check_desktop(sh, check, qmp, args.out, slow, profile)
             check_twindesk(sh, check, qmp, args.out, slow, profile["twinDesk"])
+            check_smooth(sh, check, profile["smooth"])
 
         if profile["windows"]["enable"] and profile["windows"]["installLive"]:
             check_first_start(sh, check, qmp, args.out, slow, profile)

@@ -230,6 +230,17 @@ def look(profile):
         yield finding("glass", "advice", "The glass effect works on KDE Plasma only", "On this desktop it does nothing.", "look", ("Turn the glass effect off", ["set", "theme.glassEffect", "off"]))
 
 
+def smooth(profile):
+    if not profile["smooth"]:
+        return
+    off = ("Leave Smooth out", ["set", "smooth", False])
+    if profile["audio"]["server"] == "jack2":
+        yield finding("smooth-jack2", "advice", "Smooth controls the sound through PipeWire", "With the JACK server jack2, its volume, outputs and audio buffer do nothing.",
+                      "desktop", ("Use PipeWire", ["set", "audio.server", "pipewire"]), off)
+    if any(rules.driver(profile, entry) == "nvidia-470" for entry in (None, *profile["boot"]["entries"])):
+        yield finding("smooth-nvidia", "advice", "Smooth probably does not start with NVIDIA's oldest driver", "Version 470 lacks a part (GBM) that Smooth's desktop needs. Your usual desktop is not affected.", "desktop", off)
+
+
 def memory():
     """How much memory this computer has, in GiB; None when that is unknown."""
     try:
@@ -259,7 +270,7 @@ def quick(project, profile=None):
         return []  # rules.py names those, and nothing starts with them
     profile = rules.complete(profile)
     found = [*language(profile), *keyboard(profile), *programs(profile), *files(profile, project), *own(profile, project), *kernel(profile),
-             *sound(profile), *windows(profile), *look(profile), *size(profile), *little_memory(profile, project)]
+             *sound(profile), *windows(profile), *look(profile), *smooth(profile), *size(profile), *little_memory(profile, project)]
     return sorted(found, key=lambda one: one["level"] != "stop")
 
 

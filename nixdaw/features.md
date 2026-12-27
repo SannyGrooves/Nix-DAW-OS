@@ -56,6 +56,7 @@ Each control maps to one `profile.json` key. **Ready** means the image already h
 | Wallpaper upload with preview | `branding.wallpaper` | Built |
 | Pinned taskbar apps (drag to order) | `taskbar.pinned` | New |
 | TwinDesk on/off | `twinDesk` | Ready |
+| Smooth, a second desktop on the sign-in screen, on/off | `smooth` | Ready |
 
 ### 4.3 Audio
 | Control | Key | State |

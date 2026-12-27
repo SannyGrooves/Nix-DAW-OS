@@ -9,6 +9,7 @@ let
   inputs =
     lib.optional (profile.fileManager == "rustyfiles") "rustyfiles"
     ++ lib.optional profile.twinDesk "twindesk"
+    ++ lib.optional profile.smooth "smooth"
     ++ lib.optionals (profile.theme.colors != [ ]) [ "theme-sdk" "base16" "from-yaml" ]
     ++ lib.optional (profile.desktop == "plasma" && profile.theme.glassEffect != "off") "liquid-glass"
     ++ lib.optional (profile.windows.enable && profile.windows.wine == "ableton") "ableton-linux"
@@ -207,7 +208,7 @@ in
   environment.etc."nixdaw/flake".source = flakeSelf;
   # The NixOS source it was built from, so that the installer does not download it again.
   environment.etc."nixdaw/nixpkgs".source = flakeSelf.inputs.nixpkgs.outPath;
-  # The same for RustyFiles, TwinDesk, the theme SDK, the glass effect and the changed Wines, when this system uses them.
+  # The same for RustyFiles, TwinDesk, Smooth, the theme SDK, the glass effect and the changed Wines, when this system uses them.
   environment.etc."nixdaw/inputs" = lib.mkIf (inputs != [ ]) {
     source = pkgs.linkFarm "nixdaw-inputs" (
       map (name: {

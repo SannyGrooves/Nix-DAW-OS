@@ -95,6 +95,11 @@ class Advice(unittest.TestCase):
         self.assertNotIn("force-quantum", text)
         self.assertIn("already 2048 frames", text)
 
+    def test_the_largest_buffer_is_the_one_of_the_settings(self):
+        self.assertIn("clock.force-quantum 4096", self.advise(xruns=2, quantum=2048, max_quantum=8192))
+        self.assertNotIn("force-quantum", self.advise(xruns=2, quantum=512, max_quantum=512))
+        self.assertEqual(audio.parse_metadata("update: id:0 key:'clock.max-quantum' value:'8192' type:''"), {"max_quantum": 8192})
+
     def test_a_slow_wifi_dpc_names_the_network(self):
         text = self.advise(longest_dpc={"us": 2000, "name": "iwlwifi:queue_1", "kind": "NET_RX"})
         self.assertIn("Wi-Fi", text)

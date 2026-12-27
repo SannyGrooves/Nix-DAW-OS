@@ -489,7 +489,7 @@
       </select></label>
       <p class="hint" data-when="tuning.power=maximum">Keeps the processor at full speed and in light sleep only (C1), and turns off USB suspend and PCI Express power saving. Uses more power; best for a studio PC on mains.</p>
       <p class="hint" data-when="tuning.power=automatic">Better for laptops. USB devices may go to sleep when idle.</p>
-      <label class="tick"><input type="checkbox" data-key="tuning.dawMode"><span><strong>DAW mode</strong> Tunes the computer when REAPER, FL Studio, Ableton Live, Cubase, Nuendo or Ardour starts.</span></label>
+      <label class="tick"><input type="checkbox" data-key="tuning.dawMode"><span><strong>DAW mode</strong> Tunes the computer when a music program starts, such as REAPER, FL Studio, Ableton Live, Cubase, Bitwig Studio, Ardour or LMMS.</span></label>
       <label class="tick"><input type="checkbox" data-key="tuning.idlePolling"><span><strong>No processor sleep at all</strong> Not even C1. The processor runs hot all the time, which can lower its top speed. Try it only when a measurement shows it helps, and never on a laptop.</span></label>
       <label class="tick"><input type="checkbox" data-key="tuning.tickless"><span><strong>Stop the timer tick on busy cores</strong> Changed little in tests.</span></label>
       <label class="tick" data-when="tuning.power=automatic"><input type="checkbox" data-key="tuning.laptop"><span><strong>Longer battery life</strong> For a laptop. TLP saves power while no music program runs. Sound cards are never put to sleep.</span></label>
@@ -499,7 +499,7 @@
     </div>
     <div class="card">
       <h3>More programs that switch DAW mode on</h3>
-      <div data-list="tuning.extraDaws" data-word="program file name, such as bitwig-studio"></div>
+      <div data-list="tuning.extraDaws" data-word="program file name, such as my-synth"></div>
     </div>
     <div class="card">
       <h3>Kernel</h3>

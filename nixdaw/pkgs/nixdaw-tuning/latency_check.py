@@ -183,7 +183,8 @@ def collect(seconds):
     longest = longest_dpc(counted)
     worst_wake = max((w["worst"] for w in timed), default=None)
     worst = max(worst_wake or 0, longest["us"] if longest else 0)
-    facts = {"period_us": quantum / rate * 1_000_000, "quantum": quantum, "xruns": xruns, "worst_wake_us": worst_wake,
+    facts = {"period_us": quantum / rate * 1_000_000, "quantum": quantum, "max_quantum": metadata.get("max_quantum"),
+             "xruns": xruns, "worst_wake_us": worst_wake,
              "longest_dpc": longest, "governor": now["governor"], "dawmode": now["dawmode"]}
     return {
         "when": time.strftime("%Y-%m-%d %H:%M"),

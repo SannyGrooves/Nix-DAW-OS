@@ -101,7 +101,7 @@ def open_streams(root="/proc/asound"):
     return streams
 
 
-LARGEST_BUFFER = 2048  # default.clock.max-quantum in modules/audio.nix
+LARGEST_BUFFER = 2048  # when PipeWire does not tell its own largest buffer
 
 
 def advise(facts):
@@ -110,7 +110,7 @@ def advise(facts):
     advice = []
     if facts.get("xruns"):
         dropouts, bigger = f"{facts['xruns']} dropouts during the test.", facts["quantum"] * 2
-        if bigger <= LARGEST_BUFFER:
+        if bigger <= (facts.get("max_quantum") or LARGEST_BUFFER):
             advice.append(f"{dropouts} Use a larger buffer, for example: "
                           f"pw-metadata -n settings 0 clock.force-quantum {bigger}")
         else:

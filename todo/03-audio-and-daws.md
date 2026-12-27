@@ -32,7 +32,8 @@ It puts the earlier values back when the last program closes. Control it with `n
 - [ ] Record eight tracks for 30 minutes at 128 frames without a dropout.
 - [ ] Run REAPER (Linux version). Set `"unfree": true` and add `"reaper"` to `audio.daws`; only that the setting evaluates was checked.
 - [ ] Try FL Studio under Wine. Image-Line does not support it.
-- [ ] Ableton Live and Cubase need patched Wine builds that are not included. Decide whether to add them.
+- [x] Ableton Live and Cubase need changed Wine builds: both are choices in the builder, compiled during the build.
+- [ ] Try Ableton Live and Cubase with those Wines. It needs a licence for each.
 - [ ] Check DAW mode's processor speed settings on real hardware. The emulator has none.
 - [ ] Put buffer size and sample rate within reach on the desktop.
 - [ ] Decide on a real `jack2` server as an option, as the design asks.

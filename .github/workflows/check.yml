@@ -9,8 +9,22 @@ on:
         description: Build the test image and start it
         type: boolean
         default: true
+      install:
+        description: Install on a virtual disk
+        type: boolean
+        default: true
+      kinds:
+        description: The ways to install
+        default: '["plain uefi", "encrypted uefi", "encrypted bios", "ext4 uefi", "everything uefi", "secure uefi", "beside uefi"]'
+      image:
+        description: Make the disks that start without an installation, and a stick that keeps files
+        type: boolean
+        default: true
+      images:
+        description: Which of them
+        default: '["raw-efi", "hyperv", "virtualbox", "stick"]'
   schedule:
-    - cron: "0 3 * * 1" # Monday night: the boot test
+    - cron: "0 3 * * 1" # Monday night: the boot and installation tests
 
 permissions:
   contents: read
@@ -31,6 +45,8 @@ jobs:
         working-directory: nixdaw
       - run: python3 -m unittest discover -s tests
         working-directory: nixdaw/pkgs/daw-os-install
+      - run: python3 -m unittest discover -s tests
+        working-directory: nixdaw/pkgs/daw-os-keep
       - run: python3 -m unittest test_plugins
         working-directory: nixdaw/pkgs/plugin-installer
 
@@ -86,6 +102,94 @@ jobs:
         if: always()
         with:
           name: screenshots-${{ matrix.style }}
+          path: nixdaw/test-output/
+
+  install:
+    name: Installing (${{ matrix.kind }})
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.install)
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: ${{ fromJSON(inputs.kinds || '["plain uefi", "encrypted uefi", "encrypted bios", "ext4 uefi", "everything uefi", "secure uefi", "beside uefi"]') }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Choose a small system
+        run: |
+          jq '.desktop = "xfce" | .fileManager = "thunar" | .taskbar.pinned = ["thunar", "firefox"] | .theme.macStyle = "off" | .packages = []
+            | .audio += {daws: [], plugins: ["calf"]} | .iso = {compression: "fast", manuals: false, rescueTools: false} | .storage.filesystems = ["ntfs"]' profile.json >new.json
+          mv new.json profile.json
+        working-directory: nixdaw
+      - uses: cachix/install-nix-action@v32
+        with:
+          enable_kvm: true
+      - name: Make room
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+      - run: |
+          read -r KIND FIRMWARE <<<"$CHOICE"
+          nix build .#iso-test -o result-iso
+          qemu=$(nix build .#qemu --no-link --print-out-paths | head -1)
+          ovmf=$(nix build ".#ovmf$([ "$KIND" = secure ] && echo -secure)" --no-link --print-out-paths | head -1)
+          python3 tests/install_test.py result-iso/iso/*.iso --kind "$KIND" --firmware "$FIRMWARE" --ovmf "$ovmf" \
+            --qemu "$qemu/bin/qemu-system-x86_64" --out test-output --result test-output/result.json
+        working-directory: nixdaw
+        env:
+          CHOICE: ${{ matrix.kind }}
+      - name: The end of what the computer said
+        if: failure()
+        run: for f in nixdaw/test-output/serial-*.log; do echo "== $f"; tail -c 9000 "$f"; done
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: install-${{ matrix.kind }}
+          path: nixdaw/test-output/
+
+  image:
+    name: Without an installation (${{ matrix.kind }})
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.image)
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: ${{ fromJSON(inputs.images || '["raw-efi", "hyperv", "virtualbox", "stick"]') }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Choose a small system
+        run: |
+          jq '.desktop = "xfce" | .fileManager = "thunar" | .taskbar.pinned = ["thunar", "firefox"] | .theme.macStyle = "off" | .packages = []
+            | .audio += {daws: [], plugins: ["calf"]} | .iso = {compression: "fast", manuals: false, rescueTools: false, vmTools: false} | .live.persistence = true' profile.json >new.json
+          mv new.json profile.json
+        working-directory: nixdaw
+      - uses: cachix/install-nix-action@v32
+        with:
+          enable_kvm: true
+      - name: Make room
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+      - run: |
+          qemu=$(nix build .#qemu --no-link --print-out-paths | head -1)/bin/qemu-system-x86_64
+          ovmf=$(nix build .#ovmf --no-link --print-out-paths | head -1)
+          if [ "$KIND" = stick ]; then
+            nix build .#iso-test -o result-iso
+            for firmware in uefi bios; do
+              python3 tests/keep_test.py result-iso/iso/*.iso --firmware "$firmware" --ovmf "$ovmf" --qemu "$qemu" --out "test-output/$firmware"
+            done
+          else
+            nix build ".#image-$KIND" -o result-image
+            ls -lsh result-image/
+            python3 tests/image_test.py result-image/*.* --ovmf "$ovmf" --qemu "$qemu" --out test-output
+          fi
+        working-directory: nixdaw
+        env:
+          KIND: ${{ matrix.kind }}
+      - name: The end of what the computer said
+        if: failure()
+        run: find nixdaw/test-output -name 'serial-*.log' | while read -r f; do echo "== $f"; tail -c 9000 "$f"; done
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: image-${{ matrix.kind }}
           path: nixdaw/test-output/
 
   first-start:

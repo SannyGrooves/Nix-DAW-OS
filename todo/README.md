@@ -15,8 +15,9 @@ Each file has three parts: **Done**, **How it is built** and **To do**. Tick a b
 | Install, updates, hardware | mostly not done | [07](07-install-and-hardware.md) |
 | Windows NT layer | design only | [08](08-nt-layer.md) |
 | Testing | automated in an emulator | [09](09-testing.md) |
-| Repository and release | published; no licence, no releases | [10](10-repository-and-release.md) |
+| Repository and release | published under GPL 3 or later; no releases | [10](10-repository-and-release.md) |
 | The design plan, phase by phase | mostly open | [11](11-design-plan.md) |
+| Not possible or not compatible | list, with what would fix it | [incompatible-need-fix.md](incompatible-need-fix.md) |
 
 ## Test form
 
@@ -28,7 +29,7 @@ This order is a suggestion. Each step tells you something the later ones depend 
 
 1. [ ] Boot the ISO from a USB stick on a real PC ([07](07-install-and-hardware.md)).
 2. [ ] Plug in your audio interface, run REAPER, and measure latency ([02](02-kernel-and-latency.md), [03](03-audio-and-daws.md)).
-3. [ ] Choose a licence ([10](10-repository-and-release.md)).
+3. [x] Choose a licence ([10](10-repository-and-release.md)).
 4. [ ] Decide which line to continue: `nixdaw/`, or the code in `docs/` ([11](11-design-plan.md)).
 5. [ ] Fix the small errors in the guides and `studio.sh` ([10](10-repository-and-release.md)).
 6. [ ] Try a disk install in a virtual machine ([07](07-install-and-hardware.md)).

@@ -93,6 +93,7 @@ class Rules(unittest.TestCase):
             ("customModule", "../x.nix"), ("customModule", True),
             ("hardware.graphics", "amd"), ("hardware.videoAcceleration", 1), ("hardware.mesa", ["zink"]), ("hardware.bluetooth", "off"), ("hardware.devices", ["webcam"]), ("hardware.devices", ["tablet", "tablet"]),
             ("hardware.extraDrivers", ["broadcom_sta"]), ("hardware.cooling", True), ("kernelSettings.blockModules", ["a b"]), ("kernelSettings.blockModules", "pcspkr"), ("memory.zram", 1),
+            ("install.encrypt", True), ("install.layout", "zfs"), ("install.besideWindows", "yes"), ("live.persistence", 1), ("iso.vmTools", "no"), ("iso.files", ["a b.pdf"]), ("iso.files", ["a.pdf", "A.pdf"]), ("iso.files", ["AutoRun.inf"]), ("iso.files", ["../x"]), ("install.swap", 65), ("install.swap", True), ("install.bootLoader", "grub"), ("install.autoLogin", 1), ("install.autoUpdate", "daily"),
             ("tuning.smt", 0), ("tuning.laptop", "yes"), ("tuning.wifiAwake", None), ("storage.scheduler", "none"),
             ("boot.entries", [{"name": "x", "graphics": "amd"}]),
         ]:
@@ -124,6 +125,8 @@ class Rules(unittest.TestCase):
         self.assertIn('name = "Safe graphics";\n      parameters = [ "nomodeset" "vga=792" ];', (REPO / "hosts/iso.nix").read_text())
 
     def test_saving_power_and_full_speed_do_not_go_together(self):
+        for install, wrong in (({"snapshots": True}, []), ({"snapshots": True, "layout": "ext4"}, ["install.snapshots"]), ({"secureBoot": True}, ["install.secureBoot"]), ({"secureBoot": True, "bootLoader": "limine"}, [])):
+            self.assertEqual(list(rules.validate(rules.merge(rules.DEFAULTS, {"install": install}))), wrong)
         for tuning, good in (({"laptop": True}, False), ({"laptop": True, "power": "automatic"}, True), ({"laptop": True, "power": "automatic", "idlePolling": True}, False)):
             self.assertEqual(list(rules.validate(rules.merge(rules.DEFAULTS, {"tuning": tuning}))), [] if good else ["tuning.laptop"])
 
@@ -146,6 +149,16 @@ class Rules(unittest.TestCase):
     def test_openings_in_the_firewall(self):
         self.assertIsNone(rules.RULES["network.openPorts"](["udp:9000", "tcp:8000-8010", "udp:65535"]))
 
+    def test_the_recipes_are_complete(self):
+        self.assertEqual(len({r["id"] for r in rules.RECIPES}), len(rules.RECIPES))
+        self.assertEqual(len({r["title"] for r in rules.RECIPES}), len(rules.RECIPES))
+        for recipe in rules.RECIPES:
+            self.assertEqual(set(recipe), {"group", "id", "title", "text", "care", "lines"})
+            text = "\n".join(recipe["lines"])
+            self.assertTrue(recipe["title"] and recipe["text"] and text)
+            for pair in ("{}", "[]", "()"):
+                self.assertEqual(text.count(pair[0]), text.count(pair[1]), recipe["id"])
+
     def test_the_bundles_name_free_packages_that_the_settings_accept(self):
         for bundle in rules.BUNDLES.values():
             changes = {"audio": {"daws": bundle["daws"], "plugins": bundle["plugins"]}, "packages": bundle["packages"]}
@@ -156,7 +169,7 @@ class Rules(unittest.TestCase):
     def test_every_new_setting_has_a_control_on_the_page(self):
         page = (REPO / "tools/studio/static/index.html").read_text()
         for path, _ in rules.flatten(rules.DEFAULTS):
-            if path in ("schema", "apps", "plugins", "icons.sha256", "branding.logo", "branding.wallpaper", "branding.bootImage", "theme.colors", "boot.entries"):
+            if path in ("schema", "apps", "plugins", "icons.sha256", "branding.logo", "branding.wallpaper", "branding.bootImage", "theme.colors", "boot.entries", "iso.files"):
                 continue  # these have a part of the page of their own
             self.assertRegex(page, rf'data-(key|list|set)="{re.escape(path)}"', path)
         for path in ("kernel", "iso.compression", "boot.splashTheme"):
@@ -375,6 +388,16 @@ class Tool(unittest.TestCase):
         self.assertFalse((self.root / "payload/plugins").exists())
         self.assertEqual(list((self.root / ".studio").iterdir()), [])
 
+    def test_files_for_the_stick(self):
+        self.assertEqual(self.ask("POST", "/api/files", b"%PDF-1.7", file="manual.pdf")[0], 200)
+        self.assertEqual(self.ask("POST", "/api/files", b"%PDF-1.7 new", file="manual.pdf")[0], 200)
+        self.assertEqual(self.ask("GET", "/api/state")[1]["files"], [{"file": "manual.pdf", "bytes": 12}])
+        for bad in ("../profile.json", "a b.txt", "autorun.inf", "", ".hidden"):
+            self.assertEqual(self.ask("POST", "/api/files", b"x", file=bad)[0], 400, bad)
+        self.assertEqual(self.ask("DELETE", "/api/files", file="../../profile.json")[0], 400)
+        self.assertEqual(self.ask("DELETE", "/api/files", file="manual.pdf")[0], 200)
+        self.assertEqual(self.ask("GET", "/api/state")[1]["files"], [])
+
     def test_an_upload_that_does_not_fit_on_the_disk(self):
         with unittest.mock.patch.object(studio.pipeline, "free", return_value=1000):
             status, answer = self.plugin(EXE)
@@ -539,6 +562,8 @@ class Tool(unittest.TestCase):
     def test_options_of_the_jobs_are_checked(self):
         for path, body in [("/api/export", {"out": "/x", "test": "maybe"}), ("/api/update", {"test": 1}), ("/api/clean", {"keep": -1}), ("/api/clean", {"keep": "3; x"})]:
             self.assertEqual(self.ask("POST", path, body)[0], 400, path)
+        for wrong in ({"out": "/x", "kind": "vmware"}, {"out": "x", "kind": "hyperv"}, {"out": "/x"}):
+            self.assertEqual(self.ask("POST", "/api/image", wrong)[0], 400)
         self.assertEqual(self.ask("POST", "/api/export", {"out": "/x", "test": "quick", "override": True, "replace": "yes"})[0], 202)
         time.sleep(0.3)
         self.assertEqual(self.ask("GET", "/api/job")[1]["log"], "--test quick --override")

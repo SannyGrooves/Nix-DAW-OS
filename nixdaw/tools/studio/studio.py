@@ -152,6 +152,36 @@ class Project:
             self._write(data)
             (self.root / "payload" / file).unlink(missing_ok=True)
 
+    def add_file(self, file, source):
+        """Put an uploaded file (a temporary one) in payload/files/, for the folder "Files" on the stick."""
+        with self.lock:
+            data = json.loads(self.profile.read_text())
+            others = [name for name in data.get("iso", {}).get("files", []) if name != file]
+            problem = rules.files([*others, file])
+            if problem:
+                raise Refused({"file": problem})
+            folder = self.root / "payload" / "files"
+            folder.mkdir(parents=True, exist_ok=True)
+            os.chmod(source, 0o644)
+            os.replace(source, folder / file)
+            data.setdefault("iso", {})["files"] = [*others, file]
+            self._write(data)
+
+    def remove_file(self, file):
+        with self.lock:
+            data = json.loads(self.profile.read_text())
+            names = data.get("iso", {}).get("files", [])
+            if file not in names:
+                raise Refused({"file": "no such file"})
+            data["iso"]["files"] = [name for name in names if name != file]
+            self._write(data)
+            (self.root / "payload" / "files" / file).unlink(missing_ok=True)
+
+    def files(self):
+        folder = self.root / "payload" / "files"
+        names = json.loads(self.profile.read_text()).get("iso", {}).get("files", [])
+        return [{"file": name, "bytes": (folder / name).stat().st_size if (folder / name).is_file() else None} for name in names if isinstance(name, str)]
+
     def apps(self):
         """The programs with their size and SHA-256. The checksum is kept until the file changes."""
         found = []
@@ -319,6 +349,7 @@ class Project:
         found += [f"{name} is in payload/ but not in the list, so it is not on the image." for name in sorted(there - listed)]
         if profile.get("icons", {}).get("set") == "import" and not self.icon_file("import").is_file():
             found.append("The imported icons are missing. Import the zip again, or choose another set.")
+        found += [f"{item['file']} for the folder Files is missing. Add it again or remove it from the list, on the page Export." for item in self.files() if item["bytes"] is None]
         if profile.get("customModule") and not custom.path(self.root).is_file():
             found.append("Your own NixOS settings are on, but the file payload/custom.nix is missing. Write them again, or turn them off.")
         if custom.from_others(self.root):
@@ -554,6 +585,8 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/plugins":
                 added = self.server.project.add_plugin(query.get("name", [""])[0], query.get("file", [""])[0], name, sha256)
                 return self.answer(200, {"file": added, "already": added is None})
+            elif path == "/api/files":
+                self.server.project.add_file(query.get("file", [""])[0], name)
             elif path == "/api/icons":
                 return self.answer(200, self.server.project.add_icons(query.get("name", [""])[0], name))
             else:
@@ -578,6 +611,8 @@ class Handler(BaseHTTPRequestHandler):
             "icons": project.icons(),
             "looks": rules.LOOKS,
             "bundles": rules.BUNDLES,
+            "recipes": rules.RECIPES,
+            "files": project.files(),
             "desktopPrograms": rules.DESKTOP_PROGRAMS,
             "release": {**packages.locked(project.root)},
             "warnings": project.warnings(),
@@ -601,7 +636,7 @@ class Handler(BaseHTTPRequestHandler):
         project, job = self.server.project, self.server.job
         data = b""
         busy = {"errors": {"job": "wait until the running job is finished, or stop it"}}
-        if method == "POST" and path in ("/api/payload", "/api/plugins", "/api/icons", "/api/import"):
+        if method == "POST" and path in ("/api/payload", "/api/files", "/api/plugins", "/api/icons", "/api/import"):
             try:
                 if job.running():
                     self.close_connection = True
@@ -619,6 +654,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if method == "GET" and path == "/":
                 return self.answer(200, (HERE / "static" / "index.html").read_bytes(), "text/html; charset=utf-8")
+            if method == "GET" and path == "/api/words/nl":
+                return self.answer(200, json.loads((HERE / "static" / "nl.json").read_text(encoding="utf-8")))
             if method == "GET" and path == "/api/state":
                 return self.answer(200, self.state())
             if method == "GET" and path == "/api/newer":
@@ -661,6 +698,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.shot(path.removeprefix("/api/shots/"))
             if method == "DELETE" and path == "/api/payload":
                 project.remove_app(query.get("file", [""])[0])
+                return self.answer(200, {})
+            if method == "DELETE" and path == "/api/files":
+                project.remove_file(query.get("file", [""])[0])
                 return self.answer(200, {})
             if method == "POST" and path == "/api/plugins/remove":
                 if job.running():
@@ -714,6 +754,18 @@ class Handler(BaseHTTPRequestHandler):
                     # Ask now, and not when the build is done and nobody looks any more.
                     return self.answer(409, {"exists": str(there), "errors": {"out": f"{pipeline.earlier(there)}. Replace it, or give a new version number"}})
                 return self.begin("export", self.server.export_command(out, *self.export_options(wanted)), out)
+            if method == "POST" and path == "/api/image":
+                wanted = json.loads(data)
+                out, kind = str(wanted.get("out", "")), wanted.get("kind")
+                if not os.path.isabs(out):
+                    raise Refused({"out": "give a full folder path, such as /home/you/isos"})
+                if kind not in pipeline.IMAGES:
+                    raise Refused({"kind": "choose " + ", ".join(pipeline.IMAGES)})
+                there = Path(out) / pipeline.image_name(project.root, kind)
+                if not job.running() and wanted.get("replace") is not True and there.exists():
+                    return self.answer(409, {"exists": str(there), "errors": {"out": f"{pipeline.earlier(there)}. Replace it, or give a new version number"}})
+                more = ["--replace"] if wanted.get("replace") is True else []
+                return self.begin("image", self.server.job_command("image", "--kind", kind, "--out", out, *more), out)
             if method == "POST" and path == "/api/update":
                 return self.begin("update", self.server.job_command("update", *self.test_option(json.loads(data))), None)
             if method == "POST" and path in ("/api/update/keep", "/api/update/discard"):

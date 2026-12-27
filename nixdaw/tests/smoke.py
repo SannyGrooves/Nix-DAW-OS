@@ -632,6 +632,8 @@ def check_more(sh, check, qmp, out_dir, slow, profile):
         return
     if windows["wine"] == "staging":
         holds("Wine is the newer one", "wine --version", "Staging")
+    if windows["wine"] in ("ableton", "cubase"):
+        holds("Wine is the one for that program", "readlink -f $(command -v wine)", {"ableton": "wine-d2d1-nspa", "cubase": "wine-cubase"}[windows["wine"]])
     if windows["manager"]:
         check(f"{windows['manager']} is installed", sh(f"command -v {windows['manager']}")[0] == 0)
     if not windows["asio"]:
@@ -700,6 +702,10 @@ def check_choices(sh, check, profile):
     boot = profile["boot"]
     check("start-up picture and messages", ("loaded" in out.split()) == boot["splash"] and (f"loglevel={7 if boot['messages'] else 4}" in out), " ".join(out.split())[-120:])
     check("manuals", has("test -e /run/current-system/sw/share/man/man1/ls.1.gz") == profile["iso"]["manuals"])
+    _, out = sh("ls /iso/Files 2>/dev/null")
+    check("your own files are on the stick", sorted(out.split()) == sorted(profile["iso"]["files"]), " ".join(out.split()))
+    check("parts for virtual machines", has("systemctl cat vmtoolsd.service vmware.service 2>/dev/null | grep -q .") == profile["iso"]["vmTools"])
+    check("the stick can keep files only when that is chosen", has("command -v daw-os-keep") == profile["live"]["persistence"])
     check("rescue tools", has("command -v gparted") == profile["iso"]["rescueTools"])
     chosen = profile["storage"]["filesystems"]
     found = {name: has(f"command -v {tool} || sudo sh -c 'command -v {tool}'") for name, tool in (("xfs", "mkfs.xfs"), ("ntfs", "mkfs.ntfs"), ("f2fs", "mkfs.f2fs"))}
@@ -1079,6 +1085,12 @@ def main():
             if splash:
                 print("[note] ignoring plasma-ksplash start timeout (emulation is slow)")
                 failed = [line for line in failed if line not in splash]
+        firmware = [line for line in failed if "fwupd-refresh" in line]
+        if firmware:  # it fetches the list of firmware updates, which says nothing about the image when there is no internet
+            _, out = sh("journalctl -b -u fwupd-refresh --no-pager | grep -iE 'download|resolve|connect|network|proxy' | tail -3")
+            if out.strip():
+                print(f"[note] ignoring fwupd-refresh, which needs internet: {' '.join(out.split())[-200:]}")
+                failed = [line for line in failed if line not in firmware]
         _, out = sh("sudo coredumpctl list --no-legend --no-pager 2>/dev/null | grep -o '/nix/store/[^ ]*'")
         crashed = [line.rsplit("/", 1)[-1] for line in out.split() if line.startswith("/nix/store/")]
         check("no program crashed, the desktop included", not crashed, " ".join(crashed))

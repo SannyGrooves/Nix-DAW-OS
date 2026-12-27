@@ -8,6 +8,7 @@ DESKTOP_PROGRAMS = json.loads((Path(__file__).resolve().parents[2] / "lib" / "de
 # The file managers to choose from, with the names of their .desktop files
 FOLDERS = {"rustyfiles": "com.rustyfiles.linux", "dolphin": "org.kde.dolphin", "nautilus": "org.gnome.Nautilus", "thunar": "thunar"}
 DRIVERS = json.loads((Path(__file__).resolve().parents[2] / "lib" / "drivers.json").read_text())
+RECIPES = json.loads((Path(__file__).resolve().parents[2] / "lib" / "recipes.json").read_text())
 BUNDLES = json.loads((Path(__file__).resolve().parents[2] / "lib" / "bundles.json").read_text())
 
 BRANDING = {
@@ -67,8 +68,10 @@ DEFAULTS = {
     "unfree": False,
     "apps": [],
     "plugins": [],
-    "iso": {"compression": "release", "manuals": True, "rescueTools": True},
+    "iso": {"compression": "release", "manuals": True, "rescueTools": True, "vmTools": True, "files": []},
     "storage": {"filesystems": ["cifs", "f2fs", "ntfs", "xfs", "zfs"], "scheduler": "auto"},
+    "live": {"persistence": False},
+    "install": {"encrypt": "ask", "layout": "btrfs", "swap": 0, "snapshots": False, "bootLoader": "auto", "secureBoot": False, "autoLogin": False, "besideWindows": "ask", "autoUpdate": "off"},
     "extras": {"printing": False, "flatpak": False, "appimage": False},
     "customModule": "",
 }
@@ -208,6 +211,19 @@ def plugins(value):
     return "two installers use the same file" if len(set(files)) != len(files) else None
 
 
+ISO_FILE = r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}"
+
+
+def files(value):
+    if not isinstance(value, list) or len(value) > 50 or not all(isinstance(name, str) for name in value):
+        return "a list of at most 50 files"
+    if not all(re.fullmatch(ISO_FILE, name) for name in value):
+        return "file name: letters, digits . _ - only, at most 64"
+    if "autorun.inf" in [name.lower() for name in value]:
+        return "autorun.inf would make Windows start something by itself"
+    return "two files have the same name" if len({name.lower() for name in value}) != len(value) else None
+
+
 def some_of(*choices):
     def rule(value):
         if not isinstance(value, list) or not all(any(type(v) is type(c) and v == c for c in choices) for v in value) or len(set(value)) != len(value):
@@ -326,6 +342,18 @@ RULES = {
     "tuning.tickless": switch,
     "tuning.extraDaws": names(r"[A-Za-z0-9._-]{1,64}", "not a program name"),
     "tuning.smt": switch,
+    "live.persistence": switch,
+    "iso.vmTools": switch,
+    "iso.files": lambda value: files(value),
+    "install.encrypt": one_of("ask", "yes", "no"),
+    "install.layout": one_of("btrfs", "ext4"),
+    "install.besideWindows": one_of("ask", "no"),
+    "install.swap": number(0, 64),
+    "install.snapshots": switch,
+    "install.bootLoader": one_of("auto", "limine"),
+    "install.secureBoot": switch,
+    "install.autoLogin": switch,
+    "install.autoUpdate": one_of("off", "weekly"),
     "tuning.laptop": switch,
     "tuning.wifiAwake": switch,
     "hardware.graphics": one_of(*GRAPHICS),
@@ -341,7 +369,7 @@ RULES = {
     "windows.vstBridge": switch,
     "windows.parts": some_of(*PARTS),
     "windows.scale": one_of(100, 125, 150, 175, 200),
-    "windows.wine": one_of("stable", "staging"),
+    "windows.wine": one_of("stable", "staging", "ableton", "cubase"),
     "windows.asio": switch,
     "windows.manager": one_of("", "bottles", "lutris", "heroic"),
     "windows.installLive": switch,
@@ -415,6 +443,11 @@ def validate(profile):
     if not errors and not profile.get("unfree") and (nvidia(merge(DEFAULTS, profile)) or any(e.get("graphics", "auto") != "auto" for e in profile.get("boot", {}).get("entries", []))):
         errors["unfree"] = "NVIDIA's driver is proprietary. Allow proprietary programs, or choose the standard graphics driver"
     tuning = profile.get("tuning", {})
+    install = {**DEFAULTS["install"], **(profile.get("install") or {})}
+    if not errors and install["snapshots"] and install["layout"] != "btrfs":
+        errors["install.snapshots"] = "earlier versions of files need the file system Btrfs"
+    if not errors and install["secureBoot"] and install["bootLoader"] != "limine":
+        errors["install.secureBoot"] = "this needs the start menu Limine"
     if not errors and tuning.get("laptop") and (tuning.get("power", "maximum") != "automatic" or tuning.get("idlePolling")):
         errors["tuning.laptop"] = "this saves power, and maximum performance or no processor sleep does not. Choose one"
     icons = profile.get("icons", {})

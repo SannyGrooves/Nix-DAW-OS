@@ -41,6 +41,7 @@ The accent colour and dark or light come from `theme`, the computer name from `n
 | `scripts/studio.sh` | The ISO DAW Builder, with **Export bootable ISO** |
 | `python3 tools/studio/pipeline.py preview` | What a build would download and compile |
 | `python3 tools/studio/pipeline.py export --out FOLDER --test quick` | The builder's export without the page: build, start the ISO, copy it with a record |
+| `python3 tools/studio/pipeline.py image --kind raw-efi --out FOLDER` | A disk that starts [without an installation](#without-an-installation); also `hyperv` and `virtualbox` |
 | `python3 tools/studio/pipeline.py update` | Try newer packages; then `keep` or `discard` |
 | `scripts/package-builder.sh` | The builder with its Windows and Linux installers, in `../build` |
 | `scripts/check-systems.sh` | Evaluate all systems with nine sets of settings |
@@ -92,6 +93,13 @@ A flake inside a git repository **only sees files that git tracks**. After addin
 | `browser.languages` | `[]` | languages of Firefox, fetched from Mozilla at its first start: `cs`, `da`, `de`, `el`, `es-ES`, `fi`, `fr`, `hu`, `it`, `ja`, `ko`, `nb-NO`, `nl`, `pl`, `pt-BR`, `pt-PT`, `ro`, `ru`, `sv-SE`, `tr`, `uk`, `zh-CN`, `zh-TW`. It shows the first one |
 | `browser.noTelemetry` | `false` | no reports to Mozilla, no sponsored tiles and stories |
 | `network.openPorts` | `[]` | openings in the firewall, such as `udp:9000` or `tcp:8000-8010`. Everything else stays closed |
+| `install.encrypt` | `"ask"` | what the [installer](#installing) offers first: `ask`, `yes` or `no` for an encrypted disk |
+| `install.besideWindows` | `"ask"` | offer the free space of a disk; `no`: whole disks only |
+| `install.layout`, `install.swap` | `"btrfs"`, `0` | the file system, or `ext4`; and GiB of extra memory on the disk, to 64 |
+| `install.snapshots` | `false` | earlier versions of the files in `/home`. Needs `btrfs` |
+| `install.bootLoader`, `install.secureBoot` | `"auto"`, `false` | or `limine`, the start menu with your picture, which can do [Secure Boot](#secure-boot) |
+| `install.autoLogin` | `false` | sign in without a password on the installed system |
+| `install.autoUpdate` | `"off"` | or `weekly`: newer packages are prepared, and used after the next restart |
 | `extras.printing` | `false` | printers, over USB and the network |
 | `fileManager` | `"rustyfiles"` | what opens folders and `Meta+E`: `rustyfiles`, `dolphin`, or on GNOME `nautilus` (Files) and on XFCE `thunar`. The desktop's own is always installed ([guide 06](06-desktop.md#file-manager)) |
 | `twinDesk` | `false` | TwinDesk: one mouse and keyboard, clipboard, files and screens for all your computers and your phone ([guide 06](06-desktop.md#twindesk)); also a tick box in the builder |
@@ -131,7 +139,7 @@ A flake inside a git repository **only sees files that git tracks**. After addin
 | `windows.enable` | `true` | Wine, `.exe` handling, app launchers |
 | `windows.vstBridge` | `true` | yabridge for Windows VST plugins |
 | `windows.scale` | `100` | size of Windows programs in percent: 100, 125, 150, 175 or 200. Set once in each Wine folder; to change it on a running system, use `winecfg`, under Graphics. Not for Windows plug-ins in Linux programs |
-| `windows.wine` | `"stable"` | `staging` is a newer Wine, with more fixes and more risk |
+| `windows.wine` | `"stable"` | `staging` is a newer Wine, with more fixes and more risk. `ableton` and `cubase` are [changed for that program](05-windows-and-sdk.md#wine-for-ableton-live-or-cubase) |
 | `windows.asio` | `true` | the ASIO driver for Windows music programs |
 | `windows.manager` | `""` | `bottles`, `lutris` or `heroic`: a separate Wine for each program |
 | `windows.parts` | `[]` | Windows parts to fetch at the first start: `vcrun2022`, `vcrun2013`, `vcrun2010`, `corefonts`, `d3dcompiler_47`, `dxvk` |
@@ -143,6 +151,9 @@ A flake inside a git repository **only sees files that git tracks**. After addin
 | `iso.compression` | `"release"` | `release` (smallest, slow to build), `balanced` (a little larger, much quicker), `fast`, `none` (very large, only for tests) |
 | `iso.manuals` | `true` | the manuals of NixOS and of the programs |
 | `iso.rescueTools` | `true` | GParted, Vim, Nano and graphics tests |
+| `iso.vmTools` | `true` | parts for a better picture and mouse in VMware, Hyper-V and QEMU |
+| `iso.files` | `[]` | files from `payload/files/`, in the folder `Files` of the stick, which Windows can read |
+| `live.persistence` | `false` | "Keep files on this stick" in the Start menu ([more](#a-stick-that-keeps-files)) |
 | `storage.filesystems` | `["cifs","f2fs","ntfs","xfs","zfs"]` | disks the live system has tools for, next to ext4, Btrfs and FAT. Also possible: `exfat`. ZFS only works with the `default` kernel |
 | `extras.flatpak` | `false` | Flatpak, with Flathub as its shop. DAW-OS adds Flathub at the first start with internet |
 | `extras.appimage` | `false` | AppImage files start with a double click |
@@ -261,6 +272,69 @@ Mesa has the version of the NixOS release; **Update packages** under **Maintain*
 - **Your own cache**, with its **public key**: what was compiled once, such as the realtime kernel, comes from there on every PC. You need one of your own, for example at [Cachix](https://www.cachix.org). Nix only uses it when you may add one: put `trusted-users = root YOUR-NAME` in `/etc/nix/nix.conf` and start `nix-daemon` again. The log of a preview or export says so when that is missing.
 - You fill a cache outside the builder, with `cachix push NAME result-iso` or `nix copy`. Never put the secret key for that in this folder. Do not upload NVIDIA's driver to a cache that others can read.
 
+## Installing
+
+`daw-os-install` erases a whole disk, or uses its free space and keeps the rest ([next to Windows](#next-to-windows)). No disk is chosen for you, a disk in use is refused, and you type its name before anything changes. It offers what `install` in `profile.json` says, and whoever installs can change it. The new system keeps those choices in its own `/etc/nixos/profile.json`.
+
+- **Encryption** is LUKS2 around everything except the kernels. The password is asked at every start, as often as needed. Nobody can recover it. The installer shows how to copy the start of the disk, without which the password opens nothing. When you switch the computer off three times at that question right after an update, the start menu takes the version before it; the next `nixos-rebuild` puts the new one back.
+- **Extra memory on the disk** is a file, `/swap/swapfile`, and is encrypted with the disk. It is much slower than memory.
+- **Earlier versions of your files** are made every hour by [snapper](http://snapper.io): of 12 hours, 7 days and 4 weeks, in `/home/.snapshots`. `snapper -c home list` shows them. It is not a backup.
+- **Limine** shows your picture. It does not count failed starts, so after an update that does not start you choose the older version yourself. The standard start menu goes back by itself. Computers that start through BIOS always get GRUB.
+- **Weekly updates** get newer packages of the same NixOS release. Nothing restarts by itself. When the update fails, everything stays as it was; `journalctl -u daw-os-update` says why. A version of this builder with new functions still has to be installed by you.
+
+### Next to Windows
+
+**Only tried in an emulator, not yet on a computer with Windows 11.** Make a backup on another disk first.
+
+1. In Windows, open **Disk Management**, right-click the large partition, choose **Shrink Volume**, and leave at least 32 GiB of new space empty. DAW-OS never makes a partition of Windows smaller.
+2. When Windows uses BitLocker, or "device encryption", get the [recovery key](https://aka.ms/myrecoverykey) on paper or on another device. Windows can ask for it after the start menu changes.
+3. Turn off fast startup: **Control Panel**, **Power Options**, **Choose what the power buttons do**. Then shut down.
+4. Start the stick, install, choose the disk, and answer `free`.
+
+The installer shows which partitions stay before you type the disk's name. It adds a start partition of its own and one for DAW-OS, and writes nothing else. Afterwards it compares the old partitions with how they were; a list of them is in `/etc/nixos/partitions-before.sfdisk`. When it is stopped, it takes its two partitions away again. After a power cut you do that yourself, in Disk Management: they are called `DAW-OS start` and `daw-os`.
+
+It refuses when the computer starts through BIOS, when the disk has an old partition table (MBR), and when Windows is only asleep. Windows is in the start menu of DAW-OS, and in that of the computer.
+
+For several of the same computers, put the answers in a file:
+
+```json
+{ "disk": "nvme0n1", "user": "studio", "password": "...", "encrypt": "yes", "encryptPassword": "...", "keyboard": "de" }
+```
+
+```bash
+chmod 600 answers.json
+sudo daw-os-install --answers answers.json
+```
+
+`"space": "free"` uses the free space of the disk; add `"bitlockerKey": true` when you have that key. With `disk` in the file it asks only for missing passwords and for the disk's name; `--confirm nvme0n1` answers that too. The other keys are `host`, `timeZone`, `windowsClock` (`true` when Windows is on another disk of the computer) and those of `install`. A file with a password in it is refused when others can read it. Never put it on the ISO.
+
+## A stick that keeps files
+
+A stick with the ISO forgets everything when it stops. With `live.persistence` there is a program **Keep files on this stick** in the Start menu (`sudo daw-os-keep`). It asks for the name of the stick, and makes one partition of the empty room behind the ISO. From the next start on, `/home` is there: your files, the settings of programs, and passwords of websites. Programs you install with Nix, and settings of the system, are not kept.
+
+- The part is **not encrypted**. Who finds the stick can read it.
+- Write the ISO byte by byte: balenaEtcher does, and Rufus in its "DD" mode. Ventoy does not work with this.
+- Writing a new ISO to the stick erases the files. Copy them first.
+- It needs at least 1 GB behind the ISO.
+
+Files you want on the stick from the start, such as a manual, go in **Your own files on the stick** on the page Export.
+
+## Without an installation
+
+The page Export can also make a disk with DAW-OS on it, ready to start (`hosts/image.nix`). It is the installed system, with your settings. The first start asks for a password for the user `studio`, before anyone can sign in; there is no standard password.
+
+| For | File | How |
+|---|---|---|
+| A USB stick or SSD, 32 GB or more | `.img` | Write it with balenaEtcher or Rufus. It starts on computers with UEFI, with Secure Boot off, and grows to the size of the disk |
+| Hyper-V in Windows | `.vhdx` | A machine of generation 2 with this file as its disk. Turn off Secure Boot in its settings |
+| VirtualBox | `.ova` | File, Import Appliance |
+
+- NixOS makes it inside a virtual computer, so the builder needs `/dev/kvm`. In Windows 11, WSL has it when virtualization is on in the BIOS.
+- It takes 45 GB of free space, and up to 25 GB for the file.
+- The disk is ext4, not encrypted, and starts with the standard start menu, whatever you chose under Installing.
+- The settings are in `/etc/nixos`, as after an installation, so updates work in the same way.
+- A virtual computer is for looking around. Sound has too much delay there to record.
+
 ## Your own NixOS settings
 
 The page **Expert** has a field for `payload/custom.nix`. It is an ordinary NixOS module, so every option on <https://search.nixos.org/options> works, on the live system and on the installed one:
@@ -279,6 +353,12 @@ The page **Expert** has a field for `payload/custom.nix`. It is an ordinary NixO
 - A settings zip holds the file when it is on. When you load a zip, its `custom.nix` stays off until you have read it and pressed **I have read them: allow them**. Such a file can do anything on DAW-OS.
 - The start test compares the ISO with the settings on the pages. If yours change one of those on purpose, such as the time zone above, that check fails and you choose **Export anyway**.
 - A line `# check: COMMAND` is a test of your own. The full start test runs that command on the started ISO, and it has to succeed: `# check: command -v htop`.
+
+### Recipes
+
+Under the field on the page **Expert** is a list of tested lines for things that few people need: other kernels, processor and sound card settings, window managers, SSH, virtual machines, unlocking a disk with a key, and more. **Add** puts them in your `custom.nix`, where you can change them. They are in `lib/recipes.json`. `scripts/check-systems.sh recipes` checks that NixOS accepts each one; most were not tried on a real computer. A recipe that needs something of your computer, such as the numbers of two graphics chips, says so.
+
+CachyOS and other kernels from outside NixOS are not in the list: they need a source and a cache of someone else.
 
 ## Profiles
 
@@ -323,7 +403,7 @@ Without `/dev/kvm` it emulates the CPU and takes many times longer. Two things d
 
 Every Monday, and when you start the workflow **Check** by hand, GitHub runs this test for GNOME, MacOS WhiteSur (dark) and MacOS Tahoe (light), with KVM. The screenshots are with the run.
 
-`tests/install_test.py ISO --ovmf DIR` installs on a virtual disk, starts from it, installs an update that cannot start, and waits for the old version to come back. It downloads packages, and without `/dev/kvm` it takes many hours.
+`tests/install_test.py ISO --ovmf DIR` installs on a virtual disk, starts from it, installs an update that cannot start, and waits for the old version to come back. `--kind encrypted`, `ext4`, `everything` and `secure` test the other choices of the installer. It downloads packages, and without `/dev/kvm` it takes many hours.
 
 The test expects SDK sample names `hello-console.exe` and `gallery.exe`. Without them those checks are skipped.
 
@@ -360,4 +440,12 @@ It uploads nothing. Publish the line in `allowed_signers` on the project's page,
 
 ## Secure Boot
 
-Secure Boot must be off, for the ISO and for an installed system. The boot loader and kernel are not signed with a key that PCs know. A signed start needs either Microsoft's review of a signed loader, or your own key added to each PC's firmware. For your own PC, [lanzaboote](https://github.com/nix-community/lanzaboote) does the second; it is not part of this project and was not tried.
+For the ISO, Secure Boot must be off: it is not signed with a key that PCs know, and that needs Microsoft's review.
+
+An installed system can have it, with keys that belong to that one computer (`install.secureBoot`, with `limine`):
+
+1. In the firmware settings, turn Secure Boot off and choose **Setup Mode**, also called **Clear keys** or **Custom**. The computer then accepts new keys once.
+2. Start the stick and install, with Limine and Secure Boot.
+3. Turn Secure Boot on in the firmware settings, if it is still off.
+
+The installer refuses when the computer is not in Setup Mode. It keeps Microsoft's keys next to yours, because the firmware of many graphics cards needs them. The computer then refuses a start menu that someone changed; the menu checks the kernels. The secret keys are in `/var/lib/sbctl` on the disk, so encrypt the disk as well.

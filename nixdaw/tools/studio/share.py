@@ -17,7 +17,7 @@ import rules
 ICONS = "payload/icons/icons.zip"
 OWN = "payload/" + custom.NAME
 LIMIT = 2 * 1024 ** 3  # unpacked
-MEMBER = re.compile(r"profile\.json|branding/(logo\.(png|svg)|(wallpaper|bootImage)\.(png|jpg))|payload/icons/icons\.zip|payload/custom\.nix|payload/" + rules.APP_FILE)
+MEMBER = re.compile(r"profile\.json|branding/(logo\.(png|svg)|(wallpaper|bootImage)\.(png|jpg))|payload/icons/icons\.zip|payload/custom\.nix|payload/files/" + rules.ISO_FILE + "|payload/" + rules.APP_FILE)
 
 
 def pack(project, out):
@@ -25,6 +25,7 @@ def pack(project, out):
     profile = json.loads((project / "profile.json").read_text())
     wanted = ["branding/" + profile["branding"][k] for k in ("logo", "wallpaper", "bootImage") if profile.get("branding", {}).get(k)]
     wanted += ["payload/" + app["file"] for app in profile.get("apps", [])]
+    wanted += ["payload/files/" + name for name in profile.get("iso", {}).get("files", [])]
     if profile.get("icons", {}).get("set") == "import":
         wanted.append(ICONS)
     if profile.get("customModule"):
@@ -69,6 +70,7 @@ def unpack(project, source, sniff):
             raise rules.Refused(errors)
         profile.pop("plugins", None)
         needed = {"payload/" + app["file"] for app in profile.get("apps", [])}
+        needed |= {"payload/files/" + name for name in profile.get("iso", {}).get("files", [])}
         needed |= {"branding/" + profile["branding"][k] for k in ("logo", "wallpaper", "bootImage") if profile.get("branding", {}).get(k)}
         if profile.get("icons", {}).get("set") == "import":
             needed.add(ICONS)
@@ -93,7 +95,7 @@ def unpack(project, source, sniff):
                     raise rules.Refused({"file": "its icons do not fit its settings"})
                 profile["icons"]["sha256"] = hashlib.sha256(packed).hexdigest()
                 continue
-            if name.startswith("payload/") and not start.startswith(b"MZ"):
+            if re.fullmatch("payload/" + rules.APP_FILE, name) and not start.startswith(b"MZ"):
                 raise rules.Refused({"file": f"{name} is not a Windows program"})
             if name.startswith("branding/") and sniff(start) != name.rsplit(".", 1)[1]:
                 raise rules.Refused({"file": f"{name} is not that kind of picture"})

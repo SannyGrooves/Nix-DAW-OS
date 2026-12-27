@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""List the software in a system with versions, licences and home pages, as CSV.
+"""List the software in a system with versions, licences and home pages.
 
     python3 scripts/software_list.py SYSTEM_PATH > software.csv
+    python3 scripts/software_list.py SYSTEM_PATH --format cyclonedx > software.cdx.json
 
 The licences come from the package list NixOS publishes with the pinned release. A program
 that is not in that list is written with the licence "NOT FOUND", for a person to look up.
@@ -13,6 +14,7 @@ import json
 import re
 import subprocess
 import sys
+import urllib.parse
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -86,10 +88,25 @@ def look_up(name, exact, loose):
     return found["name"], found["version"], "NOT FOUND", ""
 
 
+def cyclonedx(rows, system):
+    """The same list in the format CycloneDX 1.6, which other programs read."""
+    components = []
+    for number, (name, version, licence, home) in enumerate(rows, 1):
+        part = {"type": "library", "bom-ref": f"part-{number}", "name": name, "version": version, "purl": f"pkg:nix/{urllib.parse.quote(name)}@{urllib.parse.quote(version)}"}
+        if licence != "NOT FOUND":
+            part["licenses"] = [{"license": {"name": licence}}]
+        if home:
+            part["externalReferences"] = [{"type": "website", "url": home}]
+        components.append(part)
+    return {"bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1,
+            "metadata": {"component": {"type": "operating-system", "name": re.sub(r"^/nix/store/[a-z0-9]{32}-", "", system)}}, "components": components}
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("system")
     parser.add_argument("--strict", action="store_true", help="fail when a licence is missing")
+    parser.add_argument("--format", choices=("csv", "cyclonedx"), default="csv")
     args = parser.parse_args()
     release = packages.locked(ROOT)
     raw = packages.decompress(ROOT, packages.download(release["url"].replace("nixexprs.tar.xz", "packages.json.br")))
@@ -102,9 +119,13 @@ def main():
             rows.add(row)
         else:
             generated += 1
-    out = csv.writer(sys.stdout)
-    out.writerow(["package", "version", "licence", "home page"])
-    out.writerows(sorted(rows, key=lambda r: (r[0].lower(), r[1])))
+    ordered = sorted(rows, key=lambda r: (r[0].lower(), r[1]))
+    if args.format == "cyclonedx":
+        json.dump(cyclonedx(ordered, args.system), sys.stdout, indent=1)
+    else:
+        out = csv.writer(sys.stdout)
+        out.writerow(["package", "version", "licence", "home page"])
+        out.writerows(ordered)
     count = collections.Counter(r[2] == "NOT FOUND" for r in rows)
     print(f"{len(rows)} packages, {count[True]} without a licence, {generated} generated files not listed", file=sys.stderr)
     return 1 if args.strict and count[True] else 0

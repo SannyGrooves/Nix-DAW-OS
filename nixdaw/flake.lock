@@ -1,5 +1,18 @@
 {
   "nodes": {
+    "ableton-linux": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1792921922,
+        "narHash": "sha256-+3TFSM+WVkaAb+lb6Xs3KoHJdMHY6t+pLyLJliB98Z0=",
+        "type": "tarball",
+        "url": "https://github.com/shibco/ableton-linux/archive/1b1f596d17bb86675117f2ec315acd21b143e88c.tar.gz"
+      },
+      "original": {
+        "type": "tarball",
+        "url": "https://github.com/shibco/ableton-linux/archive/1b1f596d17bb86675117f2ec315acd21b143e88c.tar.gz"
+      }
+    },
     "base16": {
       "flake": false,
       "locked": {
@@ -54,13 +67,15 @@
     },
     "root": {
       "inputs": {
+        "ableton-linux": "ableton-linux",
         "base16": "base16",
         "from-yaml": "from-yaml",
         "liquid-glass": "liquid-glass",
         "nixpkgs": "nixpkgs",
         "rustyfiles": "rustyfiles",
         "theme-sdk": "theme-sdk",
-        "twindesk": "twindesk"
+        "twindesk": "twindesk",
+        "vstenv": "vstenv"
       }
     },
     "rustyfiles": {
@@ -104,6 +119,19 @@
       "original": {
         "type": "tarball",
         "url": "https://github.com/SannyGrooves/NixOS-TwinDesk/archive/1de467398501cd4cb78d555647232281733c7720.tar.gz"
+      }
+    },
+    "vstenv": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798383230,
+        "narHash": "sha256-KfLxa+M6avoZF61dtAiTKh+Mvzr3kHYdkstQRHeObZY=",
+        "type": "tarball",
+        "url": "https://github.com/dguedry/vstenv/archive/e1b82d31b1f18caa215cf191c99d28031fa3a17b.tar.gz"
+      },
+      "original": {
+        "type": "tarball",
+        "url": "https://github.com/dguedry/vstenv/archive/e1b82d31b1f18caa215cf191c99d28031fa3a17b.tar.gz"
       }
     }
   },

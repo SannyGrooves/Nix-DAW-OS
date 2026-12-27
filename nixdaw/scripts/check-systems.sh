@@ -247,6 +247,19 @@ for b in json.load(open(path.replace('profile.json', 'lib/bundles.json'))).value
     for part, names in ((p['audio']['daws'], b['daws']), (p['audio']['plugins'], b['plugins']), (p['packages'], b['packages'])):
         part.extend(n for n in names if n not in part)"
 
+disk="p['install'] = dict(encrypt='yes', swap=8, snapshots=True, bootLoader='limine', secureBoot=True, autoLogin=True, autoUpdate='weekly')"
+try install installed "$disk"
+try install-plasma installed "$kde $disk"
+try install-xfce installed "$light $disk"
+try install-ext4 installed "p['install'] = dict(layout='ext4', besideWindows='no')"
+if wanted install; then
+  got=$("${nix[@]}" eval --raw "path:$work/install#nixosConfigurations.installed.config" --apply 'c:
+    let yes = v: if v then "1" else "0"; in
+    "limine=${yes c.boot.loader.limine.enable} systemd=${yes c.boot.loader.systemd-boot.enable} secure=${yes c.boot.loader.limine.secureBoot.enable} snapshots=${toString (builtins.attrNames c.services.snapper.configs)} user=${toString c.services.displayManager.autoLogin.user} update=${c.systemd.timers.daw-os-update.timerConfig.OnCalendar}"')
+  [ "$got" = "limine=1 systemd=0 secure=1 snapshots=home user=studio update=weekly" ] || { echo "FAILED  install: $got"; exit 1; }
+  echo "ok      install: $got"
+fi
+
 entries="p['boot'] = dict(textMenu=True, entries=[dict(name='Zen kernel', kernel='zen'), dict(name='Newest', kernel='latest'), dict(name='Safe graphics', parameters=['nomodeset'])])"
 try entries iso "$entries"
 try entries-zen iso "p['kernel'] = 'zen'; p['boot'] = dict(entries=[dict(name='Standard', kernel='default')])"
@@ -255,6 +268,35 @@ if wanted entries; then
     builtins.concatStringsSep "; " (map (s: "${s.configuration.isoImage.configurationName}=${if builtins.elem "nomodeset" s.configuration.boot.kernelParams then "nomodeset " else ""}${s.configuration.boot.kernelPackages.kernel.version} zfs=${if s.configuration.boot.supportedFilesystems.zfs then "1" else "0"}") (builtins.attrValues c.specialisation))')
   [[ "$got" =~ ^"Zen kernel="[0-9.]+" zfs=0; Newest="[0-9.]+" zfs=0; Safe graphics=nomodeset "[0-9.]+" zfs=1"$ ]] || { echo "FAILED  entries: $got"; exit 1; }
   echo "ok      entries: $got"
+fi
+
+# A stick that keeps files, and the disks that start without an installation.
+try keep iso "p['live'] = dict(persistence=True); p['iso'] = dict(vmTools=False)"
+if wanted keep; then
+  got=$("${nix[@]}" eval --raw "path:$work/keep#nixosConfigurations.iso.config" --apply 'c: "${toString (builtins.attrNames c.fileSystems)}"')
+  [ "$got" = "/ /home /iso /nix/.ro-store /nix/.rw-store /nix/store" ] || { echo "FAILED  keep: $got"; exit 1; }
+fi
+images() { # name, changes to profile.json as Python
+  wanted "$1" || return 0
+  try "$1" image "$2"
+  local kind
+  for kind in raw-efi hyperv virtualbox; do
+    "${nix[@]}" eval --raw "path:$work/$1#packages.x86_64-linux.image-$kind.drvPath" >/dev/null 2>"$work/log" || { echo "FAILED  $1 $kind"; tail -20 "$work/log"; return 1; }
+    echo "ok      $1 $kind"
+  done
+}
+images image "$disk"
+images image-xfce "$light"
+
+# Every recipe for custom.nix on its own.
+if wanted recipes; then
+  try recipes installed "p['unfree'] = True"
+  count=$(python3 -c 'import json; print(len(json.load(open("lib/recipes.json"))))')
+  for ((from = 0; from < count; from += 7)); do
+    got=$("${nix[@]}" eval --impure --json --expr "import ./tests/recipes.nix { dir = \"$work/recipes\"; from = $from; to = $((from + 7)); }")
+    [ "$got" = "[]" ] || { echo "FAILED  recipes: $got"; exit 1; }
+  done
+  echo "ok      recipes: all $count"
 fi
 
 # lib/profile.nix and tools/studio/rules.py each have a list of defaults. They must be the same.

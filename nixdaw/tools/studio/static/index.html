@@ -28,6 +28,7 @@
     position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px;
     padding: 10px 24px; background: var(--panel); border-bottom: 1px solid var(--line);
   }
+  header select { width: auto; margin: 0; }
   header h1 { font-size: 17px; margin: 0; font-weight: 650; }
   header .state { margin-left: auto; color: var(--quiet); }
   .shell { display: grid; grid-template-columns: 196px minmax(0, 1fr); gap: 24px; max-width: 1360px; margin: 0 auto; padding: 20px 24px 48px; }
@@ -53,6 +54,9 @@
   .entry { display: grid; grid-template-columns: 1fr 1fr 1.4fr auto; gap: 0 12px; align-items: end; padding: 0 0 12px; border-bottom: 1px solid var(--line); }
   .entry .actions { display: flex; gap: 12px; padding-bottom: 8px; } .entry .hint { grid-column: 1 / -1; }
   @media (max-width: 760px) { .entry { grid-template-columns: 1fr; } .entry .actions { padding: 8px 0 0; } }
+  .recipe { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; padding: 10px 0; border-top: 1px solid var(--line, #d5d9e2); }
+  .recipe p { margin: 2px 0 0; }
+  .recipe button { flex: none; }
   .caution { border-left: 4px solid var(--warn); background: #fdf6ea; padding: 10px 14px; margin: 0 0 12px; border-radius: 0 6px 6px 0; }
   .caution p { margin: 0 0 8px; }
   #profileList td:last-child { white-space: nowrap; }
@@ -257,6 +261,7 @@
   <svg width="28" height="28" viewBox="0 0 256 256" aria-hidden="true"><rect x="8" y="8" width="240" height="240" rx="56" fill="var(--accent)"/><g stroke="#fff" stroke-width="18" stroke-linecap="round"><path d="M52 112v32M90 84v88M128 52v152M166 96v64M204 116v24"/></g></svg>
   <h1>DAW-OS Studio <small id="version"></small></h1>
   <span class="state" id="saved" role="status"></span>
+  <select id="language" aria-label="Language of this page"><option value="en">English</option><option value="nl" lang="nl">Nederlands</option></select>
   <button type="button" id="save">Save</button>
   <button type="button" id="toExport" class="primary">Export bootable ISO</button>
 </header>
@@ -274,6 +279,7 @@
   <button type="button" data-page="files">File manager</button>
   <button type="button" data-page="windows">Windows programs</button>
   <button type="button" data-page="linux">Linux programs</button>
+  <button type="button" data-page="install">Installing</button>
   <button type="button" data-page="expert">Expert</button>
   <button type="button" data-page="maintain">Maintain</button>
   <button type="button" data-page="export">Export</button>
@@ -767,9 +773,10 @@
       <label class="tick" data-when="windows.enable=true"><input type="checkbox" data-key="windows.asio"><span><strong>ASIO driver</strong> For Windows music programs such as FL Studio. Turn it off only when you use none.</span></label>
       <div class="grid" data-when="windows.enable=true">
         <label>Size of Windows programs<select data-key="windows.scale" data-type="int"><option value="100">100 percent</option><option value="125">125 percent</option><option value="150">150 percent</option><option value="175">175 percent</option><option value="200">200 percent</option></select></label>
-        <label>Wine<select data-key="windows.wine"><option value="stable">Stable</option><option value="staging">Staging: newer, more fixes, more risk</option></select></label>
+        <label>Wine<select data-key="windows.wine"><option value="stable">Stable</option><option value="staging">Staging: newer, more fixes, more risk</option><option value="ableton">For Ableton Live 11 and 12, compiled here</option><option value="cubase">For Cubase 14 to 16, compiled here</option></select></label>
         <label>Program to manage games and other Windows programs<select data-key="windows.manager"><option value="">None</option><option value="bottles">Bottles</option><option value="lutris">Lutris</option><option value="heroic">Heroic</option></select></label>
       </div>
+      <p class="hint" data-when="windows.wine=ableton|cubase">The first build compiles this Wine, which takes an hour or more. Other people made its changes, and the makers of the music program do not support it. It has not been tried with the program itself. The Wine for one program can be worse for another.</p>
       <p class="hint" data-when="windows.enable=true">A larger size is for sharp screens, on which Windows programs are too small. It does not change Windows plug-ins inside Linux programs.</p>
     </div>
     <div class="card" data-when="windows.enable=true">
@@ -844,6 +851,51 @@
     </div>
   </section>
 
+  <section id="p-install" hidden>
+    <h2>Installing</h2>
+    <p class="lead">What <strong>Install DAW-OS</strong> on the finished ISO offers first. Whoever installs can still change it, and types the name of the disk before anything is erased.</p>
+    <div class="card">
+      <h3>The disk</h3>
+      <div class="grid">
+        <label>Encrypt it<select data-key="install.encrypt">
+          <option value="ask">Ask while installing (standard)</option>
+          <option value="yes">Yes</option>
+          <option value="no">No</option>
+        </select></label>
+        <label>File system<select data-key="install.layout">
+          <option value="btrfs">Btrfs (standard)</option>
+          <option value="ext4">ext4</option>
+        </select></label>
+        <label>Next to Windows<select data-key="install.besideWindows">
+          <option value="ask">Offer free space (standard)</option>
+          <option value="no">Whole disks only</option>
+        </select></label>
+        <label>Extra memory on the disk, in GiB<input type="number" data-key="install.swap" data-type="int" min="0" max="64"></label>
+      </div>
+      <p class="hint">Free space is made in Windows first, with its own Disk Management. Windows then stays as it is, and is in the start menu of DAW-OS. Make a backup before you install.</p>
+      <p class="hint">An encrypted disk asks for a password at every start, and a thief cannot read it. Nobody can recover that password. Extra memory helps when large sample libraries fill the memory; it is much slower.</p>
+      <label class="tick" data-when="install.layout=btrfs"><input type="checkbox" data-key="install.snapshots"><span><strong>Keep earlier versions of your files</strong> Of the last 12 hours, 7 days and 4 weeks. Needs Btrfs. This is not a backup: when the disk breaks, they are gone too.</span></label>
+    </div>
+    <div class="card">
+      <h3>Starting</h3>
+      <label>Start menu<select data-key="install.bootLoader">
+        <option value="auto">Standard: goes back by itself after a failed update</option>
+        <option value="limine">Limine: with your picture</option>
+      </select></label>
+      <p class="hint">With Limine you choose the older version yourself when an update does not start. Old computers without UEFI always get GRUB.</p>
+      <label class="tick" data-when="install.bootLoader=limine"><input type="checkbox" data-key="install.secureBoot"><span><strong>Secure Boot, with keys of its own</strong> The computer refuses a start menu that someone changed. Needs Limine, and a computer whose firmware settings can be put in Setup Mode.</span></label>
+      <label class="tick"><input type="checkbox" data-key="install.autoLogin"><span><strong>Sign in without a password</strong> Everyone who starts the computer gets in. An encrypted disk still asks its own password.</span></label>
+    </div>
+    <div class="card">
+      <h3>Updates</h3>
+      <label>Newer packages<select data-key="install.autoUpdate">
+        <option value="off">Only when you ask for them (standard)</option>
+        <option value="weekly">Prepare them every week</option>
+      </select></label>
+      <p class="hint">Prepared updates are used after the next restart. The computer never restarts by itself. With the kernels Zen or realtime this can take hours of processor time.</p>
+    </div>
+  </section>
+
   <section id="p-expert" hidden>
     <h2>Expert</h2>
     <p class="lead">Every option of NixOS, also those that have no page here.</p>
@@ -858,6 +910,12 @@
       <label>custom.nix<textarea id="custom" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off"></textarea></label>
       <p class="result bad" id="customError" hidden></p>
       <div class="row" style="margin-top:10px"><button type="button" id="customCheck">Check settings</button><button type="button" id="customExample">Start with an example</button></div>
+    </div>
+    <div class="card">
+      <h3>Recipes</h3>
+      <p>Tested lines for things that few people need. <strong>Add</strong> puts them in the field above, where you can change them. NixOS accepts each one; most were not tried on a real computer.</p>
+      <label>Search<input type="search" id="recipeSearch" autocomplete="off" placeholder="kernel, AirPlay, Steam ..."></label>
+      <div id="recipes"></div>
     </div>
   </section>
 
@@ -920,10 +978,26 @@
       </div>
     </div>
     <div class="card">
+      <h3>Without an installation</h3>
+      <p>A disk with DAW-OS on it, ready to start. It keeps everything you do, and the first start asks for a password. The file is large: about 20 GB, and making it needs 45 GB of free space.</p>
+      <div class="grid">
+        <label>For<select id="imageKind"><option value="raw-efi">A USB stick or SSD</option><option value="hyperv">Hyper-V in Windows</option><option value="virtualbox">VirtualBox</option></select></label>
+      </div>
+      <p class="hint" id="imageHint"></p>
+      <div class="row" style="margin-top:12px"><button type="button" id="makeImage">Make the disk</button></div>
+    </div>
+    <div class="card">
       <h3>What goes on the ISO</h3>
       <p>Without the manuals, the repair tools and all disks but NTFS, the ISO is only about 85 MB smaller. Fewer programs and plug-ins save far more: after an export, open "What takes the most space".</p>
       <label class="tick"><input type="checkbox" data-key="iso.manuals"><span><strong>Manuals</strong> The manuals of NixOS and of the programs. They are also on the internet.</span></label>
       <label class="tick"><input type="checkbox" data-key="iso.rescueTools"><span><strong>Repair tools</strong> GParted for disks, Vim and Nano for text files, and graphics tests.</span></label>
+      <label class="tick"><input type="checkbox" data-key="iso.vmTools"><span><strong>Parts for virtual machines</strong> A better picture and mouse in VMware, Hyper-V and QEMU. A real computer does not need them.</span></label>
+      <label class="tick"><input type="checkbox" data-key="live.persistence"><span><strong>Can keep files on the USB stick</strong> Adds "Keep files on this stick" to the Start menu. It makes room behind the ISO, and from the next start on, your files and settings stay. They are not encrypted: who finds the stick can read them.</span></label>
+      <p style="margin-top:18px"><strong>Your own files on the stick</strong></p>
+      <p class="hint">Such as a manual or a song list. They are in the folder <strong>Files</strong> of the stick, which Windows can read too. Everyone with the ISO can read them.</p>
+      <div class="scroll"><table id="files"></table></div>
+      <div class="row" style="margin-top:10px"><button type="button" id="addFile">Add a file</button></div>
+      <input type="file" id="fileFile" hidden multiple>
       <p style="margin-top:18px"><strong>Disks that the live system can use</strong></p>
       <p class="hint">Disks of Linux (ext4, Btrfs) and FAT sticks always work.</p>
       <div data-set="storage.filesystems">
@@ -1000,6 +1074,88 @@ function node(tag, attributes = {}, ...children) {
 const get = (object, path) => path.split(".").reduce((part, name) => part?.[name], object);
 const size = (bytes) => bytes == null ? "" : bytes >= 2 ** 30 ? `${(bytes / 2 ** 30).toFixed(1)} GiB` : bytes >= 2 ** 20 ? `${(bytes / 2 ** 20).toFixed(1)} MiB` : `${Math.max(1, Math.round(bytes / 1024))} KiB`;
 const when = (text) => text ? new Date(text).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "";
+
+/* ---- the language of this page ----
+   The page is written in English. static/nl.json has the Dutch: whole texts, and patterns where {1} stands for a name or a number.
+   A text that is not in it stays English. What the user typed, package descriptions and logs are never translated. */
+const ATTRIBUTES = ["placeholder", "aria-label", "title", "alt"];
+let dutch = null;             // the texts, once they are here
+let words = null;             // the texts in use: `dutch`, or null for English
+const shown = new WeakMap();  // node -> { name of the attribute, or "" for its text: [English, what the page shows] }
+function whole(text) {
+  if (words.texts.has(text)) return words.texts.get(text);
+  if (words.texts.has(`${text}.`)) return words.texts.get(`${text}.`).slice(0, -1);
+  for (const [pattern, result] of words.patterns) {
+    const found = pattern.exec(text);
+    if (found) return result.replace(/\{(\d)\}/g, (_, i) => words.texts.get(found[i]) ?? found[i]);
+  }
+  return null;
+}
+function inDutch(text) {
+  const plain = text.trim().replace(/\s+/g, " ");
+  if (!/[A-Za-z]{2}/.test(plain)) return text;
+  let found = whole(plain);
+  if (found === null) {
+    // Sentence by sentence, as many at once as the list has.
+    const parts = plain.split(/(?<=[.:?!;])\s/), done = [];
+    for (let i = 0, end; i < parts.length; i = end) {
+      let text = null;
+      for (end = parts.length; end > i && (text = whole(parts.slice(i, end).join(" "))) === null;) end--;
+      if (text === null) break;
+      done.push(text);
+      if (end === parts.length) found = done.join(" ");
+    }
+  }
+  if (found === null) return text;
+  return (/^[.,]/.test(found) ? "" : /^\s*/.exec(text)[0]) + found + /\s*$/.exec(text)[0];
+}
+function translate(target, attribute = "") {
+  const now = attribute ? target.getAttribute(attribute) : target.data;
+  if (!now) return;
+  const known = shown.get(target) ?? {};
+  const english = known[attribute]?.[1] === now ? known[attribute][0] : now;
+  const text = words ? inDutch(english) : english;
+  shown.set(target, { ...known, [attribute]: [english, text] });
+  if (text === now) return;
+  if (attribute) target.setAttribute(attribute, text); else target.data = text;
+}
+function translateAll(root) {
+  if (root.nodeType === Node.TEXT_NODE) {
+    const parent = root.parentElement;
+    if (parent && !parent.closest("[translate=no], script, style, pre, code, textarea") && !parent.matches("option:not([value])")) translate(root);
+  } else if (root.nodeType === Node.ELEMENT_NODE && !root.matches("[translate=no], script, style")) {
+    for (const name of ATTRIBUTES) if (root.hasAttribute(name)) translate(root, name);
+    root.childNodes.forEach(translateAll);
+  }
+}
+const translator = new MutationObserver((all) => {
+  for (const one of all) {
+    if (one.type === "childList") one.addedNodes.forEach(translateAll);
+    else if (one.type === "attributes") { if (!one.target.closest("[translate=no]")) translate(one.target, one.attributeName); }
+    else translateAll(one.target);
+  }
+});
+async function setLanguage(name) {
+  if (name === "nl" && !dutch) {
+    const { ok, data } = await call("GET", "/api/words/nl");
+    if (!ok) { $("language").value = "en"; return; }
+    const pattern = (text) => new RegExp(`^${text.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\{\d\}/g, "(.+?)")}$`);
+    // The longest first: "{1} of {2} selected" must not take what belongs to "{1} of {2} on the image selected".
+    const patterns = Object.entries(data.patterns).sort((a, b) => b[0].length - a[0].length).map(([from, to]) => [pattern(from), to]);
+    dutch = { texts: new Map(Object.entries(data.texts)), patterns };
+  }
+  words = name === "nl" ? dutch : null;
+  $("language").value = document.documentElement.lang = name;
+  translateAll(document.body);
+  if (words) translator.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRIBUTES });
+  else translator.disconnect();
+}
+$("language").onchange = (event) => {
+  // A cookie, because the page has another port, and so other storage, every time.
+  document.cookie = `studio-language=${event.target.value}; path=/; max-age=31536000; samesite=strict`;
+  setLanguage(event.target.value);
+};
+
 function message(text, tone) { $("message").textContent = text; $("message").className = "result" + (tone ? ` ${tone}` : ""); }
 const problems = (data) => Object.values(data.errors || { x: "That did not work." }).join(". ");
 function ask(title, text, yes) {
@@ -1082,11 +1238,15 @@ function touched() {
   document.querySelectorAll("[data-when]").forEach((el) => {
     const [path, wanted] = el.dataset.when.split("=");
     el.hidden = !wanted.split("|").includes(String(read(key(path))));
+    // A tick that belongs to another choice goes with it: nobody can see it any more.
+    const tick = el.matches("label.tick") && el.querySelector("[data-key]");
+    if (el.hidden && tick) tick.checked = false;
   });
   const frames = Number(key("audio.quantum").value), rate = Number(key("audio.rate").value);
   $("bufferTime").textContent = frames > 0 ? `One buffer lasts ${(frames / rate * 1000).toFixed(1)} ms. Smaller answers faster; larger is safer against dropouts.` : "";
   $("saved").textContent = dirty() ? "Changes not saved" : "Saved";
   customRules();
+  if (!$("recipes").children.length) drawRecipes();
   desktopRules();
   drawBundles();
   overview();
@@ -1142,7 +1302,7 @@ async function refresh() {
   if (!ok) { message(data.errors?.connection || "Open the address that the tool printed in the terminal.", "bad"); return false; }
   state = data;
   $("version").textContent = state.builder;
-  fill(); touched(); drawApps(); drawPlugins(); drawHistory(); drawCandidate(); drawProfiles();
+  fill(); touched(); drawApps(); drawFiles(); drawPlugins(); drawHistory(); drawCandidate(); drawProfiles();
   return true;
 }
 
@@ -1172,7 +1332,7 @@ function drawList(box) {
         return;
       }
       found.replaceChildren(...(data.found.length ? data.found.map((p) => node("li", {},
-        node("div", {}, node("strong", {}, p.name), ` ${p.version}`, node("small", {}, p.description), p.unfree ? node("small", { class: "paid" }, "Proprietary: needs “Allow proprietary programs”") : null),
+        node("div", {}, node("strong", {}, p.name), ` ${p.version}`, node("small", { translate: "no" }, p.description), p.unfree ? node("small", { class: "paid" }, "Proprietary: needs “Allow proprietary programs”") : null),
         list.includes(p.name) ? "Added" : node("button", { type: "button", onclick: () => add(p.name) }, "Add"))) : [node("li", {}, `Nothing found for “${text}”.`)]));
     };
     input.oninput = (event) => { event.stopPropagation(); clearTimeout(searching); searching = setTimeout(look, 200); };
@@ -1706,14 +1866,37 @@ async function reload() {
     key("icons.set").value = data.profile.icons.set; key("icons.theme").value = data.profile.icons.theme;
   }
   profile.icons = data.profile.icons;
+  profile.iso = { ...profile.iso, files: data.profile.iso.files };
   profile.apps = data.profile.apps; profile.plugins = data.profile.plugins; profile.branding = { ...profile.branding, ...Object.fromEntries(PICTURES.map(([k]) => [k, data.profile.branding[k]])) };
   if (!customChanged()) $("custom").value = data.custom.text;
   state = { ...data, profile };
   for (const [k] of PICTURES) branding[k] = data.profile.branding[k];
   stamp = Date.now();
-  drawApps(); drawPlugins(); drawHistory(); drawCandidate(); drawProfiles(); touched();
+  drawApps(); drawFiles(); drawPlugins(); drawHistory(); drawCandidate(); drawProfiles(); touched();
 }
 $("appChoose").onclick = () => $("appFile").click();
+function drawFiles() {
+  $("files").replaceChildren(...state.files.map((item) => node("tr", {}, node("td", {}, item.file), node("td", {}, item.bytes === null ? "file missing" : size(item.bytes)),
+    node("td", {}, node("button", { type: "button", class: "plain", "aria-label": `Remove ${item.file}`, onclick: async () => {
+      const { ok, data } = await call("DELETE", `/api/files?file=${encodeURIComponent(item.file)}`);
+      await reload();
+      if (!ok) message(problems(data), "bad");
+    } }, "Remove")))));
+}
+$("addFile").onclick = () => $("fileFile").click();
+$("fileFile").onchange = async (event) => {
+  const chosen = [...event.target.files];
+  event.target.value = "";
+  const wrong = [];
+  for (const file of chosen) {
+    const safe = file.name.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9._-]/g, "-").replace(/^[^A-Za-z0-9]+/, "");
+    message(`Adding ${file.name}.`);
+    const { ok, data } = await call("POST", `/api/files?file=${encodeURIComponent(safe)}`, file);
+    if (!ok) wrong.push(`${file.name}: ${problems(data)}`);
+  }
+  await reload();
+  message(wrong.length ? wrong.join("\n") : `${chosen.length === 1 ? "The file" : `${chosen.length} files`} will be in the folder Files on the stick.`, wrong.length ? "bad" : "good");
+};
 $("appFile").onchange = async (event) => {
   const file = event.target.files[0];
   event.target.value = "";
@@ -1798,6 +1981,39 @@ const EXAMPLE = `{ pkgs, lib, ... }:
   # hardware.bluetooth.enable = lib.mkForce false;
 }
 `;
+/* The recipes go in a list, "lib.mkMerge", so that two of them can use the same option. */
+const NEW_LIST = "{ config, pkgs, lib, ... }:\nlib.mkMerge [\n]\n";
+const inList = (text) => /\blib\.mkMerge \[[\s\S]*\]\s*$/.test(text);
+function asList(text) {
+  if (!text.trim()) return NEW_LIST;
+  if (inList(text)) return text;
+  const found = text.match(/^((?:\s*#.*\n)*)\s*\{[^{}]*\}\s*:\s*(\{[\s\S]*\})\s*$/);
+  // These words cannot be inside a list, and "let" and the like need a person.
+  if (!found || /^\s*(imports|options|config|disabledModules)\b/m.test(found[2])) return null;
+  return `${found[1]}{ config, pkgs, lib, ... }:\nlib.mkMerge [\n${indent(found[2])}\n]\n`;
+}
+const indent = (text) => text.split("\n").map((line) => line ? `  ${line}` : line).join("\n");
+const recipeMark = (recipe) => `# Recipe: ${recipe.title}`;
+function addRecipe(recipe) {
+  const list = asList($("custom").value);
+  if (!list) { customWrong(`These settings have a form that the builder cannot add to. Add this yourself:\n\n${recipe.lines.join("\n")}`); $("customError").scrollIntoView({ block: "center" }); return; }
+  const block = `  ${recipeMark(recipe)}\n  {\n${recipe.lines.map((line) => line ? `    ${line}` : line).join("\n")}\n  }\n`;
+  $("custom").value = list.replace(/\]\s*$/, () => `${block}]\n`);
+  customWrong("");
+  if (!state.custom.fromOthers) key("customModule").checked = true;
+  touched();
+}
+function drawRecipes() {
+  const wanted = $("recipeSearch").value.trim().toLowerCase(), has = $("custom").value;
+  const found = state.recipes.filter((r) => `${r.group} ${r.title} ${r.text} ${r.lines.join(" ")}`.toLowerCase().includes(wanted));
+  const groups = [...new Set(found.map((r) => r.group))];
+  $("recipes").replaceChildren(...groups.map((group) => node("details", wanted ? { open: "" } : {}, node("summary", {}, group), ...found.filter((r) => r.group === group).map((recipe) => {
+    const there = has.includes(recipeMark(recipe)), button = node("button", { type: "button", ...(there ? { disabled: "" } : {}), "aria-label": `Add ${recipe.title}` }, there ? "Added" : "Add");
+    button.onclick = () => { addRecipe(recipe); const open = [...$("recipes").children].map((el) => el.open); drawRecipes(); [...$("recipes").children].forEach((el, i) => { el.open = open[i]; }); };
+    return node("div", { class: "recipe" }, node("div", {}, node("strong", {}, recipe.title), node("p", {}, recipe.text), ...(recipe.care ? [node("p", { class: "hint" }, recipe.care)] : [])), button);
+  }))), ...(found.length ? [] : [node("p", {}, "No recipe has that word.")]));
+}
+$("recipeSearch").addEventListener("input", drawRecipes);
 function customWrong(text) { $("customError").textContent = text; $("customError").hidden = !text; }
 function customRules() {
   const empty = !$("custom").value.trim();
@@ -1806,7 +2022,7 @@ function customRules() {
   key("customModule").disabled = empty || state.custom.fromOthers;
   $("customExample").hidden = !empty;
 }
-$("custom").addEventListener("input", () => customWrong(""));
+$("custom").addEventListener("input", () => { customWrong(""); drawRecipes(); });
 $("customExample").onclick = () => { $("custom").value = EXAMPLE; key("customModule").checked = true; touched(); $("custom").focus(); };
 $("customAllow").onclick = async () => {
   if (!await ask("Allow the settings of someone else?", "They can do anything on DAW-OS. Allow them only when you understand every line. You still have to turn them on.", "Allow")) return;
@@ -1896,13 +2112,19 @@ function buildPictureRows() {
 const STEPS = {
   export: [["preflight", "Look at disk space"], ["save", "Save settings"], ["check", "Check settings"], ["plugins", "Add the plug-in installers"], ["build", "Build the system"], ["test", "Start it in an emulator"], ["publish", "Copy and compare"], ["record", "Write checksum and record"]],
   update: [["preflight", "Look at disk space"], ["plugins", "Add the plug-in installers"], ["lock", "Look for newer packages"], ["compare", "Compare versions"], ["build", "Build the system"], ["test", "Start it in an emulator"]],
+  image: [["preflight", "Look at disk space"], ["save", "Save settings"], ["check", "Check settings"], ["plugins", "Add the plug-in installers"], ["build", "Build the system and the disk"], ["publish", "Copy and compare"]],
   preview: [["check", "Check settings"], ["preview", "Work out the downloads"]],
   check: [["check", "Check settings"]], clean: [["clean", "Clean up"]],
 };
-const TITLES = { export: "Export", update: "Update", preview: "Preview", check: "Check", clean: "Clean up", keep: "Keep the update", discard: "Discard the update" };
+const TITLES = { export: "Export", image: "Make the disk", update: "Update", preview: "Preview", check: "Check", clean: "Clean up", keep: "Keep the update", discard: "Discard the update" };
+const IMAGE_HINTS = {
+  "raw-efi": "Write it with balenaEtcher or Rufus to a stick or SSD of 32 GB or more. Everything on it is erased. It starts on computers with UEFI, with Secure Boot off. A slow stick makes a slow system: an SSD on USB 3 is much better.",
+  hyperv: "In Hyper-V, make a virtual machine of generation 2 with this file as its disk, and turn off Secure Boot in its settings. To look around, not to record.",
+  virtualbox: "In VirtualBox, choose File, Import Appliance, and this file. To look around, not to record.",
+};
 let polling = 0, last = {}, job = null;
 function placeJob() {
-  const mine = { export: ["export"], check: ["export", "expert"], preview: ["export"], update: ["maintain"], clean: ["maintain"], keep: ["maintain"], discard: ["maintain"] };
+  const mine = { export: ["export"], image: ["export"], check: ["export", "expert"], preview: ["export"], update: ["maintain"], clean: ["maintain"], keep: ["maintain"], discard: ["maintain"] };
   $("jobCard").hidden = !job?.kind || !(mine[job.kind].includes(page()) || (job.running && page() === "overview"));
 }
 function showProgress(now) {
@@ -1916,7 +2138,7 @@ function showProgress(now) {
 }
 function showJob() {
   const running = job.running;
-  for (const id of ["check", "export", "previewBuild", "update", "clean", "keepUpdate", "discardUpdate"]) $(id).disabled = running;
+  for (const id of ["check", "export", "makeImage", "previewBuild", "update", "clean", "keepUpdate", "discardUpdate"]) $(id).disabled = running;
   $("cancel").hidden = !running;
   $("toExport").textContent = running && job.kind === "export" ? "Export is running" : "Export bootable ISO";
   placeJob();
@@ -1948,7 +2170,8 @@ function showJob() {
   } else if (job.kind === "export") {
     text = `Exported ${r.iso} (${size(r.bytes)}).\n` + (!r.test.run ? "This image was not tested." : `${r.test.kind === "full" ? "Full" : "Quick"} boot test: ${r.test.passed} passed, ${r.test.failed} failed${r.test.overridden ? ". You chose to export it anyway" : ""}.`) + (r.test.notStarted?.length ? `\nNot started, because this needs a PC with an NVIDIA card: ${r.test.notStarted.join(", ")}.` : "") + `\nSHA-256: ${r.sha256}`;
     tone = r.test.failed ? "bad" : "good";
-  } else if (job.kind === "update") { text = r.newer ? "An update is ready. Keep or discard it above." : "You have the newest packages of this release."; tone = "good"; }
+  } else if (job.kind === "image") { text = `Made ${r.image} (${size(r.bytes)}). The builder does not test this kind of file.\n${IMAGE_HINTS[r.kind]}\nSHA-256: ${r.sha256}`; tone = "good"; }
+  else if (job.kind === "update") { text = r.newer ? "An update is ready. Keep or discard it above." : "You have the newest packages of this release."; tone = "good"; }
   else if (job.kind === "clean") { text = `${size(r.freed)} freed, ${r.isos.length} old ISO file${r.isos.length === 1 ? "" : "s"} removed.`; tone = "good"; }
   else if (job.kind === "keep") { text = "The update is part of your project now. The earlier versions are in the history."; tone = "good"; }
   else if (job.kind === "discard") { text = "The update is gone. Your project did not change."; }
@@ -1980,7 +2203,7 @@ async function start(path, body = {}, saveFirst = true) {
   if (saveFirst && !await save()) return false;
   clearErrors();
   const { ok, data } = await call("POST", path, JSON.stringify(body));
-  if (data.exists && await ask("Replace the earlier ISO?", `${data.errors.out.split(". Replace it")[0]}.\nTo keep it, press Cancel and change the version under Name and look.`, "Replace")) {
+  if (data.exists && await ask("Replace the earlier file?", `${data.errors.out.split(". Replace it")[0]}.\nTo keep it, press Cancel and change the version under Name and look.`, "Replace")) {
     last = { ...body, replace: true };
     return start(path, last, false);
   }
@@ -1996,8 +2219,12 @@ $("toExport").onclick = () => { show("export"); scrollTo(0, 0); };
 $("check").onclick = () => start("/api/check");
 $("previewBuild").onclick = () => start("/api/preview");
 $("export").onclick = () => exporting();
+const imageHint = () => { $("imageHint").textContent = IMAGE_HINTS[$("imageKind").value] + " The disk is not encrypted: who finds it can read your files."; };
+$("imageKind").onchange = imageHint;
+imageHint();
+$("makeImage").onclick = () => { last = { out: $("out").value.trim(), kind: $("imageKind").value }; return start("/api/image", last); };
 $("override").onclick = async () => { if (await ask("Export an image that failed its test?", `Failed: ${job.outcome.blocked.join("; ")}.\nThe record beside the ISO will say so.`, "Export anyway")) exporting({ ...last, override: true }); };
-$("replace").onclick = async () => { if (await ask("Replace this file?", job.outcome.exists, "Replace")) exporting({ ...last, replace: true }); };
+$("replace").onclick = async () => { if (await ask("Replace this file?", job.outcome.exists, "Replace")) { if (job.kind === "image") start("/api/image", { ...last, replace: true }); else exporting({ ...last, replace: true }); } };
 $("cancel").onclick = async () => { if (await ask("Stop this job?", "What was downloaded is kept, so the next time goes faster.", "Stop")) { await call("POST", "/api/job/cancel", ""); poll(); } };
 $("update").onclick = () => start("/api/update", { test: $("test").value });
 $("keepUpdate").onclick = async () => {
@@ -2116,6 +2343,7 @@ $("settings").addEventListener("input", (event) => { if (event.target.dataset.ke
 window.addEventListener("beforeunload", (event) => { if (dirty() || sending) event.preventDefault(); });
 
 (async function () {
+  await setLanguage(/(?:^|; )studio-language=(\w+)/.exec(document.cookie)?.[1] ?? (navigator.language.startsWith("nl") ? "nl" : "en"));
   buildPictureRows();
   if (!await refresh()) { document.querySelectorAll("header button, nav button").forEach((b) => { b.disabled = true; }); return; }
   $("zones").replaceChildren(...state.zones.map((z) => node("option", { value: z })));

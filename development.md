@@ -67,12 +67,12 @@ Some files are large. Search them, and read the part you need.
 | Read when you need it | Lines | For |
 |---|:-:|---|
 | `nixdaw/modules/`, one file for each subject | 18 to 293 | What the system contains |
-| `nixdaw/hosts/iso.nix`, `installed.nix`, `test.nix` | 146, 112, 14 | Live ISO, installed system, additions for tests |
+| `nixdaw/hosts/iso.nix`, `installed.nix`, `image.nix`, `test.nix` | 239, 240, 131, 16 | Live ISO, installed system, ready-made disks, additions for tests |
 | `nixdaw/tools/studio/studio.py` | 764 | The server. Search for `/api/` |
 | `nixdaw/tools/studio/static/index.html` | 1726 | The page. **Search for `data-key`; do not read all of it** |
 | `nixdaw/tools/studio/pipeline.py` | 524 | Check, build, test, export |
 | `nixdaw/tests/smoke.py` | 841 | The start test. Search for `^def check_` |
-| `nixdaw/pkgs/daw-os-install/install.py`, `nixdaw/tests/install_test.py` | 292, 201 | Phases 7 and 8 |
+| `nixdaw/pkgs/daw-os-install/install.py`, `nixdaw/tests/install_test.py` | 689, 347 | Phases 7 and 8 |
 | `nixdaw/docs/04-iso-builder.md` | 226 | Reference of every setting |
 
 Where things go for each phase:
@@ -86,9 +86,9 @@ Where things go for each phase:
 | 4, done | `modules/audio.nix`, `modules/audio-extras.nix`, `lib/bundles.json`, `scripts/bundle-sizes.py` |
 | 5 | `modules/choices.nix`, `lib/desktop-programs.json`, `modules/windows.nix`, `gnome.nix`, `desktop.nix`, `theme.nix`, `file-manager.nix` |
 | 6 | `modules/hardware.nix`, `performance.nix`, `pipeline.py` |
-| 7, 8 | `pkgs/daw-os-install/`, `hosts/installed.nix`, `tests/install_test.py` |
-| 9 | `flake.nix`, a new `hosts/image.nix`, `pipeline.py`, `scripts/software_list.py` |
-| 10 | a new list of recipes, `scripts/check-systems.sh` |
+| 7, 8, done | `pkgs/daw-os-install/`, `hosts/installed.nix`, `tests/install_test.py` |
+| 9, done | `flake.nix`, `hosts/image.nix`, `pkgs/daw-os-keep/`, `pipeline.py`, `scripts/software_list.py`, `tests/image_test.py`, `tests/keep_test.py` |
+| 10, done | `lib/recipes.json`, `scripts/check-systems.sh` |
 
 ## Rules that never change
 
@@ -195,12 +195,13 @@ An existing test checks that every key in `DEFAULTS` has a rule and is named in 
 Run everything from `nixdaw/`. If Nix says that flakes are off, add `--extra-experimental-features "nix-command flakes"`.
 
 ```bash
-# Unit tests: no Nix needed. On 26 December 2026: 238 tests, all passed
-python3 -m unittest discover -s tools/studio/tests              # 125, builder
-(cd pkgs/nixdaw-tuning && python3 -m unittest discover -s tests)    # 50, DAW mode and Latency Checker
+# Unit tests: no Nix needed. On 27 December 2026: 263 tests, all passed
+python3 -m unittest discover -s tools/studio/tests              # 130, builder
+(cd pkgs/nixdaw-tuning && python3 -m unittest discover -s tests)    # 53, DAW mode and Latency Checker
 python3 -m unittest discover -s installer/tests                 # 39, Linux installer
 (cd pkgs/plugin-installer && python3 -m unittest test_plugins)      # 13, Windows plug-ins
-(cd pkgs/daw-os-install && python3 -m unittest discover -s tests)   # 8, disk installer
+(cd pkgs/daw-os-install && python3 -m unittest discover -s tests)   # 22, disk installer
+(cd pkgs/daw-os-keep && python3 -m unittest discover -s tests)      # 3, a stick that keeps files
 python3 -m unittest discover -s tests                           # 3, scripts
 
 # Does NixOS accept it? Seconds each; builds nothing
@@ -268,10 +269,10 @@ Climb as far as your change needs. Report the highest step you reached.
 | 4 | `scripts/check-systems.sh`, with your setting in it | every new setting |
 | 5 | The page in a browser, 1360 and 390 pixels wide, with a screenshot | every change of the page |
 | 6 | `scripts/test-iso.sh`, with your setting on | every phase, before it is done |
-| 7 | `tests/install_test.py`, UEFI and BIOS | phases 7 and 8, and changes in `hosts/installed.nix` |
+| 7 | `tests/install_test.py`, UEFI and BIOS; `tests/image_test.py` and `tests/keep_test.py` | changes in the installer, `hosts/installed.nix`, `hosts/image.nix` and `pkgs/daw-os-keep/` |
 | 8 | A real computer | only the person can do this. Give them a short list from `docs/hardware-checklist.md` |
 
-GitHub runs steps 1, 2 and 4 on every push. It runs the start test on Mondays, and when someone starts the workflow **Check** by hand.
+GitHub runs steps 1, 2 and 4 on every push. It runs the start test and step 7 on Mondays, and when someone starts the workflow **Check** by hand. There you can choose which ways to install and which disks.
 
 If a step is not possible where you are, say so in the pull request, with the command that the person can run.
 

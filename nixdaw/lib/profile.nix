@@ -153,7 +153,7 @@ let
       vstBridge = true;
       parts = [ ]; # winetricks names, such as "vcrun2022"; fetched from their makers at the first start
       scale = 100; # percent: 100, 125, 150, 175 or 200. Larger Windows programs on a sharp screen
-      wine = "stable"; # stable | staging (newer, more fixes, more risk)
+      wine = "stable"; # stable | staging (newer, more fixes, more risk) | ableton | cubase (changed for that program, compiled here)
       asio = true; # an ASIO driver for Windows music programs
       manager = ""; # bottles | lutris | heroic: a separate Wine for each program
       installLive = true; # do the first-start installations on the live system too
@@ -182,6 +182,8 @@ let
     iso = {
       compression = "release"; # release (small, slow) | balanced | fast (bigger, quick) | none (only for tests)
       manuals = true; # the manuals of NixOS and of the programs
+      vmTools = true; # parts for virtual machines: VMware, Hyper-V, QEMU
+      files = [ ]; # names in payload/files/, for the folder "Files" on the stick, which Windows can read
       rescueTools = true; # GParted, Vim, Nano and graphics tests
     };
     # Disks the live system can work with, next to ext4, Btrfs and FAT, which are always there.
@@ -191,6 +193,20 @@ let
       printing = false;
       flatpak = false; # programs from Flathub
       appimage = false; # start AppImage files with a double click
+    };
+    # Keep the files in /home on the USB stick between starts, after daw-os-keep made room there.
+    live.persistence = false;
+    # What daw-os-install offers first. The person who installs can change it; the new system keeps the choice.
+    install = {
+      encrypt = "ask"; # ask | yes | no: a password before the start
+      layout = "btrfs"; # btrfs | ext4
+      swap = 0; # GiB of extra memory on the disk
+      snapshots = false; # earlier versions of the files in /home; needs btrfs
+      bootLoader = "auto"; # auto (systemd-boot, or GRUB through BIOS) | limine
+      secureBoot = false; # with keys of your own; needs limine
+      autoLogin = false; # sign in without a password
+      besideWindows = "ask"; # ask | no: offer the free space of a disk, and keep what is on it
+      autoUpdate = "off"; # off | weekly: prepare newer packages, used after the next restart
     };
     customModule = ""; # "custom.nix": your own NixOS settings, in payload/custom.nix
   };
@@ -316,10 +332,22 @@ assert check (each [ "cs" "da" "de" "el" "es-ES" "fi" "fr" "hu" "it" "ja" "ko" "
 assert check (bool [ "browser" "noTelemetry" ] && bool [ "extras" "printing" ]) "browser.noTelemetry and extras.printing must be true or false";
 assert check (builtins.isList p.network.openPorts && lib.allUnique p.network.openPorts && builtins.length p.network.openPorts <= 40 && lib.all port p.network.openPorts) "network.openPorts: such as udp:9000 or tcp:8000-8010, each once, at most 40";
 assert check (lib.elem p.windows.scale [ 100 125 150 175 200 ]) "windows.scale must be 100, 125, 150, 175 or 200";
-assert check (lib.elem p.windows.wine [ "stable" "staging" ]) "windows.wine must be stable or staging";
+assert check (lib.elem p.windows.wine [ "stable" "staging" "ableton" "cubase" ]) "windows.wine must be stable, staging, ableton or cubase";
 assert check (bool [ "windows" "asio" ]) "windows.asio must be true or false";
 assert check (lib.elem p.windows.manager [ "" "bottles" "lutris" "heroic" ]) "windows.manager must be empty, bottles, lutris or heroic";
 assert check (lib.elem p.fileManager [ "rustyfiles" "dolphin" "nautilus" "thunar" ]) "fileManager must be rustyfiles, dolphin, nautilus or thunar";
+assert check (bool [ "live" "persistence" ] && bool [ "iso" "vmTools" ]) "live.persistence and iso.vmTools must be true or false";
+assert check (builtins.isList p.iso.files && builtins.length p.iso.files <= 50 && lib.allUnique (map lib.toLower p.iso.files) && lib.all (matches "[A-Za-z0-9][A-Za-z0-9._-]{0,63}") p.iso.files && !lib.elem "autorun.inf" (map lib.toLower p.iso.files)) "iso.files: letters, digits, . _ - only, each once, at most 50";
+assert check (lib.all (file: builtins.pathExists (../payload/files + "/${file}")) p.iso.files) "iso.files: a file is missing in payload/files";
+assert check (lib.elem p.install.encrypt [ "ask" "yes" "no" ]) "install.encrypt must be ask, yes or no";
+assert check (lib.elem p.install.layout [ "btrfs" "ext4" ]) "install.layout must be btrfs or ext4";
+assert check (lib.elem p.install.besideWindows [ "ask" "no" ]) "install.besideWindows must be ask or no";
+assert check (between 0 64 p.install.swap) "install.swap must be from 0 to 64 GiB";
+assert check (bool [ "install" "snapshots" ] && bool [ "install" "secureBoot" ] && bool [ "install" "autoLogin" ]) "install.snapshots, install.secureBoot and install.autoLogin must be true or false";
+assert check (!p.install.snapshots || p.install.layout == "btrfs") "install.snapshots needs install.layout btrfs";
+assert check (lib.elem p.install.bootLoader [ "auto" "limine" ]) "install.bootLoader must be auto or limine";
+assert check (!p.install.secureBoot || p.install.bootLoader == "limine") "install.secureBoot needs install.bootLoader limine";
+assert check (lib.elem p.install.autoUpdate [ "off" "weekly" ]) "install.autoUpdate must be off or weekly";
 assert check (bool [ "twinDesk" ]) "twinDesk must be true or false";
 assert check (allNames p.taskbar.pinned && builtins.length p.taskbar.pinned <= 12) "taskbar.pinned: at most 12 program names, such as firefox";
 assert check (lib.elem p.audio.server [ "pipewire" "jack2" ]) "audio.server must be pipewire or jack2";

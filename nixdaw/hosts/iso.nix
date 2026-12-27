@@ -2,11 +2,17 @@
 { config, lib, pkgs, profile, flakeSelf, modulesPath, ... }:
 let
   installer = pkgs.callPackage ../pkgs/daw-os-install { inherit (config.system.build) nixos-install nixos-generate-config; };
+  keep = pkgs.callPackage ../pkgs/daw-os-keep { };
+  onePart = ''
+    SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", KERNEL!="sr*", ENV{ID_FS_TYPE}=="iso9660", ENV{ID_PART_TABLE_TYPE}=="dos", SYMLINK-="disk/by-label/$env{ID_FS_LABEL_ENC}"
+  '';
   inputs =
     lib.optional (profile.fileManager == "rustyfiles") "rustyfiles"
     ++ lib.optional profile.twinDesk "twindesk"
     ++ lib.optionals (profile.theme.colors != [ ]) [ "theme-sdk" "base16" "from-yaml" ]
-    ++ lib.optional (profile.desktop == "plasma" && profile.theme.glassEffect != "off") "liquid-glass";
+    ++ lib.optional (profile.desktop == "plasma" && profile.theme.glassEffect != "off") "liquid-glass"
+    ++ lib.optional (profile.windows.enable && profile.windows.wine == "ableton") "ableton-linux"
+    ++ lib.optional (profile.windows.enable && profile.windows.wine == "cubase") "vstenv";
   # NVIDIA's driver gives no picture on a computer with another card, so there is always a way around it.
   # tools/studio/rules.py knows of this entry too: menu().
   basic = entry: lib.elem "nomodeset" (entry.parameters or [ ]);
@@ -164,12 +170,44 @@ in
   # The base ISO profile enables guest agents for several hypervisors. The Xen one
   # fails on every other machine and leaves a red "failed unit" behind.
   services.xe-guest-utilities.enable = lib.mkForce false;
+  virtualisation = lib.mkIf (!profile.iso.vmTools) {
+    vmware.guest.enable = lib.mkForce false;
+    hypervGuest.enable = lib.mkForce false;
+  };
+  services.qemuGuest.enable = lib.mkIf (!profile.iso.vmTools) (lib.mkForce false);
+  services.spice-vdagentd.enable = lib.mkIf (!profile.iso.vmTools) (lib.mkForce false);
+
+  # Files that Windows and macOS see when the stick is in the computer.
+  isoImage.contents = map (file: {
+    source = ../payload/files + "/${file}";
+    target = "/Files/${file}";
+  }) profile.iso.files;
+
+  # Linux sees the ISO twice on a stick: as the whole stick, and as its first part. When it uses
+  # the whole stick, it refuses the part for your files. So only the first part gets the name.
+  services.udev.extraRules = lib.mkIf profile.live.persistence onePart;
+  boot.initrd.services.udev.rules = lib.mkIf profile.live.persistence onePart;
+
+  # The part of the stick behind the ISO. Without it, the start goes on after a few seconds.
+  # NixOS drops every file system of an ISO that is not set with the same force as its own.
+  fileSystems = lib.mkIf profile.live.persistence (lib.mkImageMediaOverride {
+    "/home" = {
+      device = "/dev/disk/by-label/daw-os-keep";
+      fsType = "ext4";
+      options = [
+        "nofail"
+        "noatime"
+        "x-systemd.device-timeout=5s"
+        "x-systemd.before=systemd-user-sessions.service" # nobody signs in before the files are there
+      ];
+    };
+  });
 
   # The ISO carries its own source, so an installed system can start from it.
   environment.etc."nixdaw/flake".source = flakeSelf;
   # The NixOS source it was built from, so that the installer does not download it again.
   environment.etc."nixdaw/nixpkgs".source = flakeSelf.inputs.nixpkgs.outPath;
-  # The same for RustyFiles, TwinDesk, the theme SDK and the glass effect, when this system uses them.
+  # The same for RustyFiles, TwinDesk, the theme SDK, the glass effect and the changed Wines, when this system uses them.
   environment.etc."nixdaw/inputs" = lib.mkIf (inputs != [ ]) {
     source = pkgs.linkFarm "nixdaw-inputs" (
       map (name: {
@@ -179,7 +217,19 @@ in
     );
   };
 
-  environment.systemPackages = [
+  environment.systemPackages = lib.optionals profile.live.persistence [
+    keep
+    (pkgs.makeDesktopItem {
+      name = "daw-os-keep";
+      desktopName = "Keep files on this stick";
+      comment = "Make room on the USB stick, so that your files stay between starts";
+      exec = "sudo ${keep}/bin/daw-os-keep";
+      terminal = true;
+      icon = "drive-removable-media-usb";
+      categories = [ "System" ];
+    })
+  ]
+  ++ [
     installer
     (pkgs.makeDesktopItem {
       name = "daw-os-install";

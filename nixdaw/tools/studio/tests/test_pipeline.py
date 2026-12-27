@@ -1,5 +1,7 @@
 """The builder's long jobs, with a fake nix and a fake boot test: seconds instead of hours."""
+import contextlib
 import hashlib
+import io
 import json
 import os
 import shutil
@@ -33,6 +35,7 @@ case "$*" in
   *--dry-run*) cat "$FAKE/dry-run" >&2 ;;
   *#ovmf*|*#qemu*|*toplevel*) echo "$FAKE" ;;
   *"store gc"*) ;;
+  *#image-*) echo building; mkdir -p result-image && printf 'a disk' > result-image/demo-1.0-raw-efi.img ;;
   *" build "*) [ ! -e "$FAKE/slow" ] || { touch "$FAKE/started"; sleep 30; }
      mkdir -p result-iso/iso && printf 'an image' > result-iso/iso/demo-1.0-x86_64.iso ;;
 esac
@@ -162,6 +165,33 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(self.export(), 0, getattr(self, "text", ""))
         record = json.loads(next(self.out.glob("*.iso.json")).read_text())
         self.assertEqual((len(record["largest"]), record["largest"][0]), (20, ["part-25", 25000]))
+
+    def test_the_list_of_all_software_is_beside_the_iso(self):
+        (self.root / "scripts").mkdir()
+        (self.root / "scripts/software_list.py").write_text("print('{}')")
+        self.assertEqual(self.export(), 0, getattr(self, "text", ""))
+        self.assertIn("demo-1.0-x86_64.iso.cdx.json", self.exported())
+
+    def image(self, replace=False, kvm=True, free=100):
+        with unittest.mock.patch.dict(os.environ, self.env), unittest.mock.patch.object(pipeline.os, "access", return_value=kvm), \
+                unittest.mock.patch.object(pipeline, "free", return_value=free * pipeline.GIB), contextlib.redirect_stdout(io.StringIO()) as said:
+            pipeline.disk_image(self.root, "raw-efi", self.out, replace)
+        return said.getvalue()
+
+    def test_a_disk_image_with_its_checksum(self):
+        self.assertIn('"kind": "raw-efi"', self.image())
+        self.assertEqual(self.exported(), ["demo-1.0-raw-efi.img", "demo-1.0-raw-efi.img.sha256"])
+        self.assertIn(hashlib.sha256(b"a disk").hexdigest(), (self.out / "demo-1.0-raw-efi.img.sha256").read_text())
+        with self.assertRaises(pipeline.Failed) as problem:
+            self.image()
+        self.assertEqual(problem.exception.code, pipeline.EXISTS)
+        self.image(replace=True)
+
+    def test_a_disk_image_needs_a_virtual_computer_and_much_room(self):
+        for wrong, words in (({"kvm": False}, "/dev/kvm"), ({"free": 30}, "GiB free")):
+            with self.assertRaisesRegex(pipeline.Failed, words):
+                self.image(**wrong)
+        self.assertEqual(self.exported(), [])
 
     def test_an_export_does_not_fail_when_the_sizes_are_unknown(self):
         (self.fake / "no-sizes").touch()

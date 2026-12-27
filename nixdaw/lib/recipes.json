@@ -1,0 +1,397 @@
+[
+ {
+  "group": "Kernel",
+  "id": "kernel-6-12",
+  "title": "Kernel 6.12",
+  "text": "An older kernel with long support, for a driver or card that stopped working with a newer one.",
+  "care": "It takes the place of the kernel you chose on the page Kernel and power.",
+  "lines": [
+   "boot.kernelPackages = lib.mkForce pkgs.linuxPackages_6_12;"
+  ]
+ },
+ {
+  "group": "Kernel",
+  "id": "kernel-option",
+  "title": "A kernel built with your own option",
+  "text": "For who knows which option of the kernel is needed. Change the name and the value.",
+  "care": "The kernel is compiled on your PC, which takes hours.",
+  "lines": [
+   "boot.kernelPatches = [",
+   "  {",
+   "    name = \"my-options\";",
+   "    patch = null;",
+   "    structuredExtraConfig.HZ_1000 = lib.mkForce lib.kernel.yes;",
+   "    structuredExtraConfig.HZ = lib.mkForce (lib.kernel.freeform \"1000\");",
+   "  }",
+   "];"
+  ]
+ },
+ {
+  "group": "Kernel",
+  "id": "sysctl",
+  "title": "Settings of the running kernel",
+  "text": "An example that keeps programs in memory longer. Any name from sysctl works.",
+  "care": "",
+  "lines": [
+   "boot.kernel.sysctl.\"vm.vfs_cache_pressure\" = 50;"
+  ]
+ },
+ {
+  "group": "Processor",
+  "id": "irqaffinity",
+  "title": "Interrupts on the first two cores",
+  "text": "Keeps devices away from the other cores, which are then free for sound. For 8 cores or more.",
+  "care": "Measure before and after with the latency checker. On some computers this makes sound worse.",
+  "lines": [
+   "boot.kernelParams = [ \"irqaffinity=0,1\" ];"
+  ]
+ },
+ {
+  "group": "Processor",
+  "id": "mitigations",
+  "title": "No protection against processor leaks",
+  "text": "A few percent more speed on processors from before about 2020.",
+  "care": "Websites and programs may then read passwords from memory. Only for a computer without internet.",
+  "lines": [
+   "boot.kernelParams = [ \"mitigations=off\" ];"
+  ]
+ },
+ {
+  "group": "Processor",
+  "id": "hugepages",
+  "title": "Large memory pages only on request",
+  "text": "Helps when memory work gives short stutters in large projects.",
+  "care": "",
+  "lines": [
+   "boot.kernelParams = [ \"transparent_hugepage=madvise\" ];"
+  ]
+ },
+ {
+  "group": "Processor",
+  "id": "split-lock",
+  "title": "No brake on old programs",
+  "text": "Some Windows programs and games become very slow because Linux punishes a certain kind of access. This stops that.",
+  "care": "",
+  "lines": [
+   "boot.kernel.sysctl.\"kernel.split_lock_mitigate\" = 0;"
+  ]
+ },
+ {
+  "group": "Processor",
+  "id": "amd-pstate",
+  "title": "AMD processor chooses its own speed",
+  "text": "For Ryzen from 2019 on. The processor then reacts faster than Linux can.",
+  "care": "Needs CPPC in the firmware settings. Without it nothing changes.",
+  "lines": [
+   "boot.kernelParams = [ \"amd_pstate=active\" ];"
+  ]
+ },
+ {
+  "group": "Processor",
+  "id": "scx",
+  "title": "Another way to share the processor",
+  "text": "LAVD gives programs that answer to you more priority. It works on the standard kernel.",
+  "care": "Made for games. For sound it can be better or worse, so compare.",
+  "lines": [
+   "services.scx-loader = {",
+   "  enable = true;",
+   "  config.default_sched = \"scx_lavd\";",
+   "};"
+  ]
+ },
+ {
+  "group": "Processor",
+  "id": "system76",
+  "title": "The program in front gets more",
+  "text": "A small service that gives the window you use more of the processor.",
+  "care": "It changes priorities by itself, next to those of DAW mode.",
+  "lines": [
+   "services.system76-scheduler.enable = true;"
+  ]
+ },
+ {
+  "group": "Sound",
+  "id": "hda-model",
+  "title": "Built-in sound card: another model",
+  "text": "When a headphone plug or microphone does nothing. The names of models are in the kernel's guide for HD-Audio.",
+  "care": "A wrong model gives no sound at all. Take the lines out again then.",
+  "lines": [
+   "boot.extraModprobeConfig = ''",
+   "  options snd_hda_intel model=auto",
+   "'';"
+  ]
+ },
+ {
+  "group": "Sound",
+  "id": "usb-order",
+  "title": "Your USB sound card is always the first",
+  "text": "For programs that open card 0, such as jack2.",
+  "care": "",
+  "lines": [
+   "boot.extraModprobeConfig = ''",
+   "  options snd_usb_audio index=0",
+   "  options snd_hda_intel index=1",
+   "'';"
+  ]
+ },
+ {
+  "group": "Sound",
+  "id": "asound",
+  "title": "Settings of ALSA for old programs",
+  "text": "Text for /etc/asound.conf, here a device with the name studio.",
+  "care": "Not needed for programs that use PipeWire, and that is nearly all of them.",
+  "lines": [
+   "environment.etc.\"asound.conf\".text = ''",
+   "  pcm.studio {",
+   "    type plug",
+   "    slave.pcm \"hw:0\"",
+   "  }",
+   "'';"
+  ]
+ },
+ {
+  "group": "Sound",
+  "id": "desktop-buffer",
+  "title": "Larger buffer for browsers and players",
+  "text": "Against crackles in videos while your music program keeps its small buffer.",
+  "care": "Only with PipeWire. Videos can be a little behind.",
+  "lines": [
+   "services.pipewire.extraConfig.pipewire-pulse.\"95-own-buffer\".\"pulse.properties\" = {",
+   "  \"pulse.min.req\" = \"1024/48000\";",
+   "  \"pulse.min.quantum\" = \"1024/48000\";",
+   "};"
+  ]
+ },
+ {
+  "group": "Sound",
+  "id": "airplay",
+  "title": "Play to AirPlay speakers",
+  "text": "Speakers in your network appear in the list of outputs.",
+  "care": "Two seconds of delay, so for listening only. Opens ports in the firewall.",
+  "lines": [
+   "services.avahi.enable = true;",
+   "services.pipewire.raopOpenFirewall = true;",
+   "services.pipewire.extraConfig.pipewire.\"95-airplay\".\"context.modules\" = [",
+   "  { name = \"libpipewire-module-raop-discover\"; }",
+   "];"
+  ]
+ },
+ {
+  "group": "Graphics",
+  "id": "prime",
+  "title": "Laptop with an NVIDIA and an Intel chip",
+  "text": "NVIDIA's chip works only for programs you start with nvidia-offload. First choose NVIDIA's driver on the page Graphics and devices.",
+  "care": "The two numbers belong to one laptop. Wrong ones give no picture.",
+  "lines": [
+   "hardware.nvidia.prime = {",
+   "  offload.enable = true;",
+   "  offload.enableOffloadCmd = true;",
+   "  intelBusId = \"PCI:0:2:0\"; # yours: lspci | grep -E \"VGA|3D\"",
+   "  nvidiaBusId = \"PCI:1:0:0\";",
+   "};"
+  ]
+ },
+ {
+  "group": "Graphics",
+  "id": "old-amd",
+  "title": "AMD cards from 2012 and 2013",
+  "text": "Lets the newer driver take cards of the families Southern Islands and Sea Islands, which then get Vulkan.",
+  "care": "",
+  "lines": [
+   "boot.kernelParams = [ \"radeon.si_support=0\" \"amdgpu.si_support=1\" \"radeon.cik_support=0\" \"amdgpu.cik_support=1\" ];"
+  ]
+ },
+ {
+  "group": "Devices",
+  "id": "openrgb",
+  "title": "Lights of keyboards, memory and fans",
+  "text": "OpenRGB, with the rights it needs.",
+  "care": "On a few mainboards, looking for lights can disturb other parts. Read OpenRGB's list first.",
+  "lines": [
+   "services.hardware.openrgb.enable = true;"
+  ]
+ },
+ {
+  "group": "Devices",
+  "id": "controllers",
+  "title": "Xbox controllers without a cable",
+  "text": "For the wireless adapter and for Bluetooth.",
+  "care": "Needs unfree software: turn that on, on the page Linux programs.",
+  "lines": [
+   "hardware.xone.enable = true;",
+   "hardware.xpadneo.enable = true;"
+  ]
+ },
+ {
+  "group": "Devices",
+  "id": "all-firmware",
+  "title": "Firmware of every device",
+  "text": "Also the files that may not be shared freely, for rare cards.",
+  "care": "Needs unfree software: turn that on, on the page Linux programs.",
+  "lines": [
+   "hardware.enableAllFirmware = true;"
+  ]
+ },
+ {
+  "group": "Games and virtual machines",
+  "id": "steam",
+  "title": "Steam and GameMode",
+  "text": "The shop, with Proton for Windows games.",
+  "care": "Needs unfree software: turn that on, on the page Linux programs.",
+  "lines": [
+   "programs.steam.enable = true;",
+   "programs.gamemode.enable = true;"
+  ]
+ },
+ {
+  "group": "Games and virtual machines",
+  "id": "virt-manager",
+  "title": "Virtual machines",
+  "text": "virt-manager, to run other systems in a window.",
+  "care": "",
+  "lines": [
+   "virtualisation.libvirtd.enable = true;",
+   "programs.virt-manager.enable = true;",
+   "users.groups.libvirtd.members = lib.attrNames (lib.filterAttrs (_: user: user.isNormalUser) config.users.users);"
+  ]
+ },
+ {
+  "group": "Window managers",
+  "id": "hyprland",
+  "title": "Hyprland",
+  "text": "Next to your desktop: choose it on the sign-in screen, with the gear.",
+  "care": "You get it bare: no taskbar, Start menu or colours of DAW-OS.",
+  "lines": [
+   "programs.hyprland.enable = true;"
+  ]
+ },
+ {
+  "group": "Window managers",
+  "id": "niri",
+  "title": "niri",
+  "text": "Next to your desktop: choose it on the sign-in screen, with the gear.",
+  "care": "You get it bare: no taskbar, Start menu or colours of DAW-OS.",
+  "lines": [
+   "programs.niri.enable = true;"
+  ]
+ },
+ {
+  "group": "Window managers",
+  "id": "sway",
+  "title": "Sway",
+  "text": "Next to your desktop: choose it on the sign-in screen, with the gear.",
+  "care": "You get it bare: no taskbar, Start menu or colours of DAW-OS.",
+  "lines": [
+   "programs.sway.enable = true;"
+  ]
+ },
+ {
+  "group": "Window managers",
+  "id": "labwc",
+  "title": "labwc",
+  "text": "Next to your desktop: choose it on the sign-in screen, with the gear.",
+  "care": "You get it bare: no taskbar, Start menu or colours of DAW-OS.",
+  "lines": [
+   "programs.labwc.enable = true;"
+  ]
+ },
+ {
+  "group": "Network and access",
+  "id": "ssh",
+  "title": "Sign in from another computer",
+  "text": "SSH with a key only. Put your own public key in the line.",
+  "care": "The computer then listens on the network. Not for the ISO itself, where the user is called nixos.",
+  "lines": [
+   "services.openssh = {",
+   "  enable = true;",
+   "  settings.PasswordAuthentication = false;",
+   "  settings.PermitRootLogin = \"no\";",
+   "};",
+   "# The user \"studio\"; the name you chose while installing goes here.",
+   "users.users.studio.openssh.authorizedKeys.keys = [ \"ssh-ed25519 AAAA... you@computer\" ];"
+  ]
+ },
+ {
+  "group": "Network and access",
+  "id": "proxy",
+  "title": "A proxy for all programs",
+  "text": "For a network that has internet only through a proxy.",
+  "care": "Do not write a password in the address: everyone with the ISO can read it.",
+  "lines": [
+   "networking.proxy.default = \"http://proxy.example.org:8080\";"
+  ]
+ },
+ {
+  "group": "Network and access",
+  "id": "adblock",
+  "title": "No advertising",
+  "text": "A list of names that lead nowhere, for all programs.",
+  "care": "A few shops and videos stop working.",
+  "lines": [
+   "networking.stevenblack.enable = true;"
+  ]
+ },
+ {
+  "group": "Security",
+  "id": "apparmor",
+  "title": "AppArmor",
+  "text": "Limits what some programs may do. NixOS has few ready-made rules for it.",
+  "care": "",
+  "lines": [
+   "security.apparmor.enable = true;"
+  ]
+ },
+ {
+  "group": "Security",
+  "id": "tpm-fido",
+  "title": "Unlock the disk with a key or the TPM chip",
+  "text": "For an encrypted disk. After installing, add yours once: sudo systemd-cryptenroll --fido2-device=auto /dev/... (or --tpm2-device=auto).",
+  "care": "Keep the password. With the TPM chip alone, who steals the whole computer can start it. Only for an installed, encrypted system.",
+  "lines": [
+   "boot.initrd.luks.devices.daw-os.crypttabExtraOpts = [ \"fido2-device=auto\" \"tpm2-device=auto\" ];"
+  ]
+ },
+ {
+  "group": "Image",
+  "id": "tmp",
+  "title": "Temporary files in memory",
+  "text": "Quicker, and gone after a restart.",
+  "care": "Large exports of a music program can fill the memory.",
+  "lines": [
+   "boot.tmp.useTmpfs = true;"
+  ]
+ },
+ {
+  "group": "Image",
+  "id": "text-sharpness",
+  "title": "Sharper or softer text",
+  "text": "Here: as sharp as possible, for a screen with few dots.",
+  "care": "Coloured edges on a screen that is turned or has another order of colours.",
+  "lines": [
+   "fonts.fontconfig.hinting.style = \"full\";",
+   "fonts.fontconfig.subpixel.rgba = \"rgb\";"
+  ]
+ },
+ {
+  "group": "Image",
+  "id": "smaller",
+  "title": "A little smaller",
+  "text": "No manuals of NixOS, and no parts for speech.",
+  "care": "Without speech, screen readers do not work.",
+  "lines": [
+   "documentation.nixos.enable = lib.mkForce false;",
+   "services.speechd.enable = lib.mkForce false;"
+  ]
+ },
+ {
+  "group": "Installing",
+  "id": "versions",
+  "title": "More older versions in the start menu",
+  "text": "Of the installed system. The standard is 10.",
+  "care": "Each new kernel needs about 60 MB in the start partition of 1 GB.",
+  "lines": [
+   "boot.loader.systemd-boot.configurationLimit = lib.mkForce 20;",
+   "boot.loader.limine.maxGenerations = lib.mkForce 20;"
+  ]
+ }
+]

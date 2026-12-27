@@ -30,6 +30,16 @@
     flake = false;
   };
 
+  # Wine with changes for Ableton Live, and changes to Wine for Cubase. Fetched only when profile.json chooses them.
+  inputs.ableton-linux = {
+    url = "https://github.com/shibco/ableton-linux/archive/1b1f596d17bb86675117f2ec315acd21b143e88c.tar.gz";
+    flake = false;
+  };
+  inputs.vstenv = {
+    url = "https://github.com/dguedry/vstenv/archive/e1b82d31b1f18caa215cf191c99d28031fa3a17b.tar.gz";
+    flake = false;
+  };
+
   # TwinDesk. Fetched only when profile.json chooses it.
   inputs.twindesk = {
     url = "https://github.com/SannyGrooves/NixOS-TwinDesk/archive/1de467398501cd4cb78d555647232281733c7720.tar.gz";
@@ -49,8 +59,9 @@
         file = ./profile.json;
       };
 
-      mkSystem =
-        modules:
+      mkSystem = mkSystemWith profile;
+      mkSystemWith =
+        profile: modules:
         lib.nixosSystem {
           inherit system;
           specialArgs = {
@@ -62,6 +73,7 @@
 
       iso = self.nixosConfigurations.iso.config;
       installed = self.nixosConfigurations.installed.config;
+      inherit (self.nixosConfigurations.image.config.system.build) images;
       kernel = installed.boot.kernelPackages.kernel;
     in
     {
@@ -72,12 +84,20 @@
           ./hosts/test.nix
         ];
         installed = mkSystem [ ./hosts/installed.nix ];
+        # A disk that starts right away. Its builds are the packages image-* below.
+        image = mkSystemWith (profile // { install = profile.install // import ./lib/image-install.nix; }) [
+          ./hosts/installed.nix
+          ./hosts/image.nix
+        ];
       };
 
       packages.${system} = {
         default = self.packages.${system}.iso;
         iso = iso.system.build.isoImageWithProgress;
         iso-test = self.nixosConfigurations.iso-test.config.system.build.isoImageWithProgress;
+        image-raw-efi = images.raw-efi;
+        image-hyperv = images.hyperv;
+        image-virtualbox = images.virtualbox;
         # The finished .config of the selected kernel, without compiling the kernel.
         kernel-config = kernel.configfile;
         kmod-nixdaw = installed.boot.kernelPackages.callPackage ./pkgs/kmod-nixdaw { };
@@ -85,6 +105,7 @@
         latency-tray = pkgs.callPackage ./pkgs/latency-tray { };
         rustyfiles = pkgs.callPackage "${self.inputs.rustyfiles}/nix/package.nix" { };
         ovmf = pkgs.OVMF.fd;
+        ovmf-secure = pkgs.OVMFFull.fd; # with Secure Boot, for tests/install_test.py --kind secure
         qemu = pkgs.qemu_kvm;
       };
 

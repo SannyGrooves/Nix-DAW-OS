@@ -1,8 +1,18 @@
 # Windows programs through Wine. Impossible SDK programs are ordinary Windows .exe files.
-{ lib, options, pkgs, profile, ... }:
+{ flakeSelf, lib, options, pkgs, profile, ... }:
 let
-  # Wine 11, uses NTSYNC. "staging" is newer, with more fixes and more risk.
-  wine = pkgs.wineWow64Packages.${profile.windows.wine};
+  # Wine 11, uses NTSYNC. "staging" is newer, with more fixes and more risk. "ableton" and "cubase"
+  # have the changes other people made for those programs, and are compiled during the build.
+  wine =
+    {
+      ableton = pkgs.callPackage "${flakeSelf.inputs.ableton-linux}/nix/wine.nix" {
+        wineSrc = "${flakeSelf.inputs.ableton-linux}/vendor/wine-base-5c23dd1c.tar.zst";
+        patchesDir = "${flakeSelf.inputs.ableton-linux}/patches";
+        ntsyncUapi = "${flakeSelf.inputs.ableton-linux}/vendor/ntsync-uapi";
+      };
+      cubase = pkgs.callPackage ../pkgs/wine-cubase { patchesDir = "${flakeSelf.inputs.vstenv}/patches/wine"; };
+    }
+    .${profile.windows.wine} or pkgs.wineWow64Packages.${profile.windows.wine};
   inherit (profile.windows) asio;
   dpi = toString (96 * profile.windows.scale / 100);
   # yabridge is tied to its own older Wine. Keep its plugins in a separate prefix.
@@ -162,6 +172,14 @@ let
 in
 lib.mkIf profile.windows.enable {
   fonts.packages = [ selawik ];
+  # Live talks to Push 2 (its screen) and Push 3 over USB by itself. The number before "uaccess" has to be below 73.
+  services.udev.packages = lib.optional (profile.windows.wine == "ableton") (
+    pkgs.writeTextDir "lib/udev/rules.d/60-ableton-push.rules" ''
+      SUBSYSTEM=="usb", ATTR{idVendor}=="2982", ATTR{idProduct}=="1967", MODE="0660", TAG+="uaccess"
+      SUBSYSTEM=="usb", ATTR{idVendor}=="2982", ATTR{idProduct}=="1969", MODE="0660", TAG+="uaccess"
+    ''
+  );
+
   # Programs started from Wine's own menu entries need to find the ASIO driver too.
   environment.sessionVariables.WINEDLLPATH = lib.mkIf asio "${wineasio}/lib/wine";
 

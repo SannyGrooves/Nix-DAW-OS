@@ -29,14 +29,15 @@ let
   '';
   selawik = pkgs.callPackage ../pkgs/selawik.nix { };
 
-  # WineASIO gives Windows DAWs an ASIO driver that plays through PipeWire.
+  # WineASIO gives Windows DAWs an ASIO driver that plays through JACK: PipeWire's, or the real server.
+  jack = if profile.audio.server == "jack2" then pkgs.libjack2 else pkgs.pipewire.jack;
   wineasio = pkgs.runCommand "nixdaw-wineasio" { nativeBuildInputs = [ pkgs.patchelf ]; } ''
     mkdir -p $out/lib/wine/x86_64-windows $out/lib/wine/x86_64-unix
     ln -s ${pkgs.wineasio}/lib/wine/x86_64-windows/wineasio64.dll $out/lib/wine/x86_64-windows/
     cd $out/lib/wine/x86_64-unix
     install -m755 ${pkgs.wineasio}/lib/wine/x86_64-unix/wineasio64.dll.so .
-    # Use PipeWire's JACK library however the program was started.
-    patchelf --add-rpath ${pkgs.pipewire.jack}/lib wineasio64.dll.so
+    # Use the JACK library of the chosen sound server however the program was started.
+    patchelf --add-rpath ${jack}/lib wineasio64.dll.so
     # Wine looks the driver up by the name built into it, which has no "64".
     ln -s wineasio64.dll.so wineasio.dll.so
   '';

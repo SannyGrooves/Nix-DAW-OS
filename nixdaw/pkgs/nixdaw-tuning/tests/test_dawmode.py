@@ -67,6 +67,20 @@ class Detection(FakeSystem):
         self.process(17, "ardour-9.2.0", "/nix/store/abc-ardour-9.2/lib/ardour9/ardour-9.2.0")
         self.assertEqual(self.names(), ["Ardour"])
 
+    def test_the_music_programs_of_the_bundles(self):
+        programs = {"lmms": "LMMS", "hydrogen": "Hydrogen", "audacity": "Audacity", "guitarix": "Guitarix", "mixxx": "Mixxx",
+                    "giada": "Giada", "sonic-pi": "Sonic Pi", "scsynth": "SuperCollider", "pd": "Pure Data", "sonobus": "SonoBus",
+                    "jacktrip": "JackTrip", "jamulus": "Jamulus", "zrythm": "Zrythm", "qtractor": "Qtractor", "renoise": "Renoise"}
+        for number, program in enumerate(programs, 40):
+            self.process(number, f".{program}-wrapped", f"/run/current-system/sw/bin/{program}")
+        self.assertEqual(self.names(), sorted(programs.values()))
+
+    def test_more_commercial_daws(self):
+        self.process(60, "Studio One.exe", r"C:\Program Files\PreSonus\Studio One 7\Studio One.exe")
+        self.process(61, "BitwigAudioEngi", "/opt/bitwig-studio/bin/BitwigAudioEngine-X64-AVX2")
+        self.process(62, "Waveform13", "/usr/bin/Waveform13")
+        self.assertEqual(self.names(), ["Bitwig Studio", "Studio One", "Waveform"])
+
     def test_other_programs_are_not_daws(self):
         self.process(20, "wineserver", "/nix/store/abc-wine/bin/wineserver")
         self.process(21, "FL64Installer.e", r"C:\Downloads\FL64Installer.exe")
@@ -78,9 +92,9 @@ class Detection(FakeSystem):
         self.assertEqual(self.names(), [])
 
     def test_extra_names_from_the_settings(self):
-        self.process(30, "bitwig-studio", "/opt/bitwig-studio/bitwig-studio")
+        self.process(30, "my-synth", "/opt/my-synth/my-synth")
         self.assertEqual(self.names(), [])
-        self.assertEqual(self.names(extra=["bitwig-studio"]), ["bitwig-studio"])
+        self.assertEqual(self.names(extra=["my-synth"]), ["my-synth"])
 
 
 class FakeScheduler:

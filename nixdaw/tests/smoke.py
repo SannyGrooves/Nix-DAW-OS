@@ -118,7 +118,10 @@ class Qmp:
 def check_tuning(sh, check, profile):
     """The low-latency settings, the ASIO driver and DAW mode (modules/performance.nix)."""
     _, out = sh("cat /proc/cmdline")
-    check("low-latency boot settings", all(w in out.split() for w in ("threadirqs", "preempt=full", "rcu_nocbs=all")), out.strip())
+    wanted = {"threadirqs", "rcu_nocbs=all"}
+    if profile["kernel"] != "realtime":  # that one always preempts and gets no such setting
+        wanted.add("preempt=full")
+    check("low-latency boot settings", wanted <= set(out.split()), out.strip())
 
     _, out = sh("sysctl -n vm.swappiness vm.compaction_proactiveness | tr '\\n' ' '")
     check("memory settings", out.split()[-2:] == ["10", "0"], out.strip())
@@ -742,7 +745,7 @@ def check_gnome(sh, check, theme):
     wanted = [name, f"MacTahoe-{mode.lower()}", "MacTahoe-cursors", name]
     check("the MacOSStyle theme is on", re.findall(r"'([^']*)'", out) == wanted, " ".join(out.split()))
     share = "/run/current-system/sw/share"
-    status, _ = sh("test -s {share}/themes/{name}/gnome-shell/gnome-shell.css -a -s {share}/themes/{name}/gtk-3.0/gtk.css "
+    status, _ = sh(f"test -s {share}/themes/{name}/gnome-shell/gnome-shell.css -a -s {share}/themes/{name}/gtk-3.0/gtk.css "
                    f"-a -s {share}/icons/{wanted[1]}/index.theme -a -d {share}/icons/{wanted[2]}/cursors")
     check("its files are on the system", status == 0)
     status, _ = sh("css=$(sed -n 's|.*file://\\([^\"]*\\).*|\\1|p' ~/.config/gtk-4.0/gtk.css); test -s \"$css\"")

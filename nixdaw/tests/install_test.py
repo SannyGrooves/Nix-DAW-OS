@@ -279,17 +279,26 @@ def main():
             check("the clock is as Windows expects", "LocalRTC=yes" in out, out.strip())
 
         if args.kind == "beside":
-            _, out = sudo(OLD, 600)
+            # Not through sudo() above: in its double quotes, the first shell would fill in $n.
+            _, out = sh(f"echo '{PASSWORD}' | sudo -S -p '' sh -c {shlex.quote(OLD)}", 600)
             check("nothing in the partitions of Windows has changed", out.split() == args.windows)
             _, out = sudo("bootctl list --no-pager; findmnt -no SOURCE /boot; bootctl set-oneshot windows.conf")
             check("Windows is in the start menu, and DAW-OS has its own start partition", "windows.conf" in out and "/dev/vda5" in out, " ".join(out.split())[-300:])
             machine.serial.send(f"echo '{PASSWORD}' | sudo -S systemctl reboot\n")
+            seen = ""
+            try:  # Keep reading: a computer whose serial line nobody reads can stop there.
+                machine.serial.read_until(r"login: ", 200 * machine.slow)
+                seen = "DAW-OS started instead"
+            except TimeoutError:
+                seen = machine.serial.buf[-300:]
+            except (RuntimeError, OSError):
+                pass  # the computer is off
             try:
-                machine.process.wait(200 * machine.slow)
+                machine.process.wait(20)
                 check("the start menu starts Windows", True)
             except subprocess.TimeoutExpired:
                 machine.qmp.screenshot(os.path.join(args.out, "windows.png"))
-                check("the start menu starts Windows", False)
+                check("the start menu starts Windows", False, seen)
                 machine.kill()
             machine = Machine(args, work, "again", False)
             sh = machine.sh

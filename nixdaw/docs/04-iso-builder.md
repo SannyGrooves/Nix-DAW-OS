@@ -92,6 +92,12 @@ A flake inside a git repository **only sees files that git tracks**. After addin
 | `browser.languages` | `[]` | languages of Firefox, fetched from Mozilla at its first start: `cs`, `da`, `de`, `el`, `es-ES`, `fi`, `fr`, `hu`, `it`, `ja`, `ko`, `nb-NO`, `nl`, `pl`, `pt-BR`, `pt-PT`, `ro`, `ru`, `sv-SE`, `tr`, `uk`, `zh-CN`, `zh-TW`. It shows the first one |
 | `browser.noTelemetry` | `false` | no reports to Mozilla, no sponsored tiles and stories |
 | `network.openPorts` | `[]` | openings in the firewall, such as `udp:9000` or `tcp:8000-8010`. Everything else stays closed |
+| `install.encrypt` | `"ask"` | what the [installer](#installing) offers first: `ask`, `yes` or `no` for an encrypted disk |
+| `install.layout`, `install.swap` | `"btrfs"`, `0` | the file system, or `ext4`; and GiB of extra memory on the disk, to 64 |
+| `install.snapshots` | `false` | earlier versions of the files in `/home`. Needs `btrfs` |
+| `install.bootLoader`, `install.secureBoot` | `"auto"`, `false` | or `limine`, the start menu with your picture, which can do [Secure Boot](#secure-boot) |
+| `install.autoLogin` | `false` | sign in without a password on the installed system |
+| `install.autoUpdate` | `"off"` | or `weekly`: newer packages are prepared, and used after the next restart |
 | `extras.printing` | `false` | printers, over USB and the network |
 | `fileManager` | `"rustyfiles"` | what opens folders and `Meta+E`: `rustyfiles`, `dolphin`, or on GNOME `nautilus` (Files) and on XFCE `thunar`. The desktop's own is always installed ([guide 06](06-desktop.md#file-manager)) |
 | `twinDesk` | `false` | TwinDesk: one mouse and keyboard, clipboard, files and screens for all your computers and your phone ([guide 06](06-desktop.md#twindesk)); also a tick box in the builder |
@@ -261,6 +267,29 @@ Mesa has the version of the NixOS release; **Update packages** under **Maintain*
 - **Your own cache**, with its **public key**: what was compiled once, such as the realtime kernel, comes from there on every PC. You need one of your own, for example at [Cachix](https://www.cachix.org). Nix only uses it when you may add one: put `trusted-users = root YOUR-NAME` in `/etc/nix/nix.conf` and start `nix-daemon` again. The log of a preview or export says so when that is missing.
 - You fill a cache outside the builder, with `cachix push NAME result-iso` or `nix copy`. Never put the secret key for that in this folder. Do not upload NVIDIA's driver to a cache that others can read.
 
+## Installing
+
+`daw-os-install` erases a whole disk. No disk is chosen for you, a disk in use is refused, and you type its name before anything changes. It offers what `install` in `profile.json` says, and whoever installs can change it. The new system keeps those choices in its own `/etc/nixos/profile.json`.
+
+- **Encryption** is LUKS2 around everything except the kernels. The password is asked at every start, as often as needed. Nobody can recover it. The installer shows how to copy the start of the disk, without which the password opens nothing. When you switch the computer off three times at that question right after an update, the start menu takes the version before it; the next `nixos-rebuild` puts the new one back.
+- **Extra memory on the disk** is a file, `/swap/swapfile`, and is encrypted with the disk. It is much slower than memory.
+- **Earlier versions of your files** are made every hour by [snapper](http://snapper.io): of 12 hours, 7 days and 4 weeks, in `/home/.snapshots`. `snapper -c home list` shows them. It is not a backup.
+- **Limine** shows your picture. It does not count failed starts, so after an update that does not start you choose the older version yourself. The standard start menu goes back by itself. Computers that start through BIOS always get GRUB.
+- **Weekly updates** get newer packages of the same NixOS release. Nothing restarts by itself. When the update fails, everything stays as it was; `journalctl -u daw-os-update` says why. A version of this builder with new functions still has to be installed by you.
+
+For several of the same computers, put the answers in a file:
+
+```json
+{ "disk": "nvme0n1", "user": "studio", "password": "...", "encrypt": "yes", "encryptPassword": "...", "keyboard": "de" }
+```
+
+```bash
+chmod 600 answers.json
+sudo daw-os-install --answers answers.json
+```
+
+With `disk` in the file it asks only for missing passwords and for the disk's name; `--confirm nvme0n1` answers that too. The other keys are `host`, `timeZone`, `windowsClock` (`true` when Windows is on another disk of the computer) and those of `install`. A file with a password in it is refused when others can read it. Never put it on the ISO.
+
 ## Your own NixOS settings
 
 The page **Expert** has a field for `payload/custom.nix`. It is an ordinary NixOS module, so every option on <https://search.nixos.org/options> works, on the live system and on the installed one:
@@ -323,7 +352,7 @@ Without `/dev/kvm` it emulates the CPU and takes many times longer. Two things d
 
 Every Monday, and when you start the workflow **Check** by hand, GitHub runs this test for GNOME, MacOS WhiteSur (dark) and MacOS Tahoe (light), with KVM. The screenshots are with the run.
 
-`tests/install_test.py ISO --ovmf DIR` installs on a virtual disk, starts from it, installs an update that cannot start, and waits for the old version to come back. It downloads packages, and without `/dev/kvm` it takes many hours.
+`tests/install_test.py ISO --ovmf DIR` installs on a virtual disk, starts from it, installs an update that cannot start, and waits for the old version to come back. `--kind encrypted`, `ext4`, `everything` and `secure` test the other choices of the installer. It downloads packages, and without `/dev/kvm` it takes many hours.
 
 The test expects SDK sample names `hello-console.exe` and `gallery.exe`. Without them those checks are skipped.
 
@@ -360,4 +389,12 @@ It uploads nothing. Publish the line in `allowed_signers` on the project's page,
 
 ## Secure Boot
 
-Secure Boot must be off, for the ISO and for an installed system. The boot loader and kernel are not signed with a key that PCs know. A signed start needs either Microsoft's review of a signed loader, or your own key added to each PC's firmware. For your own PC, [lanzaboote](https://github.com/nix-community/lanzaboote) does the second; it is not part of this project and was not tried.
+For the ISO, Secure Boot must be off: it is not signed with a key that PCs know, and that needs Microsoft's review.
+
+An installed system can have it, with keys that belong to that one computer (`install.secureBoot`, with `limine`):
+
+1. In the firmware settings, turn Secure Boot off and choose **Setup Mode**, also called **Clear keys** or **Custom**. The computer then accepts new keys once.
+2. Start the stick and install, with Limine and Secure Boot.
+3. Turn Secure Boot on in the firmware settings, if it is still off.
+
+The installer refuses when the computer is not in Setup Mode. It keeps Microsoft's keys next to yours, because the firmware of many graphics cards needs them. The computer then refuses a start menu that someone changed; the menu checks the kernels. The secret keys are in `/var/lib/sbctl` on the disk, so encrypt the disk as well.

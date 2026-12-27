@@ -214,7 +214,7 @@ This report comes from an emulator, so its times say nothing about a real PC.
 
 Choose **Install DAW-OS** in the Start menu, or run `sudo daw-os-install`. It needs an internet connection and **erases the whole disk you choose**. No disk is chosen for you, and you have to type the name of the disk before anything changes.
 
-It does not encrypt the disk and cannot install beside Windows on the same disk.
+It can encrypt the disk; then you type a password at every start. It cannot install beside Windows on the same disk. The page **Installing** of the builder sets what it offers first.
 
 ## How it fits together
 

@@ -143,7 +143,7 @@ Reference: <https://wiki.nixos.org/wiki/Installing_NixOS_from_a_USB_stick>
 
 Start the PC from the stick and choose **Install DAW-OS** in the menu, or run `sudo daw-os-install`. **Everything on the disk you choose is erased**, also Windows; it cannot be installed next to another system on the same disk. Back up first.
 
-It shows each disk with its size and contents, and asks for the disk, your user name, computer name, password, time zone and keyboard. Nothing changes until you type the disk's name a second time. It needs a disk of at least 32 GB and an internet connection, because it downloads what the ISO does not hold.
+It shows each disk with its size and contents, and asks for the disk, your user name, computer name, password, time zone and keyboard, whether to encrypt the disk, and whether to change what the maker of the ISO chose, such as the file system ([guide 04](04-iso-builder.md#installing)). Nothing changes until you type the disk's name a second time. It needs a disk of at least 32 GB and an internet connection, because it downloads what the ISO does not hold.
 
 Afterwards the project is in `/etc/nixos` on the new system. Change `profile.json` there, then:
 
@@ -153,7 +153,7 @@ cd /etc/nixos && sudo git add -A && sudo nixos-rebuild switch --flake .#installe
 
 **If an update does not start:** on a PC with UEFI the start menu tries a new version three times and then goes back to the one before it. On an older PC with BIOS, choose the older version in the start menu yourself. An update that starts but misbehaves is undone with `sudo nixos-rebuild switch --rollback`.
 
-The disk is not encrypted.
+**If you encrypt the disk,** you type its password at every start, on the keyboard you chose. A wrong one can be typed again, and waiting does no harm. Nobody can recover that password. Make the copy of the start of the disk that the installer shows at the end, on a USB stick.
 
 ## Problems
 

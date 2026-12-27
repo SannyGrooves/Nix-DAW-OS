@@ -374,6 +374,13 @@ Also: Wi-Fi without power saving with `tuning.power: maximum`; and the address a
 
 **Done when:** `tests/install_test.py` passes for: normal, encrypted, `ext4`, encrypted with swap and snapshots, and through BIOS. For the encrypted one, the test types the password, and also breaks an update and sees the old version come back. For Secure Boot, OVMF with Secure Boot on starts the system and refuses a changed one.
 
+**Found while building it** (27 December 2026)
+
+- Limine has no counter of failed starts. The installer and the page say so when someone chooses it.
+- GRUB cannot open an encrypted disk of the present kind. An encrypted computer that starts through BIOS gets a small partition for the kernels, which is not encrypted.
+- A wrong password for the disk may be repeated without end. After three, Linux would otherwise give up, and that would count as a failed start.
+- The builder's own source and that of NixOS are on the ISO, but an installation still needs internet.
+
 **Risk:** high, because this erases disks. Every rule of the present installer stays: no disk is chosen for you, a disk in use is refused, and you type its name.
 
 ## Phase 8: next to Windows

@@ -18,7 +18,7 @@ The builder already covers branding, desktop, theme, audio basics, Windows progr
 | 4 | **Sound-card settings**: headroom, period size, no suspend, Pro Audio | Fixes crackles and wake-up clicks for one card without touching the rest |
 | 5 | **Graphics driver choice**, with NVIDIA. *Done in 1.13.0* | One stick can hold NVIDIA's own driver as a second start entry |
 | 6 | **Smaller image** switches: manuals, ZFS, installer tools. *Done in 1.8.0* | Measured: together they save only about 85 MB. The large parts are firmware, Wine and graphics |
-| 7 | **Installer choices**: encryption, file system, swap, boot loader | The installer always makes one unencrypted Btrfs disk now |
+| 7 | **Installer choices**: encryption, file system, swap, boot loader. *Done in 1.14.0* | The installer made one unencrypted Btrfs disk before |
 
 **Do not build on these.** Older guides still name them, but they are gone or do not work in this release:
 
@@ -350,7 +350,7 @@ All are in the pinned release. "Size" is the program with everything it needs, u
 | `services.desktopManager.cosmic.enable`, `services.xserver.desktopManager.cinnamon.enable`, `services.xserver.desktopManager.mate.enable`, `services.xserver.desktopManager.lxqt.enable`, `services.desktopManager.budgie.enable`, `services.desktopManager.pantheon.enable` | true, **false** | Other desktops. LXQt is as light as XFCE | no | **3** |
 | `programs.hyprland.enable`, `programs.niri.enable`, `programs.sway.enable`, `programs.labwc.enable` | true, **false** | Window managers for the keyboard. They come without settings or a look | no | **3** |
 | Colours, fonts, icons, pointer, panel, glass, macOS style | | | yes, `theme.*`, `icons.*` | – |
-| `services.displayManager.autoLogin.enable` | true, false | Sign in without a password. On for the live system | fixed | **2** `installed.autoLogin` |
+| `services.displayManager.autoLogin.enable` | true, false | Sign in without a password. On for the live system | yes (1.14.0) | – ; `install.autoLogin` |
 | `services.displayManager.defaultSession` | name | Which session starts | no | – |
 | `services.desktopManager.gnome.extraGSettingsOverrides`, `programs.dconf.profiles` | any GNOME setting | Night light, scaling, window buttons, hot corner | a short list (1.12.0) | – ; `desktopSettings` |
 | `environment.gnome.excludePackages`, `environment.plasma6.excludePackages`, `environment.xfce.excludePackages` | packages | Leaves out programs of the desktop | yes (1.12.0) | – ; `desktopRemove` |
@@ -391,19 +391,19 @@ The live system forgets everything when it stops. NixOS has no switch for this, 
 
 | Setting | Values | What it does | Now | Add? |
 |---|---|---|---|---|
-| `boot.initrd.luks.devices` | per disk | **Encryption** with a password at the start | no | **1** `install.encrypt` |
-| `boot.initrd.luks.devices.<name>.bypassWorkqueues` | true, **false** | Less delay for encrypted SSDs | no | with the above |
+| `boot.initrd.luks.devices` | per disk | **Encryption** with a password at the start | yes (1.14.0) | – ; `install.encrypt` |
+| `boot.initrd.luks.devices.<name>.bypassWorkqueues` | true, **false** | Less delay for encrypted SSDs | yes (1.14.0) | – ; with the above |
 | `boot.initrd.systemd.fido2.enable`, `boot.initrd.systemd.tpm2.enable` | on by default | Unlock with a key or the computer's TPM chip | no | **3** |
 | `fileSystems`, or [disko](https://github.com/nix-community/disko) (in NixOS as a package, 1.13) | Btrfs, ext4, XFS, more disks | Layout as a file. `disko-install` does the whole installation from it | fixed: Btrfs | **1** `install.layout` |
-| `services.snapper.configs`, `services.btrfs.autoScrub.enable` | | Snapshots of your projects, so you can go back | scrub only | **2** `install.snapshots` |
-| `swapDevices` | size | Swap on disk. Needed for hibernation | no | **2** `install.swap` |
+| `services.snapper.configs`, `services.btrfs.autoScrub.enable` | | Snapshots of your projects, so you can go back | yes (1.14.0) | – ; `install.snapshots` |
+| `swapDevices` | size | Swap on disk. Needed for hibernation | yes (1.14.0) | – ; `install.swap` |
 | Next to Windows | | Installing in free space, without erasing | no | **1** `install.besideWindows`. Most work, and most risk |
-| `boot.loader.systemd-boot.enable`, `boot.loader.grub.enable`, `boot.loader.limine.enable`, `boot.loader.refind.enable` | | Which start menu the installed system has | fixed: systemd-boot, GRUB on BIOS | **2** `install.bootLoader` |
+| `boot.loader.systemd-boot.enable`, `boot.loader.grub.enable`, `boot.loader.limine.enable`, `boot.loader.refind.enable` | | Which start menu the installed system has | yes (1.14.0) | – ; `install.bootLoader` |
 | `boot.loader.systemd-boot.windows` | | Windows in the start menu | no | **1** with "next to Windows" |
-| `boot.loader.limine.style.wallpapers`, `boot.loader.grub.theme` | | Your branding in the installed start menu | no | **2** |
+| `boot.loader.limine.style.wallpapers`, `boot.loader.grub.theme` | | Your branding in the installed start menu | yes (1.14.0) | – ; `install.bootLoader` |
 | `boot.loader.systemd-boot.configurationLimit` | number | How many older versions stay in the menu | fixed: 10 | **3** |
 | `boot.loader.systemd-boot.bootCounting.enable` | true, **false** | Goes back by itself after a failed update | fixed: on | – |
-| `system.autoUpgrade.enable` and `.dates`, `.flake`, `.allowReboot` | | Updates by themselves. Not wanted during a session, so with a fixed time and no restart | no | **2** `install.autoUpdate` |
+| `system.autoUpgrade.enable` and `.dates`, `.flake`, `.allowReboot` | | Updates by themselves. Not wanted during a session, so with a fixed time and no restart | yes (1.14.0) | – ; `install.autoUpdate` |
 | `calamares-nixos` | package, 2072 MiB unpacked | NixOS's own graphical installer. It writes a standard NixOS, **not DAW-OS**, unless its scripts are rewritten | no | **3**; a window around `daw-os-install` is less work |
 | `boot.initrd.systemd.repart.enable`, `systemd.repart.enable` | | Makes or grows partitions at the first start | no | **3** |
 | Installing without questions | answers in a file | For several of the same computers. The options are there for tests already | tests only | **2** `install.answers` |
@@ -413,7 +413,7 @@ The live system forgets everything when it stops. NixOS has no switch for this, 
 | Setting | Values | What it does | Now | Add? |
 |---|---|---|---|---|
 | Secure Boot, live ISO | | **Not possible in general.** There is no NixOS start file signed with a key that computers know ([discussion, November 2026](https://discourse.nixos.org/t/nixos-uefi-signed-iso-files/80995)). Only with your own key in each computer | no | – |
-| `boot.loader.limine.secureBoot.enable`, `.autoGenerateKeys`, `.autoEnrollKeys.enable` | true, **false** | Secure Boot **for the installed system**, with your own keys. Part of NixOS | no | **2** `install.secureBoot` |
+| `boot.loader.limine.secureBoot.enable`, `.autoGenerateKeys`, `.autoEnrollKeys.enable` | true, **false** | Secure Boot **for the installed system**, with your own keys. Part of NixOS | yes (1.14.0) | – ; `install.secureBoot` |
 | [lanzaboote](https://github.com/nix-community/lanzaboote) | separate project | The same for systemd-boot | no | alternative |
 | `networking.firewall.enable` | **true** | Blocks connections from outside | default | – |
 | `security.apparmor.enable` | true, **false** | Limits for programs. Few ready-made rules in NixOS | no | **3** |

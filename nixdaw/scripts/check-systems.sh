@@ -91,6 +91,26 @@ twindesk no-twindesk iso "pass" "program=0 source=0 port=0 helper=none"
 twindesk twindesk iso "p['twinDesk'] = True" "program=1 source=1 port=1 helper=nixos"
 twindesk twindesk-installed installed "p['twinDesk'] = True" "program=1 source=0 port=1 helper=studio"
 twindesk twindesk-plasma iso "$kde p['twinDesk'] = True" "program=1 source=1 port=1 helper=nixos"
+# Smooth: the program, its source for the installer, its session, and that the usual desktop stays the first one.
+smooth() { # name, system, changes to profile.json as Python, what is wanted
+  wanted "$1" || return 0
+  try "$1" "$2" "$3"
+  local got
+  got=$("${nix[@]}" eval --raw "path:$work/$1#nixosConfigurations.$2.config" --apply 'c:
+    let
+      on = b: if b then "1" else "0";
+      names = map (p: p.pname or p.name) c.environment.systemPackages;
+      display = c.services.displayManager;
+    in
+    "program=${on (builtins.elem "smooth" names)} source=${on ((c.environment.etc."nixdaw/inputs".source.entries or { }) ? smooth)} session=${on (builtins.elem "smooth" display.sessionData.sessionNames)} first=${toString display.defaultSession}"' 2>/dev/null)
+  [ "$got" = "$4" ] || { echo "FAILED  $1: $got"; return 1; }
+  echo "ok      $1: $got"
+}
+smooth no-smooth iso "pass" "program=0 source=0 session=0 first="
+smooth smooth iso "p['smooth'] = True" "program=1 source=1 session=1 first="
+smooth smooth-installed installed "p['smooth'] = True" "program=1 source=0 session=1 first="
+smooth smooth-plasma iso "$kde p['smooth'] = True" "program=1 source=1 session=1 first=plasma"
+smooth smooth-xfce installed "$light p['smooth'] = True; p['theme']['mode'] = 'light'" "program=1 source=0 session=1 first=xfce"
 try live iso "pass"
 try test iso-test "pass"
 try installed installed "pass"

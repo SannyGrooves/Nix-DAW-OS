@@ -20,6 +20,7 @@
     ./file-manager-extras.nix
     ./theme.nix
     ./twindesk.nix
+    ./smooth.nix
     ./extras.nix
     ./choices.nix
     ./impossible.nix

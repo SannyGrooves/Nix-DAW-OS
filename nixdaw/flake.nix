@@ -40,6 +40,12 @@
     flake = false;
   };
 
+  # Smooth, a session with a floating bar. Fetched only when profile.json chooses it.
+  inputs.smooth = {
+    url = "https://github.com/SannyGrooves/smooth-linux-/archive/dccde8f11c74fa1ef1c68de1bd5e15c34ce7f722.tar.gz";
+    inputs.nixpkgs.follows = "nixpkgs";
+  };
+
   # TwinDesk. Fetched only when profile.json chooses it.
   inputs.twindesk = {
     url = "https://github.com/SannyGrooves/NixOS-TwinDesk/archive/1de467398501cd4cb78d555647232281733c7720.tar.gz";

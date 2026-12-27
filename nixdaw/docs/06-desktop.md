@@ -182,6 +182,18 @@ What to know about RustyFiles:
 - What it does to audio latency was not measured. Close it while you record if you hear dropouts.
 - A new version comes with a new ISO, after changing the address of `twindesk` in `nixdaw/flake.nix` and running `nix flake update twindesk`.
 
+## Smooth
+
+[Smooth](https://github.com/SannyGrooves/smooth-linux-) is a second desktop next to your usual one: a floating bar, a pill for music, timers and notifications, Start, and quick settings with the audio buffer of PipeWire. It is not on the image unless you choose it: tick **Smooth** in the builder, on the page **Desktop**, or set `"smooth": true` in `profile.json`.
+
+- Choose **Smooth** on the sign-in screen (on GNOME behind the cogwheel). GNOME, KDE Plasma or XFCE stays the first choice. The live image signs in by itself, so sign out there first.
+- It has its own window manager, labwc, because the bar cannot appear inside GNOME. Your icons, wallpaper, colours and pinned programs are used there too. The theme, dock and shortcuts of your usual desktop are not.
+- It has no settings window yet. Its settings are in `~/.config/smooth/config.toml`.
+- With `jack2` its volume and audio buffer do nothing. With NVIDIA's oldest driver (470) it probably does not start. The builder warns about both.
+- The first build compiles it, which takes a few minutes. It adds about 16 MB.
+- It was tried in an emulator with GNOME as the usual desktop, **not on real hardware**, not with a sound card, and not with a DAW.
+- A new version comes with a new ISO, after changing the address of `smooth` in `nixdaw/flake.nix` and running `nix flake update smooth`.
+
 ## Change it
 
 - **File manager, pinned apps, language, keyboard, time zone:** pages in the builder, or `fileManager`, `taskbar` and `locale` in `profile.json`.

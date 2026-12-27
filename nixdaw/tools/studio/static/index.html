@@ -710,6 +710,11 @@
       <p class="hint">Your other devices need TwinDesk as well, from <a href="https://github.com/SannyGrooves/NixOS-TwinDesk" target="_blank" rel="noopener">github.com/SannyGrooves/NixOS-TwinDesk</a>. The tick opens the network ports it uses. The first build compiles a small part of it.</p>
     </div>
     <div class="card">
+      <h3>A second desktop</h3>
+      <label class="tick"><input type="checkbox" data-key="smooth"><span><strong>Smooth</strong> A second desktop to choose on the sign-in screen: a floating bar, a pill for music and timers, Start and quick settings with the audio buffer. Your usual desktop stays.</span></label>
+      <p class="hint">It is a young program, so expect rough edges. The first build compiles it, which takes a few minutes. It comes from <a href="https://github.com/SannyGrooves/smooth-linux-" target="_blank" rel="noopener">github.com/SannyGrooves/smooth-linux-</a>.</p>
+    </div>
+    <div class="card">
       <h3>How the desktop behaves</h3>
       <div class="grid">
         <label>Window buttons<select data-key="desktopSettings.windowButtons"><option value="standard">As in the theme</option><option value="left">On the left</option><option value="close">Only a close button</option></select></label>
@@ -1434,6 +1439,7 @@ function overview() {
     ["Desktop", $("desktop").querySelector(`[value=${p.desktop}]`).text + (p.theme.macStyle === "off" ? "" : `, ${$("macStyle").querySelector(`[value=${p.theme.macStyle}]`).text}`)],
     ["File manager", key("fileManager").querySelector(`[value=${p.fileManager}]`).text],
     ["TwinDesk", p.twinDesk ? "Included" : "Not included"],
+    ["Smooth", p.smooth ? "Included" : "Not included"],
     ["Kernel", KERNELS[p.kernel]],
     ...(p.boot.entries.length ? [["Start menu", `also ${p.boot.entries.map((entry) => entry.name).join(", ")}`]] : []),
     ...(p.hardware.graphics === "auto" ? [] : [["Graphics driver", $("graphics").querySelector(`[value=${p.hardware.graphics}]`).text]]),

@@ -103,6 +103,7 @@ A flake inside a git repository **only sees files that git tracks**. After addin
 | `extras.printing` | `false` | printers, over USB and the network |
 | `fileManager` | `"rustyfiles"` | what opens folders and `Meta+E`: `rustyfiles`, `dolphin`, or on GNOME `nautilus` (Files) and on XFCE `thunar`. The desktop's own is always installed ([guide 06](06-desktop.md#file-manager)) |
 | `twinDesk` | `false` | TwinDesk: one mouse and keyboard, clipboard, files and screens for all your computers and your phone ([guide 06](06-desktop.md#twindesk)); also a tick box in the builder |
+| `smooth` | `false` | Smooth: a second desktop on the sign-in screen, with a floating bar, Start and quick settings ([guide 06](06-desktop.md#smooth)); also a tick box in the builder |
 | `taskbar.pinned` | file manager, Firefox, terminal, settings | names of `.desktop` files, left to right. The terminal, settings, files and system monitor of the other desktop are replaced by those of this one |
 | `audio.server` | `"pipewire"` | `pipewire`, or `jack2`: then only JACK programs have sound ([guide 07](07-audio.md#pipewire-or-jack2)) |
 | `audio.jackDevice` | `"hw:0"` | the ALSA device `jack2` opens |

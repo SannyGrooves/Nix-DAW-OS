@@ -45,6 +45,8 @@ CASES = {
     "windows-off": ("advice", {"windows": {"enable": False, "parts": ["dxvk"]}}),
     "wine": ("advice", {"windows": {"wine": "ableton"}}),
     "glass": ("advice", {"theme": {"glassEffect": "strong"}}),
+    "smooth-jack2": ("advice", {"smooth": True, "audio": {"server": "jack2"}}),
+    "smooth-nvidia": ("advice", {"smooth": True, "unfree": True, "boot": {"entries": [{"name": "GTX 700", "graphics": "nvidia-470"}]}}),
     "unpacked": ("advice", {"iso": {"compression": "none"}}),
 }
 

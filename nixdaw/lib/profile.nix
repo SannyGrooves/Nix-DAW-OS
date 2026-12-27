@@ -76,6 +76,7 @@ let
     };
     network.openPorts = [ ]; # openings in the firewall: "udp:9000", "tcp:8000-8010"
     twinDesk = false; # share mouse, keyboard, clipboard, files and screens with your other computers and phone
+    smooth = false; # a second session on the sign-in screen, with a floating bar
     taskbar.pinned = [ # .desktop names, left to right
       "com.rustyfiles.linux"
       "firefox"
@@ -349,6 +350,7 @@ assert check (lib.elem p.install.bootLoader [ "auto" "limine" ]) "install.bootLo
 assert check (!p.install.secureBoot || p.install.bootLoader == "limine") "install.secureBoot needs install.bootLoader limine";
 assert check (lib.elem p.install.autoUpdate [ "off" "weekly" ]) "install.autoUpdate must be off or weekly";
 assert check (bool [ "twinDesk" ]) "twinDesk must be true or false";
+assert check (bool [ "smooth" ]) "smooth must be true or false";
 assert check (allNames p.taskbar.pinned && builtins.length p.taskbar.pinned <= 12) "taskbar.pinned: at most 12 program names, such as firefox";
 assert check (lib.elem p.audio.server [ "pipewire" "jack2" ]) "audio.server must be pipewire or jack2";
 assert check (matches "hw:[A-Za-z0-9_]{1,32}(,[0-9]{1,2})?" p.audio.jackDevice) "audio.jackDevice must look like hw:0";

@@ -73,6 +73,7 @@
         "liquid-glass": "liquid-glass",
         "nixpkgs": "nixpkgs",
         "rustyfiles": "rustyfiles",
+        "smooth": "smooth",
         "theme-sdk": "theme-sdk",
         "twindesk": "twindesk",
         "vstenv": "vstenv"
@@ -89,6 +90,23 @@
       "original": {
         "type": "tarball",
         "url": "https://github.com/SannyGrooves/NixOS-rustyfiles/archive/b5c6b23818f6774c96b1d2c1b1218a1f5007b103.tar.gz"
+      }
+    },
+    "smooth": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798411564,
+        "narHash": "sha256-rBrX0NI8P8/wiRpmCwbByEWN09faa8ax36ykyw8ku5g=",
+        "type": "tarball",
+        "url": "https://github.com/SannyGrooves/smooth-linux-/archive/dccde8f11c74fa1ef1c68de1bd5e15c34ce7f722.tar.gz"
+      },
+      "original": {
+        "type": "tarball",
+        "url": "https://github.com/SannyGrooves/smooth-linux-/archive/dccde8f11c74fa1ef1c68de1bd5e15c34ce7f722.tar.gz"
       }
     },
     "theme-sdk": {

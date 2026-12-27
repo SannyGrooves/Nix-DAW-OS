@@ -274,6 +274,7 @@
   <button type="button" data-page="files">File manager</button>
   <button type="button" data-page="windows">Windows programs</button>
   <button type="button" data-page="linux">Linux programs</button>
+  <button type="button" data-page="install">Installing</button>
   <button type="button" data-page="expert">Expert</button>
   <button type="button" data-page="maintain">Maintain</button>
   <button type="button" data-page="export">Export</button>
@@ -844,6 +845,46 @@
     </div>
   </section>
 
+  <section id="p-install" hidden>
+    <h2>Installing</h2>
+    <p class="lead">What <strong>Install DAW-OS</strong> on the finished ISO offers first. Whoever installs can still change it, and types the name of the disk before anything is erased.</p>
+    <div class="card">
+      <h3>The disk</h3>
+      <div class="grid">
+        <label>Encrypt it<select data-key="install.encrypt">
+          <option value="ask">Ask while installing (standard)</option>
+          <option value="yes">Yes</option>
+          <option value="no">No</option>
+        </select></label>
+        <label>File system<select data-key="install.layout">
+          <option value="btrfs">Btrfs (standard)</option>
+          <option value="ext4">ext4</option>
+        </select></label>
+        <label>Extra memory on the disk, in GiB<input type="number" data-key="install.swap" data-type="int" min="0" max="64"></label>
+      </div>
+      <p class="hint">An encrypted disk asks for a password at every start, and a thief cannot read it. Nobody can recover that password. Extra memory helps when large sample libraries fill the memory; it is much slower.</p>
+      <label class="tick" data-when="install.layout=btrfs"><input type="checkbox" data-key="install.snapshots"><span><strong>Keep earlier versions of your files</strong> Of the last 12 hours, 7 days and 4 weeks. Needs Btrfs. This is not a backup: when the disk breaks, they are gone too.</span></label>
+    </div>
+    <div class="card">
+      <h3>Starting</h3>
+      <label>Start menu<select data-key="install.bootLoader">
+        <option value="auto">Standard: goes back by itself after a failed update</option>
+        <option value="limine">Limine: with your picture</option>
+      </select></label>
+      <p class="hint">With Limine you choose the older version yourself when an update does not start. Old computers without UEFI always get GRUB.</p>
+      <label class="tick" data-when="install.bootLoader=limine"><input type="checkbox" data-key="install.secureBoot"><span><strong>Secure Boot, with keys of its own</strong> The computer refuses a start menu that someone changed. Needs Limine, and a computer whose firmware settings can be put in Setup Mode.</span></label>
+      <label class="tick"><input type="checkbox" data-key="install.autoLogin"><span><strong>Sign in without a password</strong> Everyone who starts the computer gets in. An encrypted disk still asks its own password.</span></label>
+    </div>
+    <div class="card">
+      <h3>Updates</h3>
+      <label>Newer packages<select data-key="install.autoUpdate">
+        <option value="off">Only when you ask for them (standard)</option>
+        <option value="weekly">Prepare them every week</option>
+      </select></label>
+      <p class="hint">Prepared updates are used after the next restart. The computer never restarts by itself. With the kernels Zen or realtime this can take hours of processor time.</p>
+    </div>
+  </section>
+
   <section id="p-expert" hidden>
     <h2>Expert</h2>
     <p class="lead">Every option of NixOS, also those that have no page here.</p>
@@ -1082,6 +1123,9 @@ function touched() {
   document.querySelectorAll("[data-when]").forEach((el) => {
     const [path, wanted] = el.dataset.when.split("=");
     el.hidden = !wanted.split("|").includes(String(read(key(path))));
+    // A tick that belongs to another choice goes with it: nobody can see it any more.
+    const tick = el.matches("label.tick") && el.querySelector("[data-key]");
+    if (el.hidden && tick) tick.checked = false;
   });
   const frames = Number(key("audio.quantum").value), rate = Number(key("audio.rate").value);
   $("bufferTime").textContent = frames > 0 ? `One buffer lasts ${(frames / rate * 1000).toFixed(1)} ms. Smaller answers faster; larger is safer against dropouts.` : "";

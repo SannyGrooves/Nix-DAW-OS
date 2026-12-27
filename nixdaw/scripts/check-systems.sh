@@ -247,6 +247,19 @@ for b in json.load(open(path.replace('profile.json', 'lib/bundles.json'))).value
     for part, names in ((p['audio']['daws'], b['daws']), (p['audio']['plugins'], b['plugins']), (p['packages'], b['packages'])):
         part.extend(n for n in names if n not in part)"
 
+disk="p['install'] = dict(encrypt='yes', swap=8, snapshots=True, bootLoader='limine', secureBoot=True, autoLogin=True, autoUpdate='weekly')"
+try install installed "$disk"
+try install-plasma installed "$kde $disk"
+try install-xfce installed "$light $disk"
+try install-ext4 installed "p['install'] = dict(layout='ext4')"
+if wanted install; then
+  got=$("${nix[@]}" eval --raw "path:$work/install#nixosConfigurations.installed.config" --apply 'c:
+    let yes = v: if v then "1" else "0"; in
+    "limine=${yes c.boot.loader.limine.enable} systemd=${yes c.boot.loader.systemd-boot.enable} secure=${yes c.boot.loader.limine.secureBoot.enable} snapshots=${toString (builtins.attrNames c.services.snapper.configs)} user=${toString c.services.displayManager.autoLogin.user} update=${c.systemd.timers.daw-os-update.timerConfig.OnCalendar}"')
+  [ "$got" = "limine=1 systemd=0 secure=1 snapshots=home user=studio update=weekly" ] || { echo "FAILED  install: $got"; exit 1; }
+  echo "ok      install: $got"
+fi
+
 entries="p['boot'] = dict(textMenu=True, entries=[dict(name='Zen kernel', kernel='zen'), dict(name='Newest', kernel='latest'), dict(name='Safe graphics', parameters=['nomodeset'])])"
 try entries iso "$entries"
 try entries-zen iso "p['kernel'] = 'zen'; p['boot'] = dict(entries=[dict(name='Standard', kernel='default')])"

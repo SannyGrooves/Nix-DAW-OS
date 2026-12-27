@@ -1,7 +1,10 @@
+import os
 import re
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import install  # noqa: E402
@@ -56,6 +59,62 @@ class Files(unittest.TestCase):
         old = install.local_module("jan", False, "/dev/disk/by-id/ata-x")
         self.assertRegex(old, r'grub = \{ enable = true; device = "/dev/disk/by-id/ata-x"')
         self.assertIsNone(re.search(r"type=uefi", install.layout(False)))
+
+
+class Choices(unittest.TestCase):
+    def wrong(self, uefi=True, setup=True, size=500, **changes):
+        return install.problem_with({**install.CHOICES, **changes}, uefi, setup, size * GIB)
+
+    def test_what_goes_together(self):
+        for good in ({}, {"encrypt": "yes", "swap": 64, "snapshots": True}, {"layout": "ext4"}, {"bootLoader": "limine", "secureBoot": True}):
+            self.assertIsNone(self.wrong(**good), good)
+        for bad in ({"layout": "ext4", "snapshots": True}, {"secureBoot": True}, {"swap": 65}, {"swap": True}, {"swap": -1}, {"swap": 60, "size": 100},
+                    {"encrypt": True}, {"encrypt": "maybe"}, {"autoLogin": 1}, {"layout": ["btrfs"]}, {"bootLoader": "limine", "uefi": False},
+                    {"bootLoader": "limine", "secureBoot": True, "setup": False}):
+            self.assertIsNotNone(self.wrong(**bad), bad)
+
+    def test_an_encrypted_disk_through_bios_has_a_place_for_the_kernels(self):
+        self.assertEqual([install.layout(uefi, encrypt).count("type=") for uefi in (True, False) for encrypt in (True, False)], [2, 2, 3, 2])
+
+    def test_what_belongs_to_this_computer(self):
+        text = install.local_module("jan", True, "/dev/x", 8, True, True)
+        for part in ('device = "/swap/swapfile"', "hardwareClockInLocalTime = true", 'crypttabExtraOpts = [ "tries=0" ]'):
+            self.assertIn(part, text)
+        self.assertNotIn("luks", install.local_module("jan", True, "/dev/x"))
+
+
+class Answers(unittest.TestCase):
+    def read(self, text, mode=0o600, owners=None):
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder) / "answers.json"
+            file.write_text(text)
+            file.chmod(mode)
+            return install.read_answers(file, {os.getuid()} if owners is None else owners)
+
+    def test_a_password_must_be_private(self):
+        secret = '{"user": "jan", "password": "x"}'
+        self.assertEqual(self.read(secret)["password"], "x")
+        self.assertEqual(self.read('{"user": "jan"}', 0o644), {"user": "jan"})
+        for mode in (0o640, 0o604, 0o620):
+            with self.assertRaises(install.Stop):
+                self.read(secret, mode)
+        with self.assertRaises(install.Stop):
+            self.read(secret, owners={os.getuid() + 1})
+
+    def test_mistakes_are_named(self):
+        for text in ("[]", "{", '{"pasword": "x"}'):
+            with self.assertRaises(install.Stop):
+                self.read(text)
+
+
+class Encryption(unittest.TestCase):
+    def test_the_password_is_never_on_a_command_line(self):
+        ran = []
+        with mock.patch.object(install, "run", lambda argv, **options: ran.append((argv, options))):
+            root = install.format_root("/dev/sda2", {**install.CHOICES}, "geheim-42")
+        self.assertEqual(root, "/dev/mapper/daw-os")
+        self.assertNotIn("geheim-42", str([argv for argv, _ in ran]))
+        self.assertEqual([options.get("input") for _, options in ran], ["geheim-42", "geheim-42", None])
 
 
 if __name__ == "__main__":

@@ -85,6 +85,7 @@
         latency-tray = pkgs.callPackage ./pkgs/latency-tray { };
         rustyfiles = pkgs.callPackage "${self.inputs.rustyfiles}/nix/package.nix" { };
         ovmf = pkgs.OVMF.fd;
+        ovmf-secure = pkgs.OVMFFull.fd; # with Secure Boot, for tests/install_test.py --kind secure
         qemu = pkgs.qemu_kvm;
       };
 

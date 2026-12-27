@@ -93,6 +93,7 @@ class Rules(unittest.TestCase):
             ("customModule", "../x.nix"), ("customModule", True),
             ("hardware.graphics", "amd"), ("hardware.videoAcceleration", 1), ("hardware.mesa", ["zink"]), ("hardware.bluetooth", "off"), ("hardware.devices", ["webcam"]), ("hardware.devices", ["tablet", "tablet"]),
             ("hardware.extraDrivers", ["broadcom_sta"]), ("hardware.cooling", True), ("kernelSettings.blockModules", ["a b"]), ("kernelSettings.blockModules", "pcspkr"), ("memory.zram", 1),
+            ("install.encrypt", True), ("install.layout", "zfs"), ("install.swap", 65), ("install.swap", True), ("install.bootLoader", "grub"), ("install.autoLogin", 1), ("install.autoUpdate", "daily"),
             ("tuning.smt", 0), ("tuning.laptop", "yes"), ("tuning.wifiAwake", None), ("storage.scheduler", "none"),
             ("boot.entries", [{"name": "x", "graphics": "amd"}]),
         ]:
@@ -124,6 +125,8 @@ class Rules(unittest.TestCase):
         self.assertIn('name = "Safe graphics";\n      parameters = [ "nomodeset" "vga=792" ];', (REPO / "hosts/iso.nix").read_text())
 
     def test_saving_power_and_full_speed_do_not_go_together(self):
+        for install, wrong in (({"snapshots": True}, []), ({"snapshots": True, "layout": "ext4"}, ["install.snapshots"]), ({"secureBoot": True}, ["install.secureBoot"]), ({"secureBoot": True, "bootLoader": "limine"}, [])):
+            self.assertEqual(list(rules.validate(rules.merge(rules.DEFAULTS, {"install": install}))), wrong)
         for tuning, good in (({"laptop": True}, False), ({"laptop": True, "power": "automatic"}, True), ({"laptop": True, "power": "automatic", "idlePolling": True}, False)):
             self.assertEqual(list(rules.validate(rules.merge(rules.DEFAULTS, {"tuning": tuning}))), [] if good else ["tuning.laptop"])
 

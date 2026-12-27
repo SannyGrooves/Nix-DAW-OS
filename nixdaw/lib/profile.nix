@@ -192,6 +192,17 @@ let
       flatpak = false; # programs from Flathub
       appimage = false; # start AppImage files with a double click
     };
+    # What daw-os-install offers first. The person who installs can change it; the new system keeps the choice.
+    install = {
+      encrypt = "ask"; # ask | yes | no: a password before the start
+      layout = "btrfs"; # btrfs | ext4
+      swap = 0; # GiB of extra memory on the disk
+      snapshots = false; # earlier versions of the files in /home; needs btrfs
+      bootLoader = "auto"; # auto (systemd-boot, or GRUB through BIOS) | limine
+      secureBoot = false; # with keys of your own; needs limine
+      autoLogin = false; # sign in without a password
+      autoUpdate = "off"; # off | weekly: prepare newer packages, used after the next restart
+    };
     customModule = ""; # "custom.nix": your own NixOS settings, in payload/custom.nix
   };
 
@@ -320,6 +331,14 @@ assert check (lib.elem p.windows.wine [ "stable" "staging" ]) "windows.wine must
 assert check (bool [ "windows" "asio" ]) "windows.asio must be true or false";
 assert check (lib.elem p.windows.manager [ "" "bottles" "lutris" "heroic" ]) "windows.manager must be empty, bottles, lutris or heroic";
 assert check (lib.elem p.fileManager [ "rustyfiles" "dolphin" "nautilus" "thunar" ]) "fileManager must be rustyfiles, dolphin, nautilus or thunar";
+assert check (lib.elem p.install.encrypt [ "ask" "yes" "no" ]) "install.encrypt must be ask, yes or no";
+assert check (lib.elem p.install.layout [ "btrfs" "ext4" ]) "install.layout must be btrfs or ext4";
+assert check (between 0 64 p.install.swap) "install.swap must be from 0 to 64 GiB";
+assert check (bool [ "install" "snapshots" ] && bool [ "install" "secureBoot" ] && bool [ "install" "autoLogin" ]) "install.snapshots, install.secureBoot and install.autoLogin must be true or false";
+assert check (!p.install.snapshots || p.install.layout == "btrfs") "install.snapshots needs install.layout btrfs";
+assert check (lib.elem p.install.bootLoader [ "auto" "limine" ]) "install.bootLoader must be auto or limine";
+assert check (!p.install.secureBoot || p.install.bootLoader == "limine") "install.secureBoot needs install.bootLoader limine";
+assert check (lib.elem p.install.autoUpdate [ "off" "weekly" ]) "install.autoUpdate must be off or weekly";
 assert check (bool [ "twinDesk" ]) "twinDesk must be true or false";
 assert check (allNames p.taskbar.pinned && builtins.length p.taskbar.pinned <= 12) "taskbar.pinned: at most 12 program names, such as firefox";
 assert check (lib.elem p.audio.server [ "pipewire" "jack2" ]) "audio.server must be pipewire or jack2";

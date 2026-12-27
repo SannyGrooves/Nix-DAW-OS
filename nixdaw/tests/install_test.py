@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """Install the ISO on a virtual disk, start from that disk, break an update, see it fall back.
 
-    python3 tests/install_test.py NAME.iso --ovmf DIR [--firmware bios] [--cache URL] [--out DIR]
+    python3 tests/install_test.py NAME.iso --ovmf DIR [--kind KIND] [--firmware bios] [--cache URL] [--out DIR]
+
+KIND is plain, encrypted, ext4, everything (encrypted, with swap, snapshots, signing in by itself,
+weekly updates and the clock of Windows) or secure (limine and Secure Boot; needs an OVMF with
+Secure Boot, .#ovmf-secure).
 
 The new system downloads what the ISO does not hold, so the virtual computer uses this
 computer's internet. With --cache it takes everything from that (unsigned) Nix cache.
@@ -21,6 +25,19 @@ import time
 from smoke import Qmp, Serial
 
 USER, PASSWORD, HOST = "jan", "Klank-en-Beeld 42", "studio-pc"
+KINDS = {
+    "plain": {},
+    "encrypted": {"encrypt": "yes", "keyboard": "fr"},
+    "ext4": {"layout": "ext4", "swap": 1},
+    "everything": {"encrypt": "yes", "keyboard": "us:intl", "swap": 1, "snapshots": True, "autoLogin": True, "autoUpdate": "weekly", "windowsClock": True},
+    "secure": {"bootLoader": "limine", "secureBoot": True},
+}
+# The disk's password, and the keys that type it on each keyboard. Most of them have another place on a French one.
+SECRET = "azqwm-42"
+KEYS = {
+    "us:intl": ["a", "z", "q", "w", "m", "minus", "4", "2"],
+    "fr": ["q", "w", "a", "z", "semicolon", "6", "shift+4", "shift+2"],
+}
 
 
 class Machine:
@@ -57,8 +74,24 @@ class Machine:
     def quiet(self):
         self.serial.run("stty -echo cols 200; export PS1= PAGER=cat SYSTEMD_PAGER=cat", 60 * self.slow)
 
-    def login(self, timeout=300):
-        self.serial.read_until(r"login: ", timeout * self.slow)
+    def type_secret(self, keys):
+        for key in [*keys, "ret"]:
+            self.qmp.keys(*key.split("+"))
+            time.sleep(0.4)
+
+    def login(self, timeout=300, keys=None):
+        """Sign in. An encrypted disk asks for its password on the screen, so type that until the system is there."""
+        until = time.time() + timeout * self.slow
+        while keys:
+            try:
+                self.serial.read_until(r"login: ", 45)
+                break
+            except TimeoutError:
+                if time.time() > until:
+                    raise
+                self.type_secret(keys)
+        else:
+            self.serial.read_until(r"login: ", timeout * self.slow)
         self.serial.send(USER + "\n")
         self.serial.read_until(r"Password: ", 60 * self.slow)
         self.serial.send(PASSWORD + "\n")
@@ -92,13 +125,21 @@ def install(args, work, check):
         check("the live image starts", True)
         nix = f"--nix-option --option substituters {args.cache} --option require-sigs false" if args.cache else ""
         sh(f"printf '%s\\n' '{PASSWORD}' > /tmp/pw")
+        answers = {"disk": "vda", "user": USER, "host": HOST, "password": PASSWORD, **KINDS[args.kind]}
+        if answers.get("encrypt") == "yes":
+            answers["encryptPassword"] = SECRET
+        sh(f"umask 022; printf '%s\\n' '{json.dumps(answers)}' > /tmp/answers.json")
+        status, out = sh("sudo daw-os-install --answers /tmp/answers.json --confirm vda")
+        check("an answers file that others can read is refused", status == 1 and "chmod 600" in out, " ".join(out.split())[-120:])
+        sh("chmod 600 /tmp/answers.json")
         status, out = sh(f"sudo daw-os-install --disk vda --confirm vdb --user {USER} --host {HOST} --password-file /tmp/pw")
         _, empty = sh("sudo wipefs /dev/vda; lsblk -no NAME /dev/vda | wc -l")
         check("a wrong confirmation changes nothing", status == 1 and "Nothing was changed" in out and empty.split()[-1] == "1", " ".join(out.split())[-120:])
         status, out = sh(f"sudo daw-os-install --disk sr0 --confirm sr0 --user {USER} --host {HOST} --password-file /tmp/pw")
         check("the disc it runs from is refused", status == 1 and "not a disk that can be used" in out)
         began = time.time()
-        status, out = sh(f"sudo daw-os-install --disk vda --confirm vda --user {USER} --host {HOST} --password-file /tmp/pw {nix}", 3600)
+        status, out = sh(f"sudo daw-os-install --answers /tmp/answers.json --confirm vda {nix}", 3600)
+        check("no password is shown", PASSWORD not in out and SECRET not in out)
         if not check("installs to the disk", status == 0 and "Done." in out, f"{(time.time() - began) / 60:.0f} min " + " ".join(out.split())[-300:]):
             raise RuntimeError("stopped after a failed installation")
         check("shuts down", machine.off())
@@ -113,6 +154,7 @@ def main():
     parser.add_argument("--ovmf", required=True)
     parser.add_argument("--qemu", default="qemu-system-x86_64", help="qemu-img must be next to it")
     parser.add_argument("--firmware", choices=("uefi", "bios"), default="uefi")
+    parser.add_argument("--kind", choices=KINDS, default="plain")
     parser.add_argument("--cache", help="address of a Nix cache, as the virtual computer sees it")
     parser.add_argument("--installed", help="skip the installation: a raw disk image it was done on already (stays unchanged)")
     parser.add_argument("--memory", default="6144")
@@ -121,6 +163,10 @@ def main():
     args = parser.parse_args()
     if bool(args.iso) == bool(args.installed):
         parser.error("give an ISO, or a disk with --installed")
+    chosen = KINDS[args.kind]
+    keys = KEYS[chosen["keyboard"]] if chosen.get("encrypt") == "yes" else None
+    if args.kind == "secure" and args.firmware == "bios":
+        parser.error("Secure Boot needs UEFI")
     os.makedirs(args.out, exist_ok=True)
     work = tempfile.mkdtemp(prefix="nixdaw-install-")
     results, machine = [], None
@@ -141,10 +187,18 @@ def main():
             install(args, work, check)
         machine = Machine(args, work, "installed", False)
         sh = machine.sh
-        machine.login()
+        if keys:
+            # Someone who makes coffee first: longer than Linux waits for a disk.
+            time.sleep(max(200, 120 * machine.slow))
+            machine.qmp.screenshot(os.path.join(args.out, "disk-password.png"))
+            machine.type_secret(["x"])  # a wrong one
+        machine.login(keys=keys)
         check("starts from the disk and accepts the new user and password", True)
+        if keys:
+            _, out = sh("journalctl --list-boots --no-pager -q | wc -l; lsblk -no TYPE /dev/vda | sort -u")
+            check("waiting for the disk's password, and a wrong one, is no failed start", out.split()[0] == "1" and "crypt" in out, " ".join(out.split()))
         _, out = sh("hostname; findmnt -no FSTYPE /; test -d /sys/firmware/efi && echo uefi || echo bios")
-        check("name, file system and firmware", out.split()[-3:] == [HOST, "btrfs", args.firmware], " ".join(out.split()))
+        check("name, file system and firmware", out.split()[-3:] == [HOST, chosen.get("layout", "btrfs"), args.firmware], " ".join(out.split()))
 
         def sudo(command, timeout=60):
             return sh(f"echo '{PASSWORD}' | sudo -S -p '' sh -c {json.dumps(command)}", timeout)
@@ -162,7 +216,36 @@ def main():
         _, out = sudo("git -C /etc/nixos log --oneline; git -C /etc/nixos status --short")
         check("the settings are in /etc/nixos", out.strip().endswith("Installed"), " ".join(out.split()))
 
-        if args.firmware == "uefi":
+        if chosen.get("swap"):
+            _, out = sudo("swapon --show=NAME,SIZE --noheadings")
+            check("the extra memory on the disk is in use", "/swap/swapfile" in out and " 1024M" in out or "/swap/swapfile 1G" in " ".join(out.split()), " ".join(out.split()))
+        if chosen.get("snapshots"):
+            _, out = sudo("systemctl start snapper-timeline; snapper -c home list; ls -d /home/.snapshots/*/snapshot/" + USER)
+            check("an earlier version of the files is kept", "/snapshot/" + USER in out, " ".join(out.split())[-200:])
+        if chosen.get("autoLogin"):
+            _, out = sh("for i in $(seq 1 60); do loginctl list-sessions --no-legend | grep seat0; pgrep -u $USER 'xfce4-panel|gnome-shell|plasmashell' > /dev/null && echo desktop && break; sleep 3; done", 300)
+            check("signs in by itself", USER in out and "desktop" in out, " ".join(out.split())[-120:])
+        if chosen.get("autoUpdate"):
+            _, out = sh("systemctl list-timers --no-legend --no-pager daw-os-update.timer")
+            check("a weekly update is planned", "daw-os-update" in out, " ".join(out.split()))
+        if chosen.get("windowsClock"):
+            _, out = sh("timedatectl show -p LocalRTC")
+            check("the clock is as Windows expects", "LocalRTC=yes" in out, out.strip())
+
+        if args.kind == "secure":
+            _, out = sudo("od -An -tu1 /sys/firmware/efi/efivars/SecureBoot-*; ls /boot/limine; find /boot -iname '*.efi'")
+            check("started with Secure Boot and limine", out.split()[4:5] == ["1"] and "limine.conf" in out, " ".join(out.split()))
+            _, out = sudo("sed -i 's/loglevel=4/loglevel=7/' /boot/limine/limine.conf; sync; grep -c loglevel=7 /boot/limine/limine.conf")
+            check("someone changes the start menu", int(out.split()[-1]) > 0, out.strip())
+            machine.serial.send(f"echo '{PASSWORD}' | sudo -S systemctl reboot\n")
+            try:
+                machine.serial.read_until(r"login: ", 200 * machine.slow)
+                started = True
+            except TimeoutError:
+                started = False
+            machine.qmp.screenshot(os.path.join(args.out, "changed-menu.png"))
+            check("a changed start menu does not start", not started)
+        elif args.firmware == "uefi":
             old = sh("readlink /run/current-system")[1].split()[-1]
             _, entries = sudo("ls /boot/loader/entries")
             check("a good start is marked as good", "+" not in entries, " ".join(entries.split()))
@@ -173,11 +256,12 @@ def main():
             _, entries = sudo("ls /boot/loader/entries; readlink -f /nix/var/nix/profiles/system")
             if check("an update that cannot start is installed", status == 0 and "+3" in entries and old not in entries, " ".join(out.split())[-200:]):
                 machine.serial.send(f"echo '{PASSWORD}' | sudo -S systemctl reboot\n")
-                machine.login(1500)
+                machine.login(1500, keys)
                 _, out = sh("readlink /run/current-system")
                 _, entries = sudo("ls /boot/loader/entries")
                 check("after three failed starts the old version is back", out.split()[-1] == old, " ".join(entries.split()))
-        check("shuts down again", machine.off() or True)
+        if args.kind != "secure":
+            check("shuts down again", machine.off() or True)
     except (TimeoutError, RuntimeError, OSError, subprocess.CalledProcessError) as problem:
         check("test ran to the end", False, problem)
         try:
@@ -192,7 +276,7 @@ def main():
     failed = sum(not r["ok"] for r in results)
     if args.result:
         with open(args.result, "w") as file:
-            json.dump({"iso": os.path.basename(args.iso or args.installed), "firmware": args.firmware, "passed": len(results) - failed, "failed": failed, "checks": results}, file, indent=2)
+            json.dump({"iso": os.path.basename(args.iso or args.installed), "firmware": args.firmware, "kind": args.kind, "passed": len(results) - failed, "failed": failed, "checks": results}, file, indent=2)
     print(f"{len(results) - failed} passed, {failed} failed")
     return 1 if failed else 0
 

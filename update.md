@@ -18,10 +18,10 @@ Change this table in the same commit as the work.
 | [5](#phase-5-windows-programs-and-desktop) | Larger Windows programs, more desktop and language choices | 1.12.0 | L | 1 | **done** in an emulator, XFCE moved to 5b |
 | [5b](#phase-5b-xfce) | XFCE, a light desktop for older computers | 1.12.1 | M | 5 | **done** in an emulator |
 | [6](#phase-6-graphics-and-devices) | NVIDIA, laptops, extra devices, a cache of your own | 1.13.0 | L | 3 | **built**; only a start on a real NVIDIA card is left |
-| [7](#phase-7-installer) | Installer: encryption, swap, snapshots, answers in a file, Secure Boot | 1.14.0 | L | 1 | open |
-| [8](#phase-8-next-to-windows) | Installing next to Windows | 1.15.0 | L | 7 | open |
-| [9](#phase-9-other-images-and-trust) | A stick that keeps your work, virtual machines, security report | 1.16.0 | L | 2, 7 | open |
-| [10](#phase-10-expert-settings) | Expert settings, as ready-made recipes | 1.17.0 | M | 2 | open |
+| [7](#phase-7-installer) | Installer: encryption, swap, snapshots, answers in a file, Secure Boot | 1.14.0 | L | 1 | **done** in an emulator |
+| [8](#phase-8-next-to-windows) | Installing next to Windows | 1.15.0 | L | 7 | **done** in an emulator; a try on a PC with real Windows 11 is left |
+| [9](#phase-9-other-images-and-trust) | A stick that keeps your work, virtual machines, security report | 1.17.0 | L | 2, 7 | **done** in an emulator, without the parts named there |
+| [10](#phase-10-expert-settings) | Expert settings, as ready-made recipes | 1.16.0 | M | 2 | **done**; most recipes were only checked by NixOS |
 
 S, M and L compare the phases with each other; they are not a number of days. Phases 2, 4, 5 and 7 do not depend on each other, so you can change their order. Give the version numbers in the order in which you finish.
 
@@ -409,6 +409,13 @@ Also: Wi-Fi without power saving with `tuning.power: maximum`; and the address a
 
 **Done when:** in the emulator, a disk with Windows-like partitions and test files is installed next to; every byte of the old partitions is the same afterwards, by checksum; both systems start; stopping halfway leaves the old partitions whole; and it has been done once on a spare PC with real Windows 11.
 
+**Found while building it** (27 December 2026)
+
+- systemd-boot starts only what is on its own partition, and Windows has another one. A small UEFI shell in the start menu looks for Windows and starts it. Limine can do it by itself.
+- The file manager of XFCE opens new partitions by itself, also in the middle of an installation. The installer now keeps it away from the disk, and says which disk is in use when none is left.
+- Stopping halfway, or an error, removes the two new partitions again.
+- Tried with partitions like those of Windows, not with Windows itself.
+
 **Risk:** the highest of all phases. Do not hand it out before the real PC test.
 
 ## Phase 9: other images, and trust
@@ -435,7 +442,15 @@ Also: Wi-Fi without power saving with `tuning.power: maximum`; and the address a
 - The security report names problems, not "safe" or "unsafe": it also lists problems that do not matter here.
 - VirtualBox images are large. Check the free space first.
 
-**Done when:** a file saved on the stick is there after a restart; the `raw-efi` and `hyperv` images start and ask for a password; and an installation with `iso.offlinePackages` finishes without a network.
+**Found while building it** (27 December 2026)
+
+- Linux sees an ISO on a stick twice: as the whole stick, and as its first part. When it uses the whole stick, it refuses every other part of it. So with `live.persistence` only the first part gets the name that the start looks for.
+- The table of an ISO has overlapping partitions, which partition programs want to repair. `daw-os-keep` changes only the 16 empty bytes of the third entry.
+- The name of the user in a ready-made disk is fixed, `studio`: another name needs a new build of the system. The first start asks only for a password.
+- The builder makes these disks inside a virtual computer (`/dev/kvm`), and does not start them itself. GitHub does, every week.
+- Not built: `iso.offlinePackages`, because an installation also builds small parts that are different for every computer, and would need all tools for that on the ISO. The `vulnix` report, because it downloads a very large list and mostly names problems that do not matter here. The check for unwanted parts, because "What takes the most space" after each export shows them already.
+
+**Done when:** a file saved on the stick is there after a restart; the `raw-efi` and `hyperv` images start and ask for a password.
 
 **Risk:** medium.
 

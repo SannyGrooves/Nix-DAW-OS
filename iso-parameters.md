@@ -237,7 +237,7 @@ Good material for a "safe mode" entry:
 | `hardware.xone.enable`, `hardware.xpadneo.enable`, `hardware.steam-hardware.enable` | true, **false** | Game controllers | no | **3** |
 | `services.hardware.bolt.enable` | true, **false** | Permission for Thunderbolt devices, among them audio interfaces | on, with GNOME | – |
 | `hardware.facter.reportPath` | file | Drivers from a hardware report of one computer, made by `nixos-facter` | no | **3** "ISO for this PC" |
-| `virtualisation.vmware.guest.enable`, `services.qemuGuest.enable`, `virtualisation.hypervGuest.enable` | true, false | Better behaviour inside a virtual machine | on, from the installer base | **2** `iso.vmTools`, to switch off |
+| `virtualisation.vmware.guest.enable`, `services.qemuGuest.enable`, `virtualisation.hypervGuest.enable` | true, false | Better behaviour inside a virtual machine | yes (1.17.0) | – ; `iso.vmTools` |
 
 ## 6. Audio
 
@@ -383,7 +383,7 @@ All are in the pinned release. "Size" is the program with everything it needs, u
 
 ### Keeping things between live starts
 
-The live system forgets everything when it stops. NixOS has no switch for this, but the builder could add it (**2**, `live.persistence`): a second partition on the stick with a fixed label, mounted on the home folder when it is there. NixOS accepts such a mount in the DAW-OS image; it has not been started. The memory for changes to programs (`/nix/.rw-store`) can get a size limit in the same way.
+The live system forgets everything when it stops. NixOS has no switch for this, but the builder has one since 1.17.0 (`live.persistence`): a program in the Start menu makes an extra partition on the stick, which is the home folder from the next start on. The memory for changes to programs (`/nix/.rw-store`) can get a size limit in the same way.
 
 ## 11. Installing on a disk
 

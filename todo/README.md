@@ -18,6 +18,10 @@ Each file has three parts: **Done**, **How it is built** and **To do**. Tick a b
 | Repository and release | published; no licence, no releases | [10](10-repository-and-release.md) |
 | The design plan, phase by phase | mostly open | [11](11-design-plan.md) |
 
+## Test form
+
+Fill in what works and what does not, on [Excel](daw-os-test-form.xlsx) or on [PDF](daw-os-test-form.pdf): 58 tests, of which 24 are marked First. Use one copy for each PC. This repository is public, so send the filled-in form in the project chat and do not commit it here.
+
 ## Do these next
 
 This order is a suggestion. Each step tells you something the later ones depend on.

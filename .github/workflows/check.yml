@@ -10,9 +10,12 @@ on:
         type: boolean
         default: true
       install:
-        description: Install on a virtual disk, in seven ways
+        description: Install on a virtual disk
         type: boolean
         default: true
+      kinds:
+        description: The ways to install
+        default: '["plain uefi", "encrypted uefi", "encrypted bios", "ext4 uefi", "everything uefi", "secure uefi", "beside uefi"]'
   schedule:
     - cron: "0 3 * * 1" # Monday night: the boot and installation tests
 
@@ -93,17 +96,14 @@ jobs:
           path: nixdaw/test-output/
 
   install:
-    name: Installing (${{ matrix.kind }}, ${{ matrix.firmware }})
+    name: Installing (${{ matrix.kind }})
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.install)
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
-        kind: [plain, encrypted, ext4, everything, secure, beside]
-        firmware: [uefi]
-        include:
-          - { kind: encrypted, firmware: bios }
+        kind: ${{ fromJSON(inputs.kinds || '["plain uefi", "encrypted uefi", "encrypted bios", "ext4 uefi", "everything uefi", "secure uefi", "beside uefi"]') }}
     steps:
       - uses: actions/checkout@v7
       - name: Choose a small system
@@ -118,6 +118,7 @@ jobs:
       - name: Make room
         run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
       - run: |
+          read -r KIND FIRMWARE <<<"$CHOICE"
           nix build .#iso-test -o result-iso
           qemu=$(nix build .#qemu --no-link --print-out-paths | head -1)
           ovmf=$(nix build ".#ovmf$([ "$KIND" = secure ] && echo -secure)" --no-link --print-out-paths | head -1)
@@ -125,15 +126,14 @@ jobs:
             --qemu "$qemu/bin/qemu-system-x86_64" --out test-output --result test-output/result.json
         working-directory: nixdaw
         env:
-          KIND: ${{ matrix.kind }}
-          FIRMWARE: ${{ matrix.firmware }}
+          CHOICE: ${{ matrix.kind }}
       - name: The end of what the computer said
         if: failure()
         run: for f in nixdaw/test-output/serial-*.log; do echo "== $f"; tail -c 9000 "$f"; done
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: install-${{ matrix.kind }}-${{ matrix.firmware }}
+          name: install-${{ matrix.kind }}
           path: nixdaw/test-output/
 
   first-start:

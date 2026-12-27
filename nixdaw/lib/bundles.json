@@ -1,0 +1,50 @@
+{
+  "recording": {
+    "title": "Recording",
+    "about": "Ardour to record and mix, Audacity to edit, and effects for voices and instruments.",
+    "daws": ["ardour", "audacity"],
+    "plugins": ["lsp-plugins", "zam-plugins", "dragonfly-reverb", "noise-repellent", "chow-tape-model"],
+    "packages": [],
+    "megabytes": 150
+  },
+  "electronic": {
+    "title": "Electronic",
+    "about": "LMMS, the drum machine Hydrogen, and synthesizers.",
+    "daws": ["lmms", "hydrogen"],
+    "plugins": ["surge-xt", "dexed", "odin2", "geonkick", "stochas"],
+    "packages": [],
+    "megabytes": 120
+  },
+  "guitar": {
+    "title": "Guitar",
+    "about": "The amplifier Guitarix, amplifiers captured with NAM and Proteus, a tuner, and TuxGuitar for tabs.",
+    "daws": ["guitarix", "tuxguitar"],
+    "plugins": ["gxplugins-lv2", "neural-amp-modeler-lv2", "proteus"],
+    "packages": ["lingot"],
+    "megabytes": 310
+  },
+  "liveCoding": {
+    "title": "Live coding",
+    "about": "Sonic Pi, SuperCollider and Pure Data: make music by writing or connecting code.",
+    "daws": ["sonic-pi", "supercollider", "puredata"],
+    "plugins": [],
+    "packages": [],
+    "megabytes": 120
+  },
+  "dj": {
+    "title": "DJ",
+    "about": "Mixxx to mix records, and Giada for loops on stage.",
+    "daws": ["mixxx", "giada"],
+    "plugins": [],
+    "packages": [],
+    "megabytes": 150
+  },
+  "together": {
+    "title": "Playing together",
+    "about": "SonoBus, JackTrip and Jamulus: play with others over the internet.",
+    "daws": ["sonobus", "jacktrip", "jamulus"],
+    "plugins": [],
+    "packages": [],
+    "megabytes": 50
+  }
+}

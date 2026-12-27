@@ -22,6 +22,9 @@ import sys
 import tempfile
 import time
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools", "studio"))
+import rules  # noqa: E402  (what profile.json may hold, and its defaults)
+
 
 class Serial:
     def __init__(self, path, log):
@@ -327,7 +330,7 @@ def check_branding(sh, check, brand, gnome):
     check("the system carries the brand name", out.startswith(f"{brand['name']}|{brand['fileName'].lower()}|daw-os-logo"), " ".join(out.split()))
     status, _ = sh(f"test -e /dev/disk/by-label/{brand['volumeId']}")
     check("the disc has the chosen label", status == 0, brand["volumeId"])
-    title = f"{brand['name']} {brand['version']} {brand['menuLabel']}".strip()
+    title = f"{brand['menuPrefix']} {brand['name']} {brand['version']} {brand['menuLabel']}".strip()
     status, _ = sh(f"grep -qF '{title}' /iso/EFI/BOOT/grub.cfg && grep -qF 'text = \"{brand['name']}\"' /iso/EFI/BOOT/grub-theme/theme.txt")
     check("the boot menu shows the brand", status == 0, title)
     status, _ = sh("sw=/run/current-system/sw/share; test -s $sw/wallpapers/daw-os.png -a -s $sw/icons/hicolor/256x256/apps/daw-os-logo.png -a -s /etc/plymouth/logo.png")
@@ -463,6 +466,98 @@ def check_programs(sh, check, profile):
               f"{len(there or [])} of {len(profile['plugins'])}")
 
 
+def check_sound(sh, check, profile):
+    """The settings for one sound card and the extra parts, as the running sound server reports them."""
+    audio, card = profile["audio"], profile["soundCard"]
+    if audio["systemCheck"]:
+        status, out = sh("test -w /dev/cpu_dma_latency && rtcqs", 120)
+        check("the system check for sound runs", status == 0 and "Power management can be controlled" in " ".join(out.split()),
+              f"{out.count('OK')} OK, {out.count('WARNING')} warnings")
+    if card["implicitFeedback"]:
+        _, out = sh("sudo modprobe snd_usb_audio; cat /sys/module/snd_usb_audio/parameters/implicit_fb")
+        check("USB sound cards take the clock from their inputs", out.strip().startswith("Y"), out.strip()[:40])
+    if audio["server"] == "jack2":
+        _, out = sh("systemctl show -P ExecStart jack | grep -oE -- '-n[0-9]+'")
+        check("JACK has the chosen number of buffers", f"-n{audio['jackPeriods']}" in out, out.strip())
+        if audio["jackDesktopSound"]:
+            # Plays through ALSA's standard output, and looks whether that reaches JACK.
+            status, out = sh("for i in $(seq 30); do jack_lsp -c system:playback_1 | grep cloop && break; sleep 1; done; jack_lsp -c system:playback_1 | grep -q cloop && timeout 20 aplay -q -d 2 -f cd /dev/zero", 120)
+            check("other programs have sound next to JACK", status == 0, " ".join(out.split())[-200:] or sh("systemctl status --no-pager -n 8 jack-session")[1][-400:])
+        return
+
+    # Everything the sound server knows, one property on each line.
+    def known(kind, name, wanted, seconds=20):
+        """The properties of the first thing whose name fits."""
+        command = (f"for i in $(seq {seconds}); do id=$(pw-cli ls {kind} 2>/dev/null | tr -d '\\t\"' | awk '/^id /{{i=$2+0}} /^ *{wanted} = {name}/{{print i; exit}}');"
+                   " [ -z \"$id\" ] || break; sleep 1; done; [ -n \"$id\" ] && pw-cli info $id | tr -d '\"'")
+        return sh(command, 60)[1]
+
+    def holds(text, wanted):
+        return all(re.search(rf"{re.escape(name)} = {re.escape(value)}\s", text) for name, value in wanted.items())
+
+    part = re.escape(card["match"].removeprefix("alsa_card."))
+    wanted = {name: str(value) for name, value in (
+        ("api.alsa.headroom", card["headroom"]), ("api.alsa.period-size", card["periodSize"]), ("api.alsa.period-num", card["periods"]),
+        ("audio.rate", card["rate"]), ("audio.format", card["format"])) if value}
+    wanted.update({name: "true" for name, on in (("api.alsa.disable-tsched", card["irqMode"]), ("api.alsa.disable-batch", card["disableBatch"])) if on})
+    if card["neverSleep"]:
+        wanted["session.suspend-timeout-seconds"] = "0"
+    if wanted:
+        out = known("Node", f"alsa_output[.].*{part}", "node.name")
+        check("the sound card has the chosen settings", holds(out, wanted), str(wanted) if holds(out, wanted) else " ".join(out.split())[-400:])
+    if card["proAudio"]:
+        out = known("Node", f"alsa_output[.].*{part}.*pro-output", "node.name")
+        check("the sound card shows all its outputs as they are", "device.profile.pro = true" in out or "pro-output" in out, " ".join(re.findall(r"node.name = \S+", out)))
+    if card["name"]:
+        out = known("Device", f"alsa_card[.].*{part}", "device.name")
+        check("the sound card has the chosen name", holds(out, {"device.description": card["name"]}), " ".join(re.findall(r"device.description = .*", out)))
+    for part, name in (("noiseRemoval", "daw_os_noise_removal"), ("virtualCable", "daw_os_cable_input"), ("network", "daw_os_network")):
+        if part in audio["modules"]:
+            out = known("Node", f"{name}$", "node.name")
+            check(f"the sound server has {part}", name in out, " ".join(re.findall(r"(?:media.class|node.description) = .*", out)))
+    if "equalizer" in audio["modules"]:
+        check("the equaliser is installed", sh("command -v easyeffects")[0] == 0)
+    if audio["allowedRates"] != rules.DEFAULTS["audio"]["allowedRates"]:
+        _, out = sh("pw-metadata -n settings 0 | grep allowed-rates")
+        check("the card may switch to the chosen rates", re.findall(r"\d{5,6}", out.split("value:")[-1]) == [str(rate) for rate in audio["allowedRates"]], out.strip()[:200])
+    if audio["resampleQuality"] != 4:
+        _, out = sh("(timeout 8 pw-cat -p --raw --rate 44100 /dev/zero >/dev/null 2>&1 &); sleep 3; pw-dump | grep '\"resample.quality\":' | sort -u")
+        check("sample rates are converted with the chosen quality", re.search(rf":\s*\"?{audio['resampleQuality']}\b", out) is not None, out.strip())
+    if audio["jackByDefault"]:
+        _, out = sh("grep -h ^Exec= /run/current-system/sw/share/applications/*rdour*.desktop")
+        if "ardour" in audio["daws"]:
+            check("music programs start with JACK", "/pw-jack " in out, out.strip()[:200])
+
+
+def check_choices(sh, check, profile):
+    """Settings about starting, disk space and extra ways to get programs."""
+    def has(command):
+        return sh(command)[0] == 0
+    _, out = sh("cat /proc/cmdline; systemctl show -P LoadState plymouth-start.service; cat /proc/sys/kernel/printk")
+    boot = profile["boot"]
+    check("start-up picture and messages", ("loaded" in out.split()) == boot["splash"] and (f"loglevel={7 if boot['messages'] else 4}" in out), " ".join(out.split())[-120:])
+    check("manuals", has("test -e /run/current-system/sw/share/man/man1/ls.1.gz") == profile["iso"]["manuals"])
+    check("rescue tools", has("command -v gparted") == profile["iso"]["rescueTools"])
+    chosen = profile["storage"]["filesystems"]
+    found = {name: has(f"command -v {tool} || sudo sh -c 'command -v {tool}'") for name, tool in (("xfs", "mkfs.xfs"), ("ntfs", "mkfs.ntfs"), ("f2fs", "mkfs.f2fs"))}
+    check("tools for the chosen file systems", all(found[name] for name in found if name in chosen), str(found))
+    zfs = "zfs" in chosen and profile["kernel"] == "default"
+    check("ZFS is there only when it is chosen", has("sudo modinfo zfs >/dev/null 2>&1") == zfs)
+    extras = profile["extras"]
+    check("Flatpak is there only when it is chosen", has("command -v flatpak") == extras["flatpak"])
+    if extras["flatpak"]:
+        status, out = sh("systemctl show -P ActiveState -P SubState daw-os-flathub; flatpak remotes --columns=name")
+        check("Flathub is added, or waits for internet", status == 0 and ("flathub" in out or "activating" in out or "active" in out), " ".join(out.split()))
+    check("AppImage files start only when that is chosen", has("test -e /proc/sys/fs/binfmt_misc/appimage || ls /proc/sys/fs/binfmt_misc | grep -qi appimage") == extras["appimage"])
+    formats = profile["locale"]["formats"]
+    if formats:
+        _, out = sh("cat /etc/locale.conf; LC_ALL= LC_TIME=" + formats + ".UTF-8 locale -k LC_TIME 2>&1 | head -3")
+        check("dates in the chosen format", f"LC_TIME={formats}.UTF-8" in out and "LC_NUMERIC" not in out, " ".join(out.split())[:200])
+    if profile["branding"]["edition"]:
+        _, out = sh("grep ^VARIANT= /etc/os-release")
+        check("the edition is in the system information", profile["branding"]["edition"] in out, out.strip())
+
+
 def check_gnome(sh, check, theme):
     """The themes and extensions that a new user gets (modules/gnome.nix and mac-style.nix)."""
     extensions = ["dash-to-dock@micxgx.gmail.com", "appindicatorsupport@rgcjonas.gmail.com"]
@@ -483,7 +578,7 @@ def check_gnome(sh, check, theme):
     wanted = [name, f"MacTahoe-{mode.lower()}", "MacTahoe-cursors", name]
     check("the MacOSStyle theme is on", re.findall(r"'([^']*)'", out) == wanted, " ".join(out.split()))
     share = "/run/current-system/sw/share"
-    status, _ = sh(f"test -s {share}/themes/{name}/gnome-shell/gnome-shell.css -a -s {share}/themes/{name}/gtk-3.0/gtk.css "
+    status, _ = sh("test -s {share}/themes/{name}/gnome-shell/gnome-shell.css -a -s {share}/themes/{name}/gtk-3.0/gtk.css "
                    f"-a -s {share}/icons/{wanted[1]}/index.theme -a -d {share}/icons/{wanted[2]}/cursors")
     check("its files are on the system", status == 0)
     status, _ = sh("css=$(sed -n 's|.*file://\\([^\"]*\\).*|\\1|p' ~/.config/gtk-4.0/gtk.css); test -s \"$css\"")
@@ -558,16 +653,15 @@ def check_twindesk(sh, check, qmp, out_dir, slow, wanted):
     sh("systemctl --user stop twindesk-test; rm -rf ~/.config/MacShare")
 
 
-DEFAULTS = {
-    "branding": {"name": "DAW-OS", "version": "1.0", "volumeId": "DAWOS", "fileName": "daw-os", "menuLabel": "Live"},
-    "tuning": {"power": "maximum", "dawMode": True},
-    "tray": {"latencyChecker": True},
-    "windows": {"enable": True, "vstBridge": True, "parts": [], "installLive": True},
-    "audio": {"server": "pipewire"},
-    "locale": {"timeZone": "Europe/Amsterdam", "language": "en_US", "keyboard": "us"},
-    "taskbar": {"pinned": ["com.rustyfiles.linux", "firefox", "org.kde.konsole", "systemsettings"]},
-    "theme": {"mode": "dark", "macStyle": "off"},
-}
+def check_custom(sh, check, path):
+    """The person's own NixOS settings. A line "# check: COMMAND" in them is run on the started system."""
+    here = os.path.dirname(os.path.abspath(path)) if path else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+    with open(os.path.join(here, "payload", "custom.nix")) as f:
+        commands = re.findall(r"^\s*# check: (.+)$", f.read(), re.M)
+    check("your own NixOS settings are on the image", sh("test -s /etc/nixdaw/flake/payload/custom.nix")[0] == 0)
+    for command in commands[:20]:
+        status, out = sh(command)
+        check(f"your own check: {command[:60]}", status == 0, " ".join(out.split())[-200:])
 
 
 def load_profile(path=None):
@@ -575,10 +669,7 @@ def load_profile(path=None):
     path = path or os.path.join(here, "..", "profile.json")
     with open(path) as f:
         given = json.load(f)
-    merged = {key: {**value, **given.get(key, {})} for key, value in DEFAULTS.items()}
-    merged["fileManager"] = given.get("fileManager", "rustyfiles")
-    merged["desktop"] = given.get("desktop", "plasma")
-    merged["twinDesk"] = given.get("twinDesk", False)
+    merged = rules.merge(rules.DEFAULTS, given)
     gnome = merged["desktop"] == "gnome"
     # as modules/file-manager.nix does
     if merged["fileManager"] != "rustyfiles":
@@ -593,7 +684,24 @@ def load_profile(path=None):
     if merged["fileManager"] != "rustyfiles":
         twins[FOLDERS["rustyfiles"]] = chosen
     merged["taskbar"] = {"pinned": list(dict.fromkeys(twins.get(pin, pin) for pin in merged["taskbar"]["pinned"]))}
-    return {**merged, "apps": given.get("apps", []), "packages": given.get("packages", []), "plugins": given.get("plugins", [])}
+    return merged
+
+
+def choose_entry(qmp, number, picture, countdown):
+    """Pick an entry of the start menu with the arrow keys. The computer waits until this can press them, or the
+    menu could be gone before the first one. How long the menu takes to appear is not known, so "up" is pressed
+    until it must be there: that changes nothing on the first entry. In the BIOS menu a key does not stop the
+    countdown but starts it again."""
+    qmp.cmd("cont")
+    pause = min(3, countdown * 0.4)
+    for _ in range(round(50 / pause)):
+        qmp.keys("up")
+        time.sleep(pause)
+    for _ in range(number):
+        qmp.keys("down")
+        time.sleep(pause)
+    qmp.screenshot(picture)
+    qmp.keys("ret")
 
 
 def main():
@@ -607,10 +715,17 @@ def main():
     ap.add_argument("--firmware", choices=("uefi", "bios"), default="uefi")
     ap.add_argument("--result", help="write the outcome of every check to this JSON file")
     ap.add_argument("--quick", action="store_true", help="only boot, desktop, sound and no failed services")
+    ap.add_argument("--entry", type=int, default=0, metavar="NUMBER",
+                    help="choose this one of the profile's boot.entries in the start menu, from 1")
     ap.add_argument("--keep", action="store_true", help="leave the VM running and print how to reach it")
     args = ap.parse_args()
 
     profile = load_profile(args.profile)
+    extra = profile["boot"]["entries"]
+    if not 0 <= args.entry <= len(extra):
+        ap.error(f"the profile has {len(extra)} extra entries")
+    entry = extra[args.entry - 1] if args.entry else {}
+    profile["kernel"] = entry.get("kernel", profile["kernel"])
     os.makedirs(args.out, exist_ok=True)
     tmp = tempfile.mkdtemp(prefix="nixdaw-test-")
     nvram = os.path.join(tmp, "vars.fd")
@@ -643,6 +758,8 @@ def main():
             "-drive", f"if=pflash,format=raw,readonly=on,file={args.ovmf}/FV/OVMF_CODE.fd",
             "-drive", f"if=pflash,format=raw,file={nvram}",
         ]
+    if entry:
+        qemu.append("-S")  # choose_entry lets it start
     print("KVM" if kvm else "no KVM: emulating, this is slow", flush=True)
     proc = subprocess.Popen(qemu)
     results = []
@@ -657,8 +774,11 @@ def main():
             if os.path.exists(serial_path) and os.path.exists(qmp_path):
                 break
             time.sleep(0.2)
-        serial = Serial(serial_path, os.path.join(args.out, "serial.log"))
         qmp = Qmp(qmp_path)
+        if entry:
+            choose_entry(qmp, args.entry, os.path.join(args.out, "menu.png"), profile["boot"]["timeout"])
+        # Not before: the BIOS menu also goes to the serial port, and stands still when nobody reads there.
+        serial = Serial(serial_path, os.path.join(args.out, "serial.log"))
 
         serial.read_until(r"nixos@[\w-]+:", 300 * slow)
         check("boots to a login", True, f"{time.time() - started:.0f}s")
@@ -671,7 +791,14 @@ def main():
         check("starts through the chosen firmware", args.firmware in out, out.strip())
 
         status, out = sh("uname -r")
-        check("kernel", status == 0, out.splitlines()[-1] if out else "")
+        check("kernel", status == 0 and ("-zen" in out) == (profile["kernel"] == "zen"), out.splitlines()[-1] if out else "")
+
+        if extra:
+            # Only the system of the first entry holds the others.
+            status, _ = sh("ls -A /run/current-system/specialisation | grep -q .")
+            _, out = sh("cat /proc/cmdline")
+            check(f"the chosen start entry runs: {entry.get('name', 'the first')}",
+                  (status == 0) == (not entry) and set(entry.get("parameters", [])) <= set(out.split()), out.strip()[-200:])
 
         status, out = sh("cat /proc/nixdaw")
         check("example module loaded", status == 0 and "release:" in out, " ".join(out.split()))
@@ -719,7 +846,8 @@ def main():
             # Inside a VM PipeWire raises the quantum to at least 1024 by itself, so check the file.
             status, out = sh("cat /etc/pipewire/pipewire.conf.d/92-nixdaw-latency.conf")
             quantum = profile["audio"].get("quantum", 128)
-            check("latency settings are installed", re.search(rf'default.clock.quantum"?\s*[:=]\s*{quantum}\b', out) is not None, " ".join(out.split()))
+            wanted = {"quantum": quantum, "min-quantum": profile["audio"]["minQuantum"], "max-quantum": profile["audio"]["maxQuantum"]}
+            check("latency settings are installed", all(re.search(rf'default.clock.{name}"?\s*[:=]\s*{value}\b', out) for name, value in wanted.items()), " ".join(out.split()))
         else:
             status, out = sh("systemctl is-active jack; jack_lsp", 120)
             check("the JACK server owns the sound card", status == 0 and "system:playback_1" in out, " ".join(out.split())[:200])
@@ -732,6 +860,10 @@ def main():
             check("Wine version", status == 0, out.strip().splitlines()[-1] if out else "")
 
         check_programs(sh, check, profile)
+        check_sound(sh, check, profile)
+        check_choices(sh, check, profile)
+        if profile["customModule"]:
+            check_custom(sh, check, args.profile)
 
         status, out = sh("ls /etc/nixdaw/apps 2>/dev/null")
         if args.quick:
@@ -812,7 +944,7 @@ def main():
     failed = len(results) - passed
     if args.result:
         with open(args.result, "w") as f:
-            json.dump({"iso": os.path.basename(args.iso), "firmware": args.firmware, "quick": args.quick,
+            json.dump({"iso": os.path.basename(args.iso), "firmware": args.firmware, "quick": args.quick, "entry": entry.get("name"),
                        "kvm": kvm, "passed": passed, "failed": failed, "checks": results}, f, indent=2)
     print(f"{passed} passed, {failed} failed")
     return 0 if results and not failed else 1

@@ -6,6 +6,7 @@ import re
 import shutil
 from pathlib import Path
 
+import custom
 import rules
 
 ENTRY = re.compile(r"[0-9]{8}-[0-9]{6}(-[0-9]+)?")
@@ -29,6 +30,8 @@ def add(project, kind, details, **more):
     for file in FILES:
         if (Path(project) / file).is_file():
             shutil.copy(Path(project) / file, target / file)
+    if custom.path(project).is_file():
+        shutil.copy(custom.path(project), target / custom.NAME)
     entry = {"id": name, "kind": kind, "when": datetime.datetime.now().astimezone().isoformat(timespec="seconds"), **more, "details": details}
     (target / "entry.json").write_text(json.dumps(entry, indent=2, ensure_ascii=False))
     return name
@@ -54,7 +57,7 @@ def entries(project):
 
 
 def restore(project, name):
-    """Bring back profile.json and flake.lock. What they replace goes into the history first."""
+    """Bring back profile.json, flake.lock and custom.nix. What they replace goes into the history first."""
     source = folder(project) / name
     if not ENTRY.fullmatch(name) or not source.is_dir():
         raise rules.Refused({"id": "no such entry"})
@@ -68,6 +71,8 @@ def restore(project, name):
         missing.append("the imported icons")
     missing += [profile["branding"][kind] for kind in ("logo", "wallpaper", "bootImage")
                 if profile.get("branding", {}).get(kind) and not (Path(project) / "branding" / profile["branding"][kind]).is_file()]
+    if profile.get("customModule") and not (source / custom.NAME).is_file():
+        missing.append(custom.NAME)
     if missing:
         raise rules.Refused({"files": "these files are gone, add them again first: " + ", ".join(missing)})
     add(project, "before restore", {})
@@ -76,6 +81,11 @@ def restore(project, name):
             temporary = Path(project) / f".{file}.part"
             shutil.copy(source / file, temporary)
             os.replace(temporary, Path(project) / file)
+    if (source / custom.NAME).is_file():
+        custom.path(project).parent.mkdir(exist_ok=True)
+        shutil.copy(source / custom.NAME, custom.path(project))
+        if profile.get("customModule"):  # it was in use then, so it was allowed
+            custom.allow(project, custom.state(project)["sha256"])
 
 
 def old_isos(project, keep):

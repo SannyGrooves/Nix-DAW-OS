@@ -8,7 +8,7 @@ The image uses the ordinary NixOS kernel plus configuration and one small module
 | Out-of-tree module (`pkgs/kmod-nixdaw`) | your module | seconds to minutes |
 | Config option or patch | the whole kernel and its modules | long |
 
-## The three kernels
+## The four kernels
 
 Set `kernel` in `profile.json`.
 
@@ -16,6 +16,7 @@ Set `kernel` in `profile.json`.
 |---|---|---|
 | `default` | 6.18 LTS (6.18.70 at the time of writing) | Downloaded ready-built. This is the tested one |
 | `latest` | 7.3 | Downloaded ready-built. System definition checked, not booted |
+| `zen` | 7.3, with the changes of the Zen project | Downloaded ready-built. No ZFS |
 | `realtime` | 6.18 + `PREEMPT_RT` | Compiled on your machine. Config generated, **not compiled or booted** |
 
 NixOS 26.11 no longer ships ready-made realtime kernels, so `realtime` builds one. Two limits found while preparing it:

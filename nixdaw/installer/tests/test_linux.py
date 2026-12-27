@@ -59,6 +59,9 @@ class Installer(unittest.TestCase):
         (self.target / "profile.json").write_text(json.dumps(profile))
         (self.target / "payload/synth.exe").write_bytes(b"MZ\r\n")
         (self.target / "branding/logo.png").write_bytes(b"png")
+        (self.target / "payload/custom.nix").write_text("{ mine = 1; }\n")
+        (self.target / "profiles").mkdir()
+        (self.target / "profiles/Studio 2.json").write_text("{}")
         (self.target / ".studio/history/one").mkdir(parents=True)
         (self.target / "modules/gone.nix").write_text("{ }")
         (self.target / "modules/audio.nix").write_text("edited by hand")
@@ -67,6 +70,11 @@ class Installer(unittest.TestCase):
         self.assertEqual(json.loads((self.target / "profile.json").read_text())["audio"]["quantum"], 512)
         self.assertEqual((self.target / "payload/synth.exe").read_bytes(), b"MZ\r\n")
         self.assertTrue((self.target / "branding/logo.png").exists() and (self.target / ".studio/history/one").exists())
+        self.assertEqual((self.target / "payload/custom.nix").read_text(), "{ mine = 1; }\n")
+        self.assertEqual([p.name for p in (self.target / "profiles").iterdir()], ["Studio 2.json"])
+        # Profiles must not come on the ISO, so git, and with it Nix, must not see them.
+        tracked = subprocess.run(["git", "-C", str(self.target), "ls-files"], capture_output=True, text=True).stdout
+        self.assertNotIn("Studio 2", tracked)
         self.assertFalse((self.target / "modules/gone.nix").exists())
         self.assertEqual((self.target / "VERSION").read_text(), "9.9.9\n")
         old = subprocess.run(["git", "-C", str(self.target), "show", "HEAD~1:modules/audio.nix"], capture_output=True, text=True).stdout
@@ -208,11 +216,16 @@ class Installer(unittest.TestCase):
         profile["theme"]["macStyle"] = "tahoe"
         (self.target / "profile.json").write_text(json.dumps(profile))
         self.install()  # an update makes a copy; so does every Save in the builder
+        copies = self.home / ".local/share/iso-daw-builder/settings"
+        (copies / "custom.nix").write_text("{ }")
+        (copies / "profiles").mkdir()
+        (copies / "profiles/Studio.json").write_text("{}")
         shutil.rmtree(self.target)
         self.target.mkdir()
         (self.target / "result-iso").symlink_to("/nonexistent")
         self.assertIn("copy of your settings is used", self.install())
         self.assertEqual(json.loads((self.target / "profile.json").read_text())["theme"]["macStyle"], "tahoe")
+        self.assertTrue((self.target / "payload/custom.nix").exists() and (self.target / "profiles/Studio.json").exists())
         # Nobody to answer the question: the standard settings.
         shutil.rmtree(self.target)
         self.run_script(self.source / "installer/linux/install.sh")
@@ -232,9 +245,12 @@ class Installer(unittest.TestCase):
 
     def test_uninstall_keeps_the_settings_unless_asked(self):
         self.install()
+        (self.target / "profiles").mkdir()
+        (self.target / "profiles/Studio.json").write_text("{}")
         done = self.run_script(self.target / "installer/linux/uninstall.sh", "--yes")
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertFalse(self.target.exists())
+        self.assertTrue((self.home / "iso-daw-builder-settings/profiles/Studio.json").exists())
         self.assertTrue((self.home / "iso-daw-builder-settings/profile.json").exists())
         self.install()
         self.run_script(self.target / "installer/linux/uninstall.sh", "--yes", "--everything")

@@ -1,10 +1,10 @@
 # Low-latency tuning. docs/08-performance.md gives the reason for every setting.
-{ lib, pkgs, profile, ... }:
+{ config, lib, pkgs, profile, ... }:
 let
   tuning = pkgs.callPackage ../pkgs/nixdaw-tuning { };
   inherit (profile.tuning) dawMode tickless extraDaws idlePolling;
   maximum = profile.tuning.power == "maximum";
-  realtime = profile.kernel == "realtime";
+  realtime = config.daw.kernel == "realtime";
 
   latencyChecker = pkgs.makeDesktopItem {
     name = "nixdaw-latency-checker";

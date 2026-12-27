@@ -87,10 +87,7 @@ in
 
     # The start-up screen with your logo, as on the live image.
     boot.plymouth.enable = true;
-    boot.kernelParams = [
-      "quiet"
-      "splash"
-    ];
+    boot.kernelParams = lib.optional (!profile.boot.messages) "quiet" ++ lib.optional profile.boot.splash "splash";
 
     # Upkeep. Everything here runs at low priority and at most once a week.
     nix.gc = {

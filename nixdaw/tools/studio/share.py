@@ -1,5 +1,7 @@
 """Export and import the person's own settings as one zip: profile.json, branding/ and payload/.
 
+A custom.nix from a zip is never switched on here: see custom.py.
+
 The installers of plug-ins (payload/plugins/) are not in it."""
 import hashlib
 import io
@@ -8,12 +10,14 @@ import re
 import zipfile
 from pathlib import Path
 
+import custom
 import icons
 import rules
 
 ICONS = "payload/icons/icons.zip"
+OWN = "payload/" + custom.NAME
 LIMIT = 2 * 1024 ** 3  # unpacked
-MEMBER = re.compile(r"profile\.json|branding/(logo\.(png|svg)|(wallpaper|bootImage)\.(png|jpg))|payload/icons/icons\.zip|payload/" + rules.APP_FILE)
+MEMBER = re.compile(r"profile\.json|branding/(logo\.(png|svg)|(wallpaper|bootImage)\.(png|jpg))|payload/icons/icons\.zip|payload/custom\.nix|payload/" + rules.APP_FILE)
 
 
 def pack(project, out):
@@ -23,6 +27,8 @@ def pack(project, out):
     wanted += ["payload/" + app["file"] for app in profile.get("apps", [])]
     if profile.get("icons", {}).get("set") == "import":
         wanted.append(ICONS)
+    if profile.get("customModule"):
+        wanted.append(OWN)
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
         # Plug-in installers stay out: gigabytes, and mostly not yours to pass on.
         profile.pop("plugins", None)
@@ -66,9 +72,17 @@ def unpack(project, source, sniff):
         needed |= {"branding/" + profile["branding"][k] for k in ("logo", "wallpaper", "bootImage") if profile.get("branding", {}).get(k)}
         if profile.get("icons", {}).get("set") == "import":
             needed.add(ICONS)
+        if profile.get("customModule"):
+            needed.add(OWN)
         if needed - set(names):
             raise rules.Refused({"file": "a file the settings need is missing: " + sorted(needed - set(names))[0]})
+        own = None
         for name in needed:
+            if name == OWN:
+                if archive.getinfo(name).file_size > custom.LIMIT:
+                    raise rules.Refused({"file": "its custom.nix is larger than 200 kB"})
+                own = custom.checked(archive.read(name))
+                continue
             with archive.open(name) as member:
                 start = member.read(4096)
             if name == ICONS:
@@ -83,7 +97,13 @@ def unpack(project, source, sniff):
                 raise rules.Refused({"file": f"{name} is not a Windows program"})
             if name.startswith("branding/") and sniff(start) != name.rsplit(".", 1)[1]:
                 raise rules.Refused({"file": f"{name} is not that kind of picture"})
-        for name in sorted(needed):
+        if own is not None:
+            # Anyone can have written it, and it can do anything on DAW-OS.
+            custom.mark(project, own)
+            custom.path(project).parent.mkdir(parents=True, exist_ok=True)
+            custom.path(project).write_text(own, encoding="utf-8")
+            profile["customModule"] = ""
+        for name in sorted(needed - {OWN}):
             target = project / name
             target.parent.mkdir(parents=True, exist_ok=True)
             temporary = target.with_name(f".{target.name}.part")

@@ -104,12 +104,15 @@ def make():
     run(["wipefs", "--all", "--quiet", part])
     run(["mkfs.ext4", "-q", "-L", LABEL, part])
     run(["udevadm", "settle"])
-    with tempfile.TemporaryDirectory() as folder:
+    with tempfile.TemporaryDirectory() as folder, tempfile.TemporaryDirectory() as home:
         run(["mount", "-t", "ext4", part, folder])
         try:
-            run(["cp", "--archive", "/home/.", folder])
+            # Without what is mounted inside it: the file manager has a folder there that even root cannot read.
+            run(["mount", "--bind", "/home", home])
+            run(["cp", "--archive", f"{home}/.", folder])
             run(["sync"])
         finally:
+            subprocess.run(["umount", "--quiet", home])
             subprocess.run(["umount", folder])
     print("\nDone. Restart now: what you save after this, and before the restart, is not kept.")
 

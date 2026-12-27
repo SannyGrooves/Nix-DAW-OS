@@ -9,6 +9,7 @@ let
   inherit (config.daw) user;
   inherit (config.daw.image) kind;
   virtualbox = kind == "virtualbox";
+  larger = image: lib.overrideDerivation image (old: { postVM = "truncate -s 64G $diskImage\n" + old.postVM; });
   done = "/var/lib/daw-os/first-start-done";
 
   # The same settings, with what this kind of disk needs. ../flake.nix makes `profile` in the same way.
@@ -36,19 +37,23 @@ in
   };
 
   config = {
-    image.modules = lib.mapAttrs (_: more: {
+    # NixOS needs hours to fill a large disk, so the disk is made small and gets its size at the end.
+    # The first start uses all of it, and the file grows only with what is in it.
+    image.modules = lib.mapAttrs (name: more: {
       imports = [ more ];
-      image.baseName = lib.mkForce "${profile.branding.fileName}-${profile.branding.version}-${kind}";
+      daw.image.kind = name;
+      image.baseName = lib.mkForce "${profile.branding.fileName}-${profile.branding.version}-${name}";
     }) {
       raw-efi = { };
-      hyperv = {
-        daw.image.kind = "hyperv";
-        virtualisation.diskSize = 64 * 1024; # the file grows with what is in it
+      hyperv = { config, ... }: {
+        virtualisation.diskSize = "auto";
+        system.build.image = lib.mkForce (larger config.system.build.hypervImage);
       };
-      virtualbox = {
-        daw.image.kind = "virtualbox";
-        virtualisation.diskSize = 64 * 1024;
+      virtualbox = { config, ... }: {
+        virtualisation.diskSize = "auto";
+        system.build.image = larger config.system.build.virtualBoxOVA;
         virtualbox = {
+          baseImageFreeSpace = 2048;
           vmName = profile.branding.name;
           memorySize = 4096;
           params = {

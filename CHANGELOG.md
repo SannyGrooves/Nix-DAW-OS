@@ -36,6 +36,9 @@ Not released yet. The first version that is meant for other people.
 - More entries in the start menu of the ISO: the same system with another kernel, with safe graphics, or completely in memory. The full start test starts each of them (builder 1.10.0).
 - More choices for Windows programs and the desktop (builder 1.12.0): larger Windows programs on sharp screens, a newer Wine, Bottles, Lutris or Heroic; leaving out programs of the desktop, night light, window buttons and screen size; what opens a file; Firefox with your start page and language; printers; openings in the firewall; more languages and fonts, special keys, and typing Chinese, Japanese and Korean.
 - XFCE is a third desktop: small and quick, for older computers. It has the same taskbar, Start menu, keys, icons and colours as far as it can, with Thunar as its file manager (builder 1.12.1).
+- The builder page in Dutch (builder 1.18.0). It follows the language of your browser; the choice is at the top of the page. Logs and the descriptions of packages stay English.
+- Wine for Ableton Live 11 and 12, and Wine for Cubase 14 to 16, as choices on the page "Windows programs" (builder 1.18.0). They are compiled during the first build. The music programs themselves were not tried with them.
+- A list of what is not possible or not compatible, with what would fix it: `todo/incompatible-need-fix.md`.
 - A stick that keeps your files between starts, your own files on the stick, and an ISO without parts for virtual machines (builder 1.17.0).
 - DAW-OS without an installation (builder 1.17.0): a ready-made disk for a USB stick or SSD, Hyper-V or VirtualBox. The first start asks for a password.
 - Beside each exported ISO is a list of all software in it, in the standard format CycloneDX (builder 1.17.0).

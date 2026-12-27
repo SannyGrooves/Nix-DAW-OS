@@ -282,6 +282,10 @@ images() { # name, changes to profile.json as Python
   local kind
   for kind in raw-efi hyperv virtualbox; do
     "${nix[@]}" eval --raw "path:$work/$1#packages.x86_64-linux.image-$kind.drvPath" >/dev/null 2>"$work/log" || { echo "FAILED  $1 $kind"; tail -20 "$work/log"; return 1; }
+    local mounts want="/ /boot"
+    [ "$kind" != virtualbox ] || want="/"
+    mounts=$("${nix[@]}" eval --raw "path:$work/$1#nixosConfigurations.image.config.system.build.images.$kind.passthru.config.fileSystems" --apply 'f: toString (builtins.attrNames f)' 2>/dev/null)
+    [ "$mounts" = "$want" ] || { echo "FAILED  $1 $kind: $mounts"; return 1; }
     echo "ok      $1 $kind"
   done
 }

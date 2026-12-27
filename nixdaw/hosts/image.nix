@@ -65,7 +65,8 @@ in
       };
     };
 
-    fileSystems = {
+    # Instead of those of ./installed.nix: with BIOS there is no /boot, and waiting for one stops the start.
+    fileSystems = lib.mkForce ({
       "/" = {
         device = "/dev/disk/by-label/nixos";
         fsType = "ext4";
@@ -77,7 +78,7 @@ in
         device = "/dev/disk/by-label/ESP";
         fsType = "vfat";
       };
-    };
+    });
     boot.growPartition = true; # to the size of the stick or disk
 
     # A stick goes from one computer to the next: it starts on all of them, and leaves no entry behind.

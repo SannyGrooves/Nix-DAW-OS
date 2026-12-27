@@ -41,7 +41,7 @@ Not released yet. The first version that is meant for other people.
 - Wine for Ableton Live 11 and 12, and Wine for Cubase 14 to 16, as choices on the page "Windows programs" (builder 1.18.0). They are compiled during the first build. The music programs themselves were not tried with them.
 - A list of what is not possible or not compatible, with what would fix it: `todo/incompatible-need-fix.md`.
 - A stick that keeps your files between starts, your own files on the stick, and an ISO without parts for virtual machines (builder 1.17.0).
-- DAW-OS without an installation (builder 1.17.0): a ready-made disk for a USB stick or SSD, Hyper-V or VirtualBox. The first start asks for a password.
+- DAW-OS without an installation (builder 1.17.0): a ready-made disk for a USB stick or SSD, Hyper-V or VirtualBox. The first start asks for a password. The disk for VirtualBox starts since builder 1.18.1.
 - Beside each exported ISO is a list of all software in it, in the standard format CycloneDX (builder 1.17.0).
 - Recipes on the page Expert (builder 1.16.0): 35 ready-made pieces for your own NixOS settings, with a search field and what can go wrong with each.
 - Installing next to Windows, in the free space of the disk (builder 1.15.0). What was on the disk stays and is compared afterwards, and Windows is in the start menu. Tried in an emulator only.

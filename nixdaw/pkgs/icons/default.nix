@@ -7,6 +7,7 @@
   gtk3,
   unzip,
   zip ? null,
+  xfce ? false,
 }:
 runCommand "daw-os-icons"
   {
@@ -34,7 +35,18 @@ runCommand "daw-os-icons"
     utilities-system-monitor org.gnome.SystemMonitor
     accessories-calculator org.gnome.Calculator
     accessories-text-editor org.gnome.TextEditor
-    accessories-character-map org.gnome.Characters
+    accessories-character-map org.gnome.Characters${
+      # Only there: another list makes another image, for the other desktops too.
+      lib.optionalString xfce (
+        lib.concatMapStrings (line: "\n${line}") [
+          "system-file-manager org.xfce.thunar"
+          "utilities-terminal org.xfce.terminal"
+          "preferences-system org.xfce.settings.manager"
+          "utilities-system-monitor org.xfce.taskmanager"
+          "accessories-text-editor org.xfce.mousepad"
+        ]
+      )
+    }
     LIST
     done
     for theme in *; do

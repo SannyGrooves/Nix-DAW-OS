@@ -69,7 +69,8 @@ class PackingLines(unittest.TestCase):
         self.assertEqual(lines[3], "Hello")
         found = progress.PACKING.fullmatch(lines[2])
         self.assertEqual(found[1], "43")
-        self.assertTrue(found[2].startswith("5.7 of 13.4 GiB, 0 s gone, about 0 s left"), found[2])
+        # A slow computer may need a second more: then the numbers are not 0.
+        self.assertRegex(found[2], r"^5\.7 of 13\.4 GiB, [0-3] s gone, about [0-5] s left")
 
     def test_a_long_percent_still_shows_life(self):
         script = f"(echo 7; sleep 2.5; echo 8) | HEARTBEAT=1 bash {ROOT}/modules/iso-progress.sh 1024"

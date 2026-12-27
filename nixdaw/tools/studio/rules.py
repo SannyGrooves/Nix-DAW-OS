@@ -4,6 +4,10 @@ import re
 from pathlib import Path
 
 LOOKS = json.loads((Path(__file__).resolve().parents[2] / "lib" / "looks.json").read_text())
+DESKTOP_PROGRAMS = json.loads((Path(__file__).resolve().parents[2] / "lib" / "desktop-programs.json").read_text())
+# The file managers to choose from, with the names of their .desktop files
+FOLDERS = {"rustyfiles": "com.rustyfiles.linux", "dolphin": "org.kde.dolphin", "nautilus": "org.gnome.Nautilus", "thunar": "thunar"}
+DRIVERS = json.loads((Path(__file__).resolve().parents[2] / "lib" / "drivers.json").read_text())
 BUNDLES = json.loads((Path(__file__).resolve().parents[2] / "lib" / "bundles.json").read_text())
 
 BRANDING = {
@@ -27,6 +31,12 @@ DEFAULTS = {
     "boot": {"timeout": 10, "memtest": True, "splash": True, "splashTheme": "bgrt", "messages": False, "entries": [], "textMenu": False},
     "desktop": "plasma",  # a settings file without a desktop is from before there was a choice
     "fileManager": "rustyfiles",
+    "desktopRemove": [],
+    "desktopSettings": {"nightLight": False, "windowButtons": "standard", "screenScale": 0},
+    "defaultApps": {"audio": "", "midi": "", "video": "", "web": ""},
+    "fonts": {"extra": []},
+    "browser": {"homepage": "", "languages": [], "noTelemetry": False},
+    "network": {"openPorts": []},
     "twinDesk": False,
     "theme": {
         "macStyle": "off", "mode": "dark", "accent": "#0078D4", "colors": [], "font": "Inter", "fontSize": 10, "mono": "Cascadia Code", "monoSize": 10,
@@ -34,7 +44,7 @@ DEFAULTS = {
         "panelPosition": "bottom", "panelSize": "normal", "panelFloating": False, "panelCentred": True, "panelOpacity": "adaptive", "glassEffect": "off", "glassOptics": None, "glassBlur": None,
     },
     "icons": {"set": "daw-os-glass", "theme": "", "sha256": ""},
-    "locale": {"timeZone": "Europe/Amsterdam", "language": "en_US", "formats": "", "keyboard": "us"},
+    "locale": {"timeZone": "Europe/Amsterdam", "language": "en_US", "formats": "", "keyboard": "us", "more": [], "keyboardOptions": [], "inputMethod": []},
     "taskbar": {"pinned": ["com.rustyfiles.linux", "firefox", "org.kde.konsole", "systemsettings"]},
     "audio": {
         "server": "pipewire", "jackDevice": "hw:0", "rate": 48000, "quantum": 128, "minQuantum": 32, "maxQuantum": 2048,
@@ -46,17 +56,20 @@ DEFAULTS = {
         "match": "", "name": "", "headroom": 0, "periodSize": 0, "periods": 0, "neverSleep": False, "proAudio": False, "irqMode": False,
         "disableBatch": False, "rate": 0, "format": "", "implicitFeedback": False,
     },
-    "tuning": {"power": "maximum", "idlePolling": False, "dawMode": True, "tickless": False, "extraDaws": []},
+    "tuning": {"power": "maximum", "idlePolling": False, "dawMode": True, "tickless": False, "extraDaws": [], "smt": True, "laptop": False, "wifiAwake": False},
+    "hardware": {"graphics": "auto", "mesa": [], "videoAcceleration": False, "bluetooth": True, "devices": [], "extraDrivers": []},
+    "kernelSettings": {"blockModules": []},
+    "memory": {"zram": False},
     "tray": {"latencyChecker": True},
-    "windows": {"enable": True, "vstBridge": True, "parts": [], "installLive": True},
+    "windows": {"enable": True, "vstBridge": True, "parts": [], "scale": 100, "wine": "stable", "asio": True, "manager": "", "installLive": True},
     "branding": BRANDING,
     "packages": [],
     "unfree": False,
     "apps": [],
     "plugins": [],
     "iso": {"compression": "release", "manuals": True, "rescueTools": True},
-    "storage": {"filesystems": ["cifs", "f2fs", "ntfs", "xfs", "zfs"]},
-    "extras": {"flatpak": False, "appimage": False},
+    "storage": {"filesystems": ["cifs", "f2fs", "ntfs", "xfs", "zfs"], "scheduler": "auto"},
+    "extras": {"printing": False, "flatpak": False, "appimage": False},
     "customModule": "",
 }
 
@@ -105,6 +118,7 @@ def names(pattern, message, most=200):
 
 PACKAGE = r"[A-Za-z0-9_][A-Za-z0-9_+.-]{0,79}"
 KERNELS = ("default", "latest", "zen", "realtime")
+GRAPHICS = ("auto", "nvidia", "nvidia-580", "nvidia-470")
 
 
 def entries(value):
@@ -112,20 +126,37 @@ def entries(value):
     if not isinstance(value, list) or len(value) > 6:
         return "at most 6 entries"
     for entry in value:
-        if not isinstance(entry, dict) or set(entry) - {"name", "kernel", "parameters"}:
-            return "each entry has a name, and a kernel or parameters"
+        if not isinstance(entry, dict) or set(entry) - {"name", "kernel", "graphics", "parameters"}:
+            return "each entry has a name, and a kernel, graphics or parameters"
         name, words = entry.get("name"), entry.get("parameters", [])
         if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 ._-]{0,31}", name):
             return "each entry needs a name, of letters, digits, space . _ - only, at most 32"
         if entry.get("kernel", "default") not in KERNELS:
             return f"{name}: no such kernel"
+        if entry.get("graphics", "auto") not in GRAPHICS:
+            return f"{name}: no such graphics driver"
         if not isinstance(words, list) or len(words) > 10 or not all(isinstance(w, str) and re.fullmatch(r"[A-Za-z0-9._,:=-]{1,100}", w) for w in words):
             return f"{name}: at most 10 parameters, of letters, digits and . _ , : = -"
-        if "kernel" not in entry and not words:
-            return f"{name}: choose a kernel, or give a parameter"
+        if "kernel" not in entry and "graphics" not in entry and not words:
+            return f"{name}: choose a kernel or graphics driver, or give a parameter"
     if len({entry["name"].lower() for entry in value}) != len(value):
         return "two entries have the same name"
     return None
+
+
+def menu(profile):
+    """The entries after the first one in the start menu of the ISO, with the one hosts/iso.nix adds next to NVIDIA's driver."""
+    listed = profile["boot"]["entries"]
+    if profile["hardware"]["graphics"] == "auto" or any("nomodeset" in entry.get("parameters", []) for entry in listed):
+        return listed
+    return [*listed, {"name": "Safe graphics", "parameters": ["nomodeset", "vga=792"]}]
+
+
+def nvidia(profile, entry=None):
+    """Does this entry of the start menu use NVIDIA's own driver? Without an entry: the first one."""
+    entry = entry or {}
+    usual = "auto" if "nomodeset" in entry.get("parameters", []) else profile["hardware"]["graphics"]
+    return entry.get("graphics", usual) != "auto"
 
 
 APP_NAME = r"[A-Za-z0-9][A-Za-z0-9 ._+-]{0,47}"
@@ -191,6 +222,21 @@ def colors(value):
     return None
 
 
+def ports(value):
+    """Openings in the firewall."""
+    if not isinstance(value, list) or len(value) > 40:
+        return "at most 40 openings"
+    for item in value:
+        found = re.fullmatch(r"(tcp|udp):([1-9][0-9]{0,4})(?:-([1-9][0-9]{0,4}))?", item) if isinstance(item, str) else None
+        if not found or not int(found[2]) <= int(found[3] or found[2]) <= 65535:
+            return f"such as udp:9000 or tcp:8000-8010, up to 65535, not: {item}"
+    return "the same opening is in the list twice" if len(set(value)) != len(value) else None
+
+
+KEYS = ("caps:escape", "caps:ctrl_modifier", "caps:none", "ctrl:swapcaps", "compose:ralt", "compose:rctrl", "compose:menu", "lv3:ralt_switch",
+        "altwin:swap_alt_win", "numpad:mac")
+FIREFOX = ("cs", "da", "de", "el", "es-ES", "fi", "fr", "hu", "it", "ja", "ko", "nb-NO", "nl", "pl", "pt-BR", "pt-PT", "ro", "ru", "sv-SE", "tr", "uk",
+           "zh-CN", "zh-TW")
 RATES = (44100, 48000, 88200, 96000, 176400, 192000)
 
 RULES = {
@@ -230,8 +276,21 @@ RULES = {
     "locale.language": text(r"[a-z]{2,3}_[A-Z]{2}", "a code such as en_US or nl_NL"),
     "locale.formats": text(r"([a-z]{2,3}_[A-Z]{2})?", "empty, or a code such as nl_NL"),
     "locale.keyboard": text(r"[a-z]{2,8}(:[a-z0-9_-]{1,24})?", "a layout such as us, de or us:intl"),
-    "desktop": one_of("gnome", "plasma"),
-    "fileManager": one_of("rustyfiles", "dolphin", "nautilus"),
+    "locale.more": names(r"[a-z]{2,3}_[A-Z]{2}", "a code such as de_DE, not", 40),
+    "locale.keyboardOptions": some_of(*KEYS),
+    "locale.inputMethod": some_of("chinese", "japanese", "korean"),
+    "desktopRemove": some_of(*(name for programs in DESKTOP_PROGRAMS.values() for name in programs)),
+    "desktopSettings.nightLight": switch,
+    "desktopSettings.windowButtons": one_of("standard", "left", "close"),
+    "desktopSettings.screenScale": one_of(0, 100, 200),
+    **{f"defaultApps.{kind}": text(rf"({PACKAGE})?", "the name of a program's .desktop file, such as firefox") for kind in ("audio", "midi", "video", "web")},
+    "fonts.extra": some_of("cjk", "world"),
+    "browser.homepage": text(r"(https?://[A-Za-z0-9._~:/?#&=%+-]{1,200})?", "empty, or an address that starts with https://"),
+    "browser.languages": some_of(*FIREFOX),
+    "browser.noTelemetry": switch,
+    "network.openPorts": ports,
+    "desktop": one_of("gnome", "plasma", "xfce"),
+    "fileManager": one_of(*FOLDERS),
     "twinDesk": switch,
     "taskbar.pinned": names(PACKAGE, "not a program name", 12),
     "audio.server": one_of("pipewire", "jack2"),
@@ -266,10 +325,25 @@ RULES = {
     "tuning.dawMode": switch,
     "tuning.tickless": switch,
     "tuning.extraDaws": names(r"[A-Za-z0-9._-]{1,64}", "not a program name"),
+    "tuning.smt": switch,
+    "tuning.laptop": switch,
+    "tuning.wifiAwake": switch,
+    "hardware.graphics": one_of(*GRAPHICS),
+    "hardware.mesa": some_of("opencl", "tools"),
+    "hardware.videoAcceleration": switch,
+    "hardware.bluetooth": switch,
+    "hardware.devices": some_of("streamdeck", "tablet"),
+    "hardware.extraDrivers": some_of(*DRIVERS),
+    "kernelSettings.blockModules": names(r"[A-Za-z0-9_-]{1,56}", "not the name of a driver", 40),
+    "memory.zram": switch,
     "tray.latencyChecker": switch,
     "windows.enable": switch,
     "windows.vstBridge": switch,
     "windows.parts": some_of(*PARTS),
+    "windows.scale": one_of(100, 125, 150, 175, 200),
+    "windows.wine": one_of("stable", "staging"),
+    "windows.asio": switch,
+    "windows.manager": one_of("", "bottles", "lutris", "heroic"),
     "windows.installLive": switch,
     "branding.name": text(r"[A-Za-z0-9][A-Za-z0-9 ._-]{0,31}", "letters, digits, space . _ - only, at most 32"),
     "branding.version": text(r"[A-Za-z0-9._-]{1,16}", "letters, digits . _ - only, at most 16"),
@@ -290,6 +364,8 @@ RULES = {
     "iso.manuals": switch,
     "iso.rescueTools": switch,
     "storage.filesystems": some_of("cifs", "exfat", "f2fs", "ntfs", "xfs", "zfs"),
+    "storage.scheduler": one_of("auto", "bfq"),
+    "extras.printing": switch,
     "extras.flatpak": switch,
     "extras.appimage": switch,
     "customModule": one_of("", "custom.nix"),
@@ -336,6 +412,11 @@ def validate(profile):
     card = profile.get("soundCard", {})
     if not errors and card.get("name") and not card.get("match"):
         errors["soundCard.match"] = "say which card gets that name, or every card gets it"
+    if not errors and not profile.get("unfree") and (nvidia(merge(DEFAULTS, profile)) or any(e.get("graphics", "auto") != "auto" for e in profile.get("boot", {}).get("entries", []))):
+        errors["unfree"] = "NVIDIA's driver is proprietary. Allow proprietary programs, or choose the standard graphics driver"
+    tuning = profile.get("tuning", {})
+    if not errors and tuning.get("laptop") and (tuning.get("power", "maximum") != "automatic" or tuning.get("idlePolling")):
+        errors["tuning.laptop"] = "this saves power, and maximum performance or no processor sleep does not. Choose one"
     icons = profile.get("icons", {})
     if not errors and icons.get("set") == "import" and not (icons.get("theme") and icons.get("sha256")):
         errors["icons.set"] = "import a zip with icons first"
@@ -346,12 +427,11 @@ def complete(profile):
     done = merge(DEFAULTS, profile)
     # The pinned file manager is the chosen one: settings from before RustyFiles still pin Dolphin.
     # modules/file-manager.nix does the same for the ISO.
-    names = {"rustyfiles": "com.rustyfiles.linux", "dolphin": "org.kde.dolphin", "nautilus": "org.gnome.Nautilus"}
     pins = done["taskbar"]["pinned"]
-    if done["fileManager"] == "nautilus" and done["desktop"] == "plasma":
-        done["fileManager"] = "dolphin"  # GNOME's Files is not on Plasma
-    chosen = names.get(str(done["fileManager"]))
+    if done["fileManager"] in ("nautilus", "thunar"):  # these two work on their own desktop only
+        done["fileManager"] = {"gnome": "nautilus", "plasma": "dolphin", "xfce": "thunar"}.get(done["desktop"], done["fileManager"])
+    chosen = FOLDERS.get(str(done["fileManager"]))
     if chosen and chosen not in pins:
-        named = [chosen if pin in names.values() else pin for pin in pins]
+        named = [chosen if pin in FOLDERS.values() else pin for pin in pins]
         done["taskbar"] = {**done["taskbar"], "pinned": list(dict.fromkeys(named))}
     return done

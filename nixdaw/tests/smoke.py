@@ -194,7 +194,7 @@ def check_tuning(sh, check, profile):
 
     # The ASIO test program stands in for FL Studio, under its file name, through Wine.
     status, _ = sh("test -e /etc/nixdaw-test/asio-probe.exe")
-    if status != 0 or sh("command -v nixdaw-wine")[0] != 0:
+    if status != 0 or not profile["windows"]["enable"] or not profile["windows"]["asio"]:
         return
     # The first Wine program creates the Wine folder, which takes minutes without KVM.
     # Do that first, so the waits below are only for the test program.
@@ -229,7 +229,7 @@ def check_tuning(sh, check, profile):
 LAUNCH = "systemd-run --user --collect --property=ExitType=cgroup"
 
 
-def check_latency_checker(sh, check, qmp, out_dir, slow, gnome):
+def check_latency_checker(sh, check, qmp, out_dir, slow, desktop):
     """DPC counts per thread, the audio buffer and the menu entry (pkgs/nixdaw-tuning)."""
     # Something must be playing, so that there is a stream and a buffer to report.
     sh("systemd-run --user --collect --unit=fake-play pw-cat --playback --raw --format s16 --rate 48000 --channels 2 /dev/zero", 60)
@@ -256,7 +256,7 @@ def check_latency_checker(sh, check, qmp, out_dir, slow, gnome):
     check("no tracing buffer is left behind", status == 0 and "nixdaw" not in out, out.strip())
 
     # The menu entry, started the way the menu starts it.
-    launch = "gio launch" if gnome else "kioclient exec"
+    launch = "kioclient exec" if desktop == "plasma" else "gio launch"
     sh(f"rm -rf ~/latency-reports; {LAUNCH} {launch} "
        "/run/current-system/sw/share/applications/nixdaw-latency-checker.desktop", 60)
     status, out = sh("for i in $(seq 1 150); do ls ~/latency-reports/*.html 2>/dev/null && break; sleep 4; done; "
@@ -324,7 +324,7 @@ def check_latency_tray(sh, check, qmp, out_dir, slow, wanted):
     qmp.screenshot(os.path.join(out_dir, "tray.png"))
 
 
-def check_branding(sh, check, brand, gnome):
+def check_branding(sh, check, brand, desktop):
     """The name and pictures from profile.json (modules/branding.nix)."""
     _, out = sh('. /etc/os-release; echo "$NAME|$ID|$LOGO"; hostname')
     check("the system carries the brand name", out.startswith(f"{brand['name']}|{brand['fileName'].lower()}|daw-os-logo"), " ".join(out.split()))
@@ -335,13 +335,12 @@ def check_branding(sh, check, brand, gnome):
     check("the boot menu shows the brand", status == 0, title)
     status, _ = sh("sw=/run/current-system/sw/share; test -s $sw/wallpapers/daw-os.png -a -s $sw/icons/hicolor/256x256/apps/daw-os-logo.png -a -s /etc/plymouth/logo.png")
     check("wallpaper, Start icon and splash logo are installed", status == 0)
-    if not gnome:  # GNOME's About page reads os-release
+    if desktop == "plasma":  # GNOME's About page reads os-release, and XFCE's is about XFCE only
         status, _ = sh(f"grep -qxF 'Name={brand['name']}' /etc/xdg/kcm-about-distrorc")
         check("the About page is branded", status == 0)
 
 
-# fileManager: its .desktop entry
-FOLDERS = {"rustyfiles": "com.rustyfiles.linux", "dolphin": "org.kde.dolphin", "nautilus": "org.gnome.Nautilus"}
+FOLDERS = rules.FOLDERS  # fileManager: its .desktop entry
 
 
 def changed(before, after):
@@ -350,11 +349,19 @@ def changed(before, after):
     return sum(before[i:i + 3] != after[i:i + 3] for i in dots) / max(1, len(dots))
 
 
+def opened(process):
+    """A command that finds a program that is open. Thunar always runs, so there only a window counts."""
+    if process == "thunar":
+        return ("for w in $(DISPLAY=:0 xprop -root _NET_CLIENT_LIST | grep -o '0x[0-9a-f]*'); do DISPLAY=:0 xprop -id $w WM_CLASS 2>/dev/null; done"
+                " | grep -i thunar")
+    return f"pgrep -af {process} | grep -v -e file-manager-service -e 'dolphin --daemon'"
+
+
 def check_file_manager(sh, check, qmp, out_dir, slow, name):
     """The chosen program opens folders for other programs, shows a window, and leaves when it closes."""
     scratch = os.path.join(out_dir, "screen.ppm")
-    # "Show in folder" is answered by a process without a window, in both programs. It is not an open file manager.
-    running = f"pgrep -af {name} | grep -v -e file-manager-service -e 'dolphin --daemon'"
+    # "Show in folder" is answered by a process without a window, in all of them. It is not an open file manager.
+    running = opened(name)
     sh("mkdir -p ~/Music/Takes && echo take > ~/Music/Takes/take-1.wav")
     bus = "org.freedesktop.FileManager1 /org/freedesktop/FileManager1 org.freedesktop.FileManager1"
     for shot, what, command in (
@@ -377,13 +384,17 @@ def check_file_manager(sh, check, qmp, out_dir, slow, name):
         qmp.keys("alt", "f4")
         status, out = sh(f"for i in $(seq 1 15); do {running} >/dev/null || break; sleep 1; done; {running}", 60)
         check(f"nothing of {name} runs after its window closes", status != 0, out.strip()[:200])
-        sh(f"pkill -f {name}; true")
+        if name != "thunar":
+            sh(f"pkill -f {name}; true")
 
 
 def check_desktop(sh, check, qmp, out_dir, slow, profile):
     """The About page and the Windows-style shortcuts."""
-    gnome = profile["desktop"] == "gnome"
-    program, about = ("gnome-control-center system about", "[g]nome-control-center") if gnome else ("kcmshell6 kcm_about-distro", "[k]cm_about-distro")
+    program, about, monitor, settings, snip = {
+        "gnome": ("gnome-control-center system about", "[g]nome-control-center", "gnome-system-monitor", "gnome-control-center", None),  # a part of GNOME Shell itself
+        "plasma": ("kcmshell6 kcm_about-distro", "[k]cm_about-distro", "plasma-systemmonitor", "systemsettings", "spectacle"),
+        "xfce": ("xfce4-about", "[x]fce4-about", "xfce4-taskmanager", "xfce4-settings-manager", "xfce4-screenshooter"),
+    }[profile["desktop"]]
     sh(f"systemd-run --user --collect --unit=about /run/current-system/sw/bin/{program}", 60)
     status, _ = sh(f"for i in $(seq 1 30); do pgrep -f '{about}' >/dev/null && break; sleep 2; done; pgrep -f '{about}'", 100)
     check("the About page opens", status == 0)
@@ -394,9 +405,9 @@ def check_desktop(sh, check, qmp, out_dir, slow, profile):
     # Windows-style shortcuts, pressed on the virtual keyboard.
     for shot, keys, process in (
         ("shortcut-explorer", ("meta_l", "e"), profile["fileManager"]),
-        ("shortcut-taskmanager", ("ctrl", "shift", "esc"), "gnome-system-monitor" if gnome else "plasma-systemmonitor"),
-        ("shortcut-settings", ("meta_l", "i"), "gnome-control-center" if gnome else "systemsettings"),
-        ("shortcut-snip", ("meta_l", "shift", "s"), None if gnome else "spectacle"),  # a part of GNOME Shell itself
+        ("shortcut-taskmanager", ("ctrl", "shift", "esc"), monitor),
+        ("shortcut-settings", ("meta_l", "i"), settings),
+        ("shortcut-snip", ("meta_l", "shift", "s"), snip),
     ):
         if not process:
             qmp.keys(*keys)
@@ -405,13 +416,17 @@ def check_desktop(sh, check, qmp, out_dir, slow, profile):
             qmp.keys("esc")
             continue
         # A program that is already running would make this check pass without the shortcut.
-        check(f"{process} is closed before its shortcut", sh(f"pgrep -f {process}")[0] != 0)
+        check(f"{process} is closed before its shortcut", sh(opened(process))[0] != 0)
         qmp.keys(*keys)
-        status, _ = sh(f"for i in $(seq 1 30); do pgrep -f {process} >/dev/null && break; sleep 2; done; pgrep -f {process}", 100)
+        status, _ = sh(f"for i in $(seq 1 30); do {opened(process)} >/dev/null && break; sleep 2; done; {opened(process)}", 100)
         check(f"shortcut {'+'.join(keys)} opens {process}", status == 0)
         time.sleep(10 * slow)
         qmp.screenshot(os.path.join(out_dir, f"{shot}.png"))
-        sh(f"pkill -f {process}; true")
+        if process == "thunar":
+            qmp.keys("alt", "f4")
+            time.sleep(2 * slow)
+        else:
+            sh(f"pkill -f {process}; true")
 
     check_file_manager(sh, check, qmp, out_dir, slow, profile["fileManager"])
 
@@ -424,29 +439,45 @@ def check_desktop(sh, check, qmp, out_dir, slow, profile):
 
 def check_programs(sh, check, profile):
     """Settings that decide which programs and settings are on the image."""
-    gnome = profile["desktop"] == "gnome"
+    desktop = profile["desktop"]
     status, out = sh("ss -Hltn | grep -vE '127[.]0[.]0[.]|\\[::1\\]'; systemctl is-active sshd")
     check("no SSH server, nothing listens for the network", "active" not in out.split() and ":22 " not in out, " ".join(out.split())[:200])
     _, out = sh("ffmpeg -hide_banner -encoders 2>/dev/null | grep -oE 'libmp3lame|libx264 |libopus|flac ' | sort -u | tr '\\n' ' '", 120)
     check("FFmpeg has the usual codecs", all(c in out for c in ("libmp3lame", "libopus", "flac")), out.strip())
     locale = profile["locale"]
-    _, out = sh("readlink /etc/localtime; . /etc/locale.conf; echo $LANG; " + ("gsettings get org.gnome.desktop.input-sources sources" if gnome else "cat /etc/xdg/kxkbrc"))
     layout = locale["keyboard"].split(":")[0]
+    command, wanted = {
+        "gnome": ("gsettings get org.gnome.desktop.input-sources sources", f"('xkb', '{layout}"),
+        "plasma": ("cat /etc/xdg/kxkbrc", f"LayoutList={layout}"),
+        "xfce": ("DISPLAY=:0 xprop -root _XKB_RULES_NAMES", f'"{layout}"'),
+    }[desktop]
+    _, out = sh("readlink /etc/localtime; . /etc/locale.conf; echo $LANG; " + command)
     check("time zone, language and keyboard", locale["timeZone"] in out and f"{locale['language']}.UTF-8" in out
-          and (f"('xkb', '{layout}" if gnome else f"LayoutList={layout}") in out, " ".join(out.split()))
+          and wanted in out, " ".join(out.split()))
     _, out = sh("xdg-mime query default inode/directory")
     check(f"folders open in {profile['fileManager']}", FOLDERS[profile["fileManager"]] + ".desktop" in out.split(), out.strip())
-    own = FOLDERS["nautilus" if gnome else "dolphin"]
+    own = FOLDERS[{"gnome": "nautilus", "plasma": "dolphin", "xfce": "thunar"}[desktop]]
     status, _ = sh(f"test -e /run/current-system/sw/share/applications/{own}.desktop")
     check("the desktop's own file manager is installed too", status == 0, own)
+    if desktop == "xfce":  # 0 stands for never, any other number is a time in minutes
+        _, out = sh("for key in ac battery; do xfconf-query -c xfce4-power-manager -p /xfce4-power-manager/inactivity-on-$key; done")
+        check("the computer never goes to sleep by itself", out.split() == ["0", "0"], " ".join(out.split()))
+        # Thunar always runs here, and must not answer for another file manager
+        _, out = sh("busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus StartServiceByName su org.freedesktop.FileManager1 0;"
+                    " busctl --user status org.freedesktop.FileManager1 | grep ^CommandLine=")
+        check(f"Show in folder goes to {profile['fileManager']}", profile["fileManager"] in out.lower().split("/")[-1], out.strip()[-120:])
     status, _ = sh("test -e /etc/nixdaw/inputs/rustyfiles/nix/package.nix")
     check("the source of RustyFiles is on the image only when it is used", (status == 0) == (profile["fileManager"] == "rustyfiles"))
     if profile["fileManager"] == "rustyfiles":
         status, out = sh("cd /run/current-system/sw/share/thumbnailers && ls pdf.thumbnailer ffmpegthumbnailer.thumbnailer && systemctl --user cat gvfs-daemon.service")
         check("network shares and pictures of videos and PDF files are set up", status == 0, " ".join(out.split())[-200:])
-    if gnome:
+    if desktop == "gnome":
         _, out = sh("gsettings get org.gnome.shell favorite-apps")
         wanted = ", ".join(f"'{name}.desktop'" for name in profile["taskbar"]["pinned"])
+    elif desktop == "xfce":
+        # The taskbar makes a file of its own as soon as something changes.
+        _, out = sh("cat ~/.config/xfce4/panel/docklike-*.rc 2>/dev/null || cat /etc/xdg/xfce4/panel/docklike.rc")
+        wanted = "pinned=" + "".join(f"{name};" for name in profile["taskbar"]["pinned"])
     else:
         _, out = sh("cat ~/.config/plasma-org.kde.plasma.desktop-appletsrc")
         wanted = ",".join(f"applications:{name}.desktop" for name in profile["taskbar"]["pinned"])
@@ -527,6 +558,135 @@ def check_sound(sh, check, profile):
         _, out = sh("grep -h ^Exec= /run/current-system/sw/share/applications/*rdour*.desktop")
         if "ardour" in audio["daws"]:
             check("music programs start with JACK", "/pw-jack " in out, out.strip()[:200])
+
+
+def check_more(sh, check, qmp, out_dir, slow, profile):
+    """Choices about the desktop, language, browser, network and Wine. Only what differs from the standard."""
+    gnome, xfce = profile["desktop"] == "gnome", profile["desktop"] == "xfce"
+    standard = rules.DEFAULTS
+
+    def holds(name, command, *wanted, seconds=60):
+        _, out = sh(command, seconds)
+        check(name, all(w in out for w in wanted), " ".join(out.split())[-300:])
+
+    def kwin(group, key):
+        return f"echo \"<$(kreadconfig6 --file kwinrc --group {group} --key {key})>\""
+
+    desk, locale, windows = profile["desktopSettings"], profile["locale"], profile["windows"]
+    if desk["nightLight"] and xfce:
+        holds("night light is on", "echo $(systemctl --user is-active daw-os-night-light) $(systemctl --user show -P NRestarts daw-os-night-light)", "active 0")
+    elif desk["nightLight"]:
+        holds("night light is on", "dconf read /org/gnome/settings-daemon/plugins/color/night-light-enabled" if gnome else kwin("NightColor", "Active"), "true")
+    if desk["windowButtons"] != "standard":
+        left = desk["windowButtons"] == "left"
+        if gnome:
+            holds("the window buttons are as chosen", "gsettings get org.gnome.desktop.wm.preferences button-layout", "'close,minimize,maximize:'" if left else "':close'")
+        elif xfce:
+            holds("the window buttons are as chosen", "echo \"<$(xfconf-query -c xfwm4 -p /general/button_layout)>\"", "<CHM|>" if left else "<|C>")
+        else:
+            holds("the window buttons are as chosen", kwin("org.kde.kdecoration2", "ButtonsOnLeft" if left else "ButtonsOnRight"), "<XIA>" if left else "<X>")
+    if desk["screenScale"] and gnome:
+        holds("the size of the screen is as chosen", "gdbus call --session --dest org.gnome.Mutter.DisplayConfig --object-path /org/gnome/Mutter/DisplayConfig "
+              "--method org.gnome.Mutter.DisplayConfig.GetCurrentState | grep -oE \"\\(0, 0, [0-9.]+, uint32\"", f"0, 0, {desk['screenScale'] / 100},")
+    if desk["screenScale"] and xfce:
+        holds("the size of the screen is as chosen", "echo \"<$(xfconf-query -c xsettings -p /Gdk/WindowScalingFactor)>\"", f"<{desk['screenScale'] // 100}>")
+    removed = [name for name in profile["desktopRemove"] if name in rules.DESKTOP_PROGRAMS[profile["desktop"]]]
+    if removed:
+        programs = " ".join({"decibels": "org.gnome.Decibels", "gnome-disk-utility": "gnome-disks"}.get(name, name) for name in removed)
+        _, out = sh(f"for p in {programs}; do command -v $p; done")
+        check("the programs to leave out are not there", "/" not in out, out.strip() or programs)
+    kinds = {"audio": ("audio/x-wav", "audio/flac", "audio/mpeg"), "midi": ("audio/midi",), "video": ("video/mp4",), "web": ("x-scheme-handler/https",)}
+    for kind, name in profile["defaultApps"].items():
+        if name:
+            _, out = sh("; ".join(f"xdg-mime query default {mime}" for mime in kinds[kind]))
+            check(f"{kind} files open in {name}", out.split() == [f"{name}.desktop"] * len(kinds[kind]), " ".join(out.split()))
+    for name, font in (("cjk", "Noto Sans CJK"), ("world", "Noto Sans Arabic")):
+        if name in profile["fonts"]["extra"]:
+            holds(f"fonts for more scripts: {name}", f"fc-list | grep -m1 '{font}'", font)
+    if profile["browser"] != standard["browser"]:
+        holds("Firefox has the chosen settings", "command -v firefox; cat /etc/firefox/policies/policies.json", "firefox", *profile["browser"]["languages"],
+              *([profile["browser"]["homepage"]] if profile["browser"]["homepage"] else []), *(["DisableTelemetry"] if profile["browser"]["noTelemetry"] else []))
+    if locale["more"]:
+        holds("more languages to choose", "locale -a", *(f"{language}.utf8" for language in locale["more"]))
+    if locale["keyboardOptions"]:
+        holds("the special keys are set", "gsettings get org.gnome.desktop.input-sources xkb-options" if gnome else "DISPLAY=:0 xprop -root _XKB_RULES_NAMES" if xfce else "cat /etc/xdg/kxkbrc", *locale["keyboardOptions"])
+    if locale["inputMethod"]:
+        engines = {"chinese": "libpinyin", "japanese": "mozc-on", "korean": "hangul"} if gnome else {"chinese": "pinyin", "japanese": "mozc", "korean": "hangul"}
+        if gnome:
+            holds("the input methods are in the list of keyboards", "gsettings get org.gnome.desktop.input-sources sources", *(f"'{engines[language]}'" for language in locale["inputMethod"]))
+        # IBus itself has to know them, or choosing one does nothing.
+        command = "export WAYLAND_DISPLAY=wayland-0; for i in $(seq 30); do ibus list-engine 2>/dev/null | grep -qE 'pinyin|mozc|hangul' && break; sleep 2; done; ibus list-engine 2>&1 | grep -E 'IBus|pinyin|mozc|hangul'" \
+            if gnome else "for i in $(seq 30); do pgrep fcitx5 >/dev/null && break; sleep 2; done; pgrep -a fcitx5; cat /etc/xdg/fcitx5/profile"
+        holds("typing with an input method", command, *(engines[language] for language in locale["inputMethod"]), *([] if gnome else ["bin/fcitx5"]), seconds=200)
+    if profile["extras"]["printing"]:
+        holds("printing is ready", "systemctl is-active cups.socket; lpstat -r", "active", "scheduler is running")
+    check_devices(sh, check, holds, profile)
+    if profile["network"]["openPorts"]:
+        _, out = sh("sudo iptables -S nixos-fw")
+        wanted = [f"-p {kind} -m {kind} --dport {numbers.replace('-', ':')} " for kind, numbers in (item.split(":") for item in profile["network"]["openPorts"])]
+        check("the chosen ports are open", all(w in out for w in wanted), "; ".join(wanted))
+    if not windows["enable"]:
+        return
+    if windows["wine"] == "staging":
+        holds("Wine is the newer one", "wine --version", "Staging")
+    if windows["manager"]:
+        check(f"{windows['manager']} is installed", sh(f"command -v {windows['manager']}")[0] == 0)
+    if not windows["asio"]:
+        check("there is no ASIO driver", sh("command -v wineasio-settings")[0] != 0)
+    if windows["scale"] != 100:
+        # The very first program in a new Wine folder, and its real size: the registry alone says too little.
+        run = "systemd-run --user --collect -q"
+        sh(f"{run} --unit=scaled --setenv=WINEPREFIX=/home/nixos/scaled --setenv=WINEDEBUG=-all --setenv=WINEDLLOVERRIDES=mscoree,mshtml= /run/current-system/sw/bin/nixdaw-wine winecfg", 60)
+        # Not by its title: GNOME's frame around the window has the same one.
+        xprop = f"{run} --pipe --wait /run/current-system/sw/bin/xprop"
+        size = (f"for w in $({xprop} -root _NET_CLIENT_LIST 2>/dev/null | grep -o '0x[0-9a-f]*'); do {xprop} -id $w WM_CLASS WM_NORMAL_HINTS 2>/dev/null; done"
+                " | grep -A9 winecfg.exe | grep 'minimum size'")
+        _, out = sh(f"for i in $(seq 100); do {size} && break; sleep 5; done", 200)
+        width = re.search(r"minimum size: (\d+)", out)
+        check(f"Windows programs are {windows['scale']} percent", width and abs(int(width[1]) / 406 - windows["scale"] / 100) < 0.1, out.strip())
+        time.sleep(5 * slow)
+        qmp.screenshot(os.path.join(out_dir, "windows-scale.png"))
+        sh("systemctl --user stop scaled; WINEPREFIX=/home/nixos/scaled wineserver -k; sleep 3; rm -rf /home/nixos/scaled", 60)
+
+
+def check_devices(sh, check, holds, profile):
+    """Graphics, devices, drivers and power. An emulator has no such cards, so this looks at what is set up."""
+    hardware, tuning = profile["hardware"], profile["tuning"]
+    if not rules.nvidia(profile):
+        # What Mesa draws with, not only whether it is there. The emulator has no card, so it is the processor.
+        _, out = sh("for i in 64 32; do ls -d /run/opengl-driver$([ $i = 64 ] || echo -32)/lib/libvulkan_{radeon,intel,nouveau}.so /run/opengl-driver$([ $i = 64 ] || echo -32)/lib/dri/{radeonsi,iris,nouveau}_dri.so; done | wc -l")
+        check("Mesa has the drivers for AMD, Intel and NVIDIA, also for 32-bit programs", out.split()[-1:] == ["12"], out.strip())
+    if "opencl" in hardware["mesa"]:
+        holds("programs may calculate through Mesa", "clinfo -l; echo \"kind: $RUSTICL_ENABLE\"", "rusticl", "Device #0", "radeonsi", seconds=120)
+    if "tools" in hardware["mesa"]:
+        holds("Mesa draws with OpenGL and Vulkan", "eglinfo -B 2>/dev/null | grep -m 3 'version string'; vulkaninfo --summary 2>/dev/null | grep -E 'driverName|driverInfo'; command -v nvtop", "Mesa", "driverName", "nvtop", seconds=120)
+    if hardware["videoAcceleration"]:
+        holds("the programs that let the graphics card play video are there", "ls /run/opengl-driver/lib/dri; command -v vainfo", "iHD_drv_video.so", "i965_drv_video.so", "radeonsi_drv_video.so", "vainfo")
+    if not hardware["bluetooth"]:
+        check("Bluetooth is off", sh("systemctl is-active bluetooth || lsmod | grep -w bluetooth")[0] != 0)
+    if "streamdeck" in hardware["devices"]:
+        holds("a Stream Deck may be used, and its program is there", "command -v streamdeck; grep -lrs 0fd9 /etc/udev/rules.d/", "streamdeck", "rules")
+    if "tablet" in hardware["devices"]:
+        check("the program for drawing tablets runs", sh("for i in $(seq 30); do systemctl --user -q is-active opentabletdriver && break; sleep 2; done; systemctl --user -q is-active opentabletdriver")[0] == 0)
+    for name in hardware["extraDrivers"]:
+        # modprobe -n loads nothing, and fails when the driver is not made for this kernel.
+        module = {"r8125": "r8125", "rtl8189es": "8189es", "rtl8189fs": "8189fs", "rtl88x2bu": "88x2bu"}[name]
+        status, out = sh(f"sudo modprobe -n {module} && modinfo -F vermagic {module}; uname -r")
+        check(f"the driver {name} fits this kernel", status == 0 and len({line.split()[0] for line in out.splitlines() if line.strip()}) == 1, out.strip())
+    if profile["kernelSettings"]["blockModules"]:
+        blocked = [name.replace("-", "_") for name in profile["kernelSettings"]["blockModules"]]
+        _, out = sh("lsmod | cut -d ' ' -f 1")
+        check("the blocked drivers do not run", not set(blocked) & set(out.split()), ", ".join(blocked))
+    if not tuning["smt"]:
+        holds("each core has one thread", "cat /sys/devices/system/cpu/smt/control; cat /proc/cmdline", "nosmt")
+    if tuning["laptop"]:
+        holds("TLP saves power, and nothing else does", "systemctl is-active tlp power-profiles-daemon; busctl --system list | grep -o 'net.hadess.PowerProfiles.*tlp'; test -s /run/tlp/last_pwr && echo applied", "active", "inactive", "tlp-pd", "applied")
+    if tuning["wifiAwake"]:
+        holds("Wi-Fi does not save power", "NetworkManager --print-config", "wifi.powersave=2")
+    if profile["memory"]["zram"]:
+        holds("memory is compressed", "cat /proc/swaps", "/dev/zram0")
+    if profile["storage"]["scheduler"] == "bfq":
+        holds("hard disks get their own order of reading", "cat /etc/udev/rules.d/98-block-io-scheduler.rules; sudo modprobe -n bfq && echo ready", "bfq", "ready")
 
 
 def check_choices(sh, check, profile):
@@ -670,12 +830,12 @@ def load_profile(path=None):
     with open(path) as f:
         given = json.load(f)
     merged = rules.merge(rules.DEFAULTS, given)
-    gnome = merged["desktop"] == "gnome"
     # as modules/file-manager.nix does
-    if merged["fileManager"] != "rustyfiles":
-        merged["fileManager"] = "nautilus" if gnome and merged["fileManager"] != "dolphin" else "dolphin"
+    if merged["fileManager"] in ("nautilus", "thunar"):
+        merged["fileManager"] = {"gnome": "nautilus", "plasma": "dolphin", "xfce": "thunar"}[merged["desktop"]]
+    place = ("plasma", "gnome", "xfce").index(merged["desktop"])
     with open(os.path.join(here, "..", "lib", "looks.json")) as f:
-        twins = dict(pair if gnome else pair[::-1] for pair in json.load(f)["twins"])
+        twins = {name: same[place] for same in json.load(f)["twins"] for name in same if name != same[place]}
     chosen, pins = FOLDERS[merged["fileManager"]], merged["taskbar"]["pinned"]
     if chosen in pins:
         twins.pop(chosen, None)
@@ -716,12 +876,12 @@ def main():
     ap.add_argument("--result", help="write the outcome of every check to this JSON file")
     ap.add_argument("--quick", action="store_true", help="only boot, desktop, sound and no failed services")
     ap.add_argument("--entry", type=int, default=0, metavar="NUMBER",
-                    help="choose this one of the profile's boot.entries in the start menu, from 1")
+                    help="choose this one of the entries after the first in the start menu, from 1")
     ap.add_argument("--keep", action="store_true", help="leave the VM running and print how to reach it")
     args = ap.parse_args()
 
     profile = load_profile(args.profile)
-    extra = profile["boot"]["entries"]
+    extra = rules.menu(profile)
     if not 0 <= args.entry <= len(extra):
         ap.error(f"the profile has {len(extra)} extra entries")
     entry = extra[args.entry - 1] if args.entry else {}
@@ -818,24 +978,28 @@ def main():
               ("enabled" in out) == windows, " ".join(out.split()))
 
         # Wait for the desktop.
-        gnome = profile["desktop"] == "gnome"
-        shell = "pgrep -o -u $USER -f 'bin/[.]?" + ("gnome-shell" if gnome else "plasmashell") + "'"
+        desktop = profile["desktop"]
+        # The program of the desktop, and what is there only when it is ready.
+        shell, ready = {
+            "gnome": ("pgrep -o -u $USER -f 'bin/[.]?gnome-shell'", "gnome-extensions list --active | grep -q dash-to-dock"),
+            "plasma": ("pgrep -o -u $USER -f 'bin/[.]?plasmashell'", "grep -q launchers= ~/.config/plasma-org.kde.plasma.desktop-appletsrc"),
+            "xfce": ("pgrep -o -u $USER -f '^xfce4-panel'", "pgrep -u $USER -f 'panel/plugins/libdocklike' >/dev/null"),
+        }[desktop]
         status, out = sh(f"for i in $(seq 1 120); do {shell} >/dev/null && break; sleep 5; done; {shell}", 700)
         # The program starts long before the desktop is there, above all on a slow computer.
-        ready = "gnome-extensions list --active | grep -q dash-to-dock" if gnome else "grep -q launchers= ~/.config/plasma-org.kde.plasma.desktop-appletsrc"
         sh(f"for i in $(seq 1 100); do {ready} 2>/dev/null && break; sleep 3; done", 330)
         end, drawn = time.time() + 120 * slow, 0
         while time.time() < end and drawn < 0.5:
             time.sleep(5)
             drawn = qmp.drawn(os.path.join(tmp, "screen.ppm"))
-        check(f"the {'GNOME' if gnome else 'Plasma'} desktop is on the screen", status == 0 and drawn >= 0.5, f"{drawn:.0%} drawn")
+        check(f"the {dict(gnome='GNOME', plasma='Plasma', xfce='XFCE')[desktop]} desktop is on the screen", status == 0 and drawn >= 0.5, f"{drawn:.0%} drawn")
         time.sleep(5 * slow)
         qmp.screenshot(os.path.join(args.out, "desktop.png"))
         # What the taskbar starts gets its PATH from here.
         status, out = sh("tr '\\0' '\\n' < /proc/$(" + shell + ")/environ | grep ^PATH=")
         check("programs started from the taskbar find the others", "/run/current-system/sw/bin" in out, out[-160:])
 
-        if gnome:
+        if desktop == "gnome":
             check_gnome(sh, check, profile["theme"])
 
         pipewire = profile["audio"]["server"] == "pipewire"
@@ -861,6 +1025,7 @@ def main():
 
         check_programs(sh, check, profile)
         check_sound(sh, check, profile)
+        check_more(sh, check, qmp, args.out, slow, profile)
         check_choices(sh, check, profile)
         if profile["customModule"]:
             check_custom(sh, check, args.profile)
@@ -891,11 +1056,11 @@ def main():
             check("Wine uses NTSYNC", any(int(n) > 0 for n in re.findall(r"^\d+$", out, re.M)), " ".join(out.split()))
             sh("pkill -f 'gallery[.]exe'; true")
 
-        check_branding(sh, check, profile["branding"], gnome)
+        check_branding(sh, check, profile["branding"], desktop)
         if not args.quick:
             check_tuning(sh, check, profile)
             if pipewire:
-                check_latency_checker(sh, check, qmp, args.out, slow, gnome)
+                check_latency_checker(sh, check, qmp, args.out, slow, desktop)
                 check_latency_tray(sh, check, qmp, args.out, slow, profile["tray"]["latencyChecker"])
             check_desktop(sh, check, qmp, args.out, slow, profile)
             check_twindesk(sh, check, qmp, args.out, slow, profile["twinDesk"])

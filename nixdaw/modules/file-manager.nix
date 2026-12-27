@@ -1,28 +1,33 @@
-# The program that opens folders: RustyFiles, Dolphin, or GNOME's Files (Nautilus). The desktop's own
-# (Dolphin on Plasma, Files on GNOME) is always installed, so the choice can also be changed later on
-# a running system (docs/06-desktop.md).
+# The program that opens folders: RustyFiles, Dolphin, or the desktop's own. That one (Dolphin on
+# Plasma, Files on GNOME, Thunar on XFCE) is always installed, so the choice can also be changed later
+# on a running system (docs/06-desktop.md).
 { lib, pkgs, profile, flakeSelf, ... }:
 let
   useRustyfiles = profile.fileManager == "rustyfiles";
   plasma = profile.desktop == "plasma";
-  # GNOME does not come with Dolphin.
+  # GNOME and XFCE do not come with Dolphin.
   addDolphin = profile.fileManager == "dolphin" && !plasma;
-  names = [ "com.rustyfiles.linux" "org.kde.dolphin" "org.gnome.Nautilus" ];
+  names = [ "com.rustyfiles.linux" "org.kde.dolphin" "org.gnome.Nautilus" "thunar" ];
   chosen =
     if useRustyfiles then
       "com.rustyfiles.linux"
     else if plasma || addDolphin then
       "org.kde.dolphin"
+    else if profile.desktop == "xfce" then
+      "thunar"
     else
       "org.gnome.Nautilus";
+  # Who else offers "Show in folder": the name of the file in share/dbus-1/services.
+  showService = { plasma = "org.kde.dolphin"; gnome = "org.freedesktop"; xfce = "org.xfce.Thunar"; }.${profile.desktop};
   rustyfiles = pkgs.callPackage "${flakeSelf.inputs.rustyfiles}/nix/package.nix" {
     ffmpeg-headless = pkgs.ffmpeg-full; # the one that audio.nix installs, not a second one
   };
 
-  # A pin of the other desktop's terminal, settings and so on becomes the one of this desktop.
+  # A pin of another desktop's terminal, settings and so on becomes the one of this desktop.
+  place = { plasma = 0; gnome = 1; xfce = 2; }.${profile.desktop};
   twins = lib.listToAttrs (
-    map (
-      pair: if plasma then lib.nameValuePair (lib.last pair) (lib.head pair) else lib.nameValuePair (lib.head pair) (lib.last pair)
+    lib.concatMap (
+      same: map (other: lib.nameValuePair other (lib.elemAt same place)) (lib.remove (lib.elemAt same place) same)
     ) (lib.importJSON ../lib/looks.json).twins
   );
 
@@ -31,10 +36,10 @@ let
   showInFolder = ''
     mkdir -p $out/share/dbus-1/services
     cp ${rustyfiles}/share/dbus-1/services/*.service \
-      $out/share/dbus-1/services/${if plasma then "org.kde.dolphin" else "org.freedesktop"}.FileManager1.service
+      $out/share/dbus-1/services/${showService}.FileManager1.service
   '';
   # Meta+E for RustyFiles, and not for Dolphin as well. In Plasma the shortcut has to come from the
-  # .desktop entry, as in desktop.nix. GNOME's Meta+E opens whatever opens folders.
+  # .desktop entry, as in desktop.nix. On the other two, Meta+E opens whatever opens folders.
   keys = lib.hiPrio (
     pkgs.runCommand "nixdaw-file-manager-keys" { } (
       lib.optionalString plasma ''
@@ -52,11 +57,11 @@ let
       + showInFolder
     )
   );
-  # On GNOME, "Show in folder" goes to Dolphin instead of Files. Both programs offer the same service,
+  # On GNOME and XFCE, "Show in folder" goes to Dolphin too. Both programs offer the same service,
   # so both files have to say the same. Dolphin's own file names a unit that only Plasma starts.
   dolphinService = lib.hiPrio (
     pkgs.runCommand "nixdaw-dolphin-service" { } ''
-      for name in org.freedesktop org.kde.dolphin; do
+      for name in ${showService} org.kde.dolphin; do
         install -D -m 444 ${pkgs.writeText "FileManager1.service" ''
           [D-BUS Service]
           Name=org.freedesktop.FileManager1

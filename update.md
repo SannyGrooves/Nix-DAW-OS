@@ -15,8 +15,9 @@ Change this table in the same commit as the work.
 | [2](#phase-2-your-own-nixos-settings-and-profiles) | A field for your own NixOS settings, and several profiles | 1.9.0 | M | 0 | **done** in an emulator |
 | [3](#phase-3-several-start-entries-on-one-iso) | Several start entries on one ISO | 1.10.0 | M | 1 | **done** in an emulator |
 | [4](#phase-4-sound-card-and-music-software) | Settings for your sound card, music software in bundles | 1.11.0 | L | 1 | **done** in an emulator, not yet with a real card |
-| [5](#phase-5-windows-programs-and-desktop) | Larger Windows programs, more desktop and language choices | 1.12.0 | L | 1 | open |
-| [6](#phase-6-graphics-and-devices) | NVIDIA, laptops, extra devices, a cache of your own | 1.13.0 | L | 3 | open |
+| [5](#phase-5-windows-programs-and-desktop) | Larger Windows programs, more desktop and language choices | 1.12.0 | L | 1 | **done** in an emulator, XFCE moved to 5b |
+| [5b](#phase-5b-xfce) | XFCE, a light desktop for older computers | 1.12.1 | M | 5 | **done** in an emulator |
+| [6](#phase-6-graphics-and-devices) | NVIDIA, laptops, extra devices, a cache of your own | 1.13.0 | L | 3 | **built**; only a start on a real NVIDIA card is left |
 | [7](#phase-7-installer) | Installer: encryption, swap, snapshots, answers in a file, Secure Boot | 1.14.0 | L | 1 | open |
 | [8](#phase-8-next-to-windows) | Installing next to Windows | 1.15.0 | L | 7 | open |
 | [9](#phase-9-other-images-and-trust) | A stick that keeps your work, virtual machines, security report | 1.16.0 | L | 2, 7 | open |
@@ -276,10 +277,32 @@ Also: the system check `rtcqs`, and access for the group `audio` to the processo
 
 **Risk:** medium; high for `xfce`.
 
+**Found while building it** (26 December 2026)
+
+- `xfce` was moved to a phase of its own, as allowed above: [phase 5b](#phase-5b-xfce).
+- Still open: `dotnet48` and `gdiplus` in `windows.parts`. They come from Microsoft's website, which could not be reached where this was built, so they could not be tested. Test them with `PARTS="dotnet48 gdiplus" scripts/test-first-start.sh`. `nixdaw-winetricks` switches off `mscoree`, which `dotnet48` needs.
+- After setting the size, Wine has to stop once. What it had already started keeps the old size, so without that the very first Windows program came up small, although the registry said 200 percent. The start test therefore measures the window of the first program in a new Wine folder.
+- GNOME takes only whole steps as its standard screen size, so `screenScale` is 100 or 200. KDE Plasma keeps a size for each screen and has no standard, so the setting is for GNOME only.
+- GNOME already has the fonts for Chinese, Japanese and Korean.
+- A wrong name in `defaultApps` would do nothing without a word. The build now stops and says so.
+
+## Phase 5b: XFCE
+
+`desktop` adds `xfce`: a light desktop for older computers. It needs its own side of the taskbar, theme, icons, shortcuts, file manager and tray icon, next to those of GNOME and Plasma. **Done when** `xfce` passes the whole start test. Needs phase 5.
+
+**Found while building it** (26 December 2026)
+
+- `fileManager` also takes `thunar`, which is the file manager of XFCE.
+- XFCE runs on X11, not on Wayland. `modules/xfce.nix` writes its settings to `/etc/xdg`, so your own changes stay on top of them.
+- In the power manager of XFCE 4.20, 0 stands for never. Older texts say 14, which is now 14 minutes: the computer wanted to go to sleep in the middle of the test. The start test reads both values.
+- XFCE always starts Thunar, and Thunar answers "Show in folder" of all programs. When you choose another file manager, Thunar is built without that name, so that build takes some minutes longer.
+- Windows programs, the tray icon, the four Windows shortcuts and see-through windows work as on the other two desktops.
+
 ## Phase 6: graphics and devices
 
 | Key | Values (default first) | What it gives you |
 |---|---|---|
+| `hardware.mesa` | `[]`; `opencl`, `tools` | Mesa is always there; this adds OpenCL and test programs |
 | `hardware.graphics` | `auto`, `nvidia`, `nvidia-580`, `nvidia-470` | NVIDIA's own driver. Which one depends on the age of the card |
 | `graphics` in an entry of `boot.entries` | `auto`, `nvidia` | One ISO for computers with and without NVIDIA |
 | `hardware.videoAcceleration` | `false` | Less processor load for video |
@@ -305,6 +328,20 @@ Also: Wi-Fi without power saving with `tuning.power: maximum`; and the address a
 **Done when:** an ISO with an NVIDIA entry is built, and its normal entry passes the start test; and someone has started the NVIDIA entry on a real card.
 
 **Risk:** high for NVIDIA with the `realtime` kernel. NixOS lets the driver be built for it, but nobody here has tried that.
+
+**Found while building it** (26 December 2026)
+
+- Less compiling than planned: the NixOS cache has the open part of NVIDIA's newest driver for the standard, newest and Zen kernels. Only `nvidia-580` and `nvidia-470` compile a part, in minutes.
+- `nvidia` works only from GTX 16 and RTX on. GTX 750 to GTX 10 need `nvidia-580`, GTX 600 and 700 need `nvidia-470`. The last one lost its settings window, because NixOS no longer builds GTK 2.
+- `graphics` in an entry takes the same four values, so one stick can hold a driver for each age of card.
+- Wi-Fi without power saving is a setting of its own, `tuning.wifiAwake`, and not part of `tuning.power: maximum`: the standard image had to stay the same.
+- `hardware.extraDrivers` has four names. Many Realtek drivers in NixOS are marked as broken. `r8168` and `rtl8852bu` compile but have no signature file, and the image then cannot be built. The kernel has its own drivers for both.
+- The start test cannot start an entry with NVIDIA's driver. It skips it, names it in the record, and tests **Safe graphics** when the first entry has that driver.
+
+- One ISO with the standard entry and two entries with NVIDIA's driver (`nvidia` and `nvidia-580`) is 6.3 GB; its standard entry passed the start test. With `nvidia` for the whole ISO, the entry **Safe graphics** passed.
+- Mesa 26.3.2 was on every ISO already, with the drivers for AMD, Intel and NVIDIA. `hardware.mesa` adds OpenCL and test programs. In the emulator, where the processor draws, OpenGL, Vulkan and OpenCL all answered.
+
+**Still open:** someone has to start an NVIDIA entry on a real card.
 
 ## Phase 7: installer
 

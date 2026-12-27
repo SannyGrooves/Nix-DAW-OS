@@ -70,7 +70,7 @@ A flake inside a git repository **only sees files that git tracks**. After addin
 | `boot.entries` | `[]` | up to 6 more entries in the start menu of the ISO. [More](#more-entries-in-the-start-menu) |
 | `boot.textMenu` | `false` | a start menu without pictures, for computers that show it wrongly. Only for UEFI |
 | `branding.menuPrefix`, `branding.edition` | `""` | a word before the name in the start menu; the name of an edition, such as `Studio`, in the system information |
-| `desktop` | `"gnome"` | `gnome` or `plasma`. Without this key: `plasma`, so an older `profile.json` keeps its desktop |
+| `desktop` | `"gnome"` | `gnome`, `plasma` or `xfce` (light, for older computers). Without this key: `plasma`, so an older `profile.json` keeps its desktop |
 | `theme.macStyle` | `"off"` | the MacOSStyle theme: `off`, `whitesur` or `tahoe`. The last two need `"desktop": "gnome"` ([guide 06](06-desktop.md#macosstyle-theme)) |
 | `theme.mode` | `"dark"` | `dark`, `light` |
 | `theme.accent` | `"#0078D4"` | `#RRGGBB` |
@@ -79,7 +79,21 @@ A flake inside a git repository **only sees files that git tracks**. After addin
 | `locale.language` | `"en_US"` | `nl_NL`, `de_DE` and so on; always UTF-8 |
 | `locale.formats` | `""` | dates, paper size and money as in another country, such as `nl_NL`. Numbers keep the format of the language, because a decimal comma confuses some music programs |
 | `locale.keyboard` | `"us"` | an XKB layout, with an optional variant: `"us:intl"` |
-| `fileManager` | `"rustyfiles"` | what opens folders and `Meta+E`: `rustyfiles`, `dolphin`, or on GNOME `nautilus` (Files). The desktop's own is always installed ([guide 06](06-desktop.md#file-manager)) |
+| `locale.more` | `[]` | more languages to choose on the running system, such as `de_DE` |
+| `locale.keyboardOptions` | `[]` | special keys: `caps:escape`, `caps:ctrl_modifier`, `caps:none`, `ctrl:swapcaps`, `compose:ralt`, `compose:rctrl`, `compose:menu`, `lv3:ralt_switch`, `altwin:swap_alt_win`, `numpad:mac` |
+| `locale.inputMethod` | `[]` | typing `chinese`, `japanese` and `korean`: IBus on GNOME, Fcitx on Plasma and XFCE |
+| `desktopRemove` | `[]` | programs of the desktop to leave out: names from `lib/desktop-programs.json`. Those of the other desktop do nothing |
+| `desktopSettings.nightLight` | `false` | warmer colours in the evening |
+| `desktopSettings.windowButtons` | `"standard"` | `standard`, `left`, or `close`: only that button |
+| `desktopSettings.screenScale` | `0` | GNOME and XFCE: 100 or 200 percent; 0 is automatic, which is 100 on XFCE |
+| `defaultApps.audio`, `.midi`, `.video`, `.web` | `""` | what opens a file: the name of a `.desktop` file. The build stops when there is none |
+| `fonts.extra` | `[]` | `cjk`: Chinese, Japanese and Korean, which GNOME already has. `world`: all other scripts |
+| `browser.homepage` | `""` | the start page of Firefox |
+| `browser.languages` | `[]` | languages of Firefox, fetched from Mozilla at its first start: `cs`, `da`, `de`, `el`, `es-ES`, `fi`, `fr`, `hu`, `it`, `ja`, `ko`, `nb-NO`, `nl`, `pl`, `pt-BR`, `pt-PT`, `ro`, `ru`, `sv-SE`, `tr`, `uk`, `zh-CN`, `zh-TW`. It shows the first one |
+| `browser.noTelemetry` | `false` | no reports to Mozilla, no sponsored tiles and stories |
+| `network.openPorts` | `[]` | openings in the firewall, such as `udp:9000` or `tcp:8000-8010`. Everything else stays closed |
+| `extras.printing` | `false` | printers, over USB and the network |
+| `fileManager` | `"rustyfiles"` | what opens folders and `Meta+E`: `rustyfiles`, `dolphin`, or on GNOME `nautilus` (Files) and on XFCE `thunar`. The desktop's own is always installed ([guide 06](06-desktop.md#file-manager)) |
 | `twinDesk` | `false` | TwinDesk: one mouse and keyboard, clipboard, files and screens for all your computers and your phone ([guide 06](06-desktop.md#twindesk)); also a tick box in the builder |
 | `taskbar.pinned` | file manager, Firefox, terminal, settings | names of `.desktop` files, left to right. The terminal, settings, files and system monitor of the other desktop are replaced by those of this one |
 | `audio.server` | `"pipewire"` | `pipewire`, or `jack2`: then only JACK programs have sound ([guide 07](07-audio.md#pipewire-or-jack2)) |
@@ -101,9 +115,25 @@ A flake inside a git repository **only sees files that git tracks**. After addin
 | `tuning.dawMode` | `true` | recognise DAWs and tune the machine for them |
 | `tuning.tickless` | `false` | boot with `nohz_full=all` |
 | `tuning.extraDaws` | `[]` | more program names that switch DAW mode on |
+| `tuning.smt` | `true` | `false`: one thread for each processor core (`nosmt`). Steadier timing, less power in total |
+| `tuning.laptop` | `false` | TLP saves power while no music program runs. Needs `tuning.power` = `automatic` |
+| `tuning.wifiAwake` | `false` | Wi-Fi without power saving |
+| `hardware.graphics` | `"auto"` | `nvidia`, `nvidia-580` or `nvidia-470`: [NVIDIA's own driver](#nvidias-own-driver) |
+| `hardware.mesa` | `[]` | extra parts of [Mesa](#mesa): `opencl` (programs calculate on the graphics card), `tools` (`glxinfo`, `vulkaninfo`, `nvtop`) |
+| `hardware.videoAcceleration` | `false` | the graphics card plays video, not the processor. `vainfo` shows what the card can do |
+| `hardware.bluetooth` | `true` | `false` also keeps its drivers from loading |
+| `hardware.devices` | `[]` | `streamdeck` (Elgato Stream Deck), `tablet` (OpenTabletDriver, in place of the standard driver for drawing tablets) |
+| `hardware.extraDrivers` | `[]` | drivers outside the Linux kernel: `r8125`, `rtl8189es`, `rtl8189fs`, `rtl88x2bu`. The kernel's own driver for the same card then stays out. With `r8125` that is `r8169`, which also drives most other Realtek network cards |
+| `kernelSettings.blockModules` | `[]` | drivers that must not load by themselves, such as `"pcspkr"` |
+| `memory.zram` | `false` | compressed memory on the live system. An installed system always has it |
+| `storage.scheduler` | `"auto"` | `bfq`: smoother reading from hard disks. SSDs keep their own setting |
 | `tray.latencyChecker` | `true` | the Latency Checker's icon next to the clock; also a tick box in the builder |
 | `windows.enable` | `true` | Wine, `.exe` handling, app launchers |
 | `windows.vstBridge` | `true` | yabridge for Windows VST plugins |
+| `windows.scale` | `100` | size of Windows programs in percent: 100, 125, 150, 175 or 200. Set once in each Wine folder; to change it on a running system, use `winecfg`, under Graphics. Not for Windows plug-ins in Linux programs |
+| `windows.wine` | `"stable"` | `staging` is a newer Wine, with more fixes and more risk |
+| `windows.asio` | `true` | the ASIO driver for Windows music programs |
+| `windows.manager` | `""` | `bottles`, `lutris` or `heroic`: a separate Wine for each program |
 | `windows.parts` | `[]` | Windows parts to fetch at the first start: `vcrun2022`, `vcrun2013`, `vcrun2010`, `corefonts`, `d3dcompiler_47`, `dxvk` |
 | `windows.installLive` | `true` | do the first-start installations on the live system too, at every start |
 | `packages` | `[]` | extra nixpkgs names, for example `"obs-studio"` or `"kdePackages.kdenlive"` |
@@ -150,9 +180,12 @@ The files are in `payload/plugins/`, which git ignores, so they are never pushed
 | `modules/windows.nix` | WineASIO, Wine, fonts for Windows programs, yabridge, `.exe` handling |
 | `modules/desktop.nix` | Plasma: accent colour, shortcuts |
 | `modules/gnome.nix` | GNOME: dock, extensions, settings, shortcuts |
+| `modules/xfce.nix` | XFCE: taskbar, Start menu, settings, shortcuts, login screen |
+| `modules/gtk.nix` | Colours of GTK programs on GNOME and XFCE |
 | `modules/mac-style.nix`, `pkgs/mac-style/` | the MacOSStyle theme |
 | `modules/impossible.nix` | logs, panic screen, watchdog, memory protection |
 | `hosts/iso.nix` | things only the live ISO does (auto-login, no screen lock) |
+| `modules/devices.nix` | NVIDIA's driver, Stream Deck, tablets, extra and blocked drivers |
 | `modules/hardware.nix` | firmware, processor microcode, Bluetooth, 32-bit graphics, firmware updates |
 | `hosts/installed.nix` | things only an installed system does (disks, boot loader, user, clean-up) |
 | `pkgs/daw-os-install/` | the installer that puts the system on a disk |
@@ -172,13 +205,61 @@ One stick can start the same system in several ways:
 }
 ```
 
-Each entry has a `name`, and a `kernel`, `parameters` or both. The builder has ready-made ones on the page **Kernel and power**: Zen kernel, newest kernel, safe graphics, and everything in memory.
+Each entry has a `name`, and one or more of `kernel`, `graphics` and `parameters`. The builder has ready-made ones on the page **Kernel and power**: Zen kernel, newest kernel, safe graphics, everything in memory, and NVIDIA.
 
 - Another kernel makes the ISO about 290 MB larger, measured with Zen next to the standard kernel. Entries with only parameters add almost nothing.
 - `nomodeset` starts without the graphics driver, for a screen that stays black. A computer that starts through BIOS then needs `vga=792` as well (1024 by 768), or the desktop does not appear. UEFI ignores it.
 - The entries are for the live system. The installer always installs the main settings.
 - An entry with the kernel `realtime` compiles that kernel, which takes an hour or more.
 - The full start test before an export starts every entry. By hand: `python3 tests/smoke.py ... --quick --entry 1`.
+
+## Mesa
+
+Mesa has the free graphics drivers, and is on every ISO. You do not have to turn it on:
+
+| Card | OpenGL | Vulkan |
+|---|---|---|
+| AMD | `radeonsi`, and `r600` and `r300` for old cards | `radeon` (RADV) |
+| Intel | `iris`, and `crocus` and `i915` for old ones | `intel` (ANV) |
+| NVIDIA | `nouveau`, or `zink` on top of Vulkan | `nouveau` (NVK), from about GTX 600 on |
+| none, or a virtual machine | `llvmpipe`: the processor draws | `lavapipe` |
+
+Windows programs use the same drivers through Wine, also those of 32 bits. `hardware.mesa` adds what most people do not need:
+
+- `opencl`: OpenCL through Mesa's Rusticl, on by default here for AMD, Intel and NVIDIA. `clinfo -l` lists the cards. The system becomes about 1 GB larger.
+- `tools`: which driver is in use (`glxinfo -B`, `vulkaninfo --summary`), and how busy the card is (`nvtop`).
+
+Mesa has the version of the NixOS release; **Update packages** under **Maintain** gets a newer one of that release. For an NVIDIA card that is too slow with Mesa, use NVIDIA's own driver:
+
+## NVIDIA's own driver
+
+`hardware.graphics` sets the driver for the whole ISO, `graphics` in a start entry only for that entry:
+
+```json
+"unfree": true,
+"boot": { "entries": [ { "name": "NVIDIA", "graphics": "nvidia" } ] }
+```
+
+| Value | For | Extra |
+|---|---|---|
+| `nvidia` | GTX 16, RTX and newer | the open part in the kernel, ready made for the standard, newest and Zen kernels |
+| `nvidia-580` | GTX 750, GTX 900 and GTX 10 | compiled on your PC in some minutes. Repairs until August 2028 |
+| `nvidia-470` | GTX 600 and GTX 700 | the same. No repairs any more, and no settings window |
+
+- **Start with an entry.** The first entry then works on every computer, and one stick is enough.
+- With `hardware.graphics`, the start menu always gets an entry **Safe graphics** without NVIDIA's driver. An installed system gets one too.
+- It needs `unfree`. By choosing `nvidia-470` you accept [NVIDIA's licence](https://www.nvidia.com/content/DriverDownloads/licence.php?lang=us) in the settings. Do not give an ISO with one of these drivers to other people without reading it.
+- The start test runs in an emulator without such a card. It skips these entries and names them in the record. When the first entry is one of them, it tests **Safe graphics** in its place.
+- A laptop with two graphics chips needs numbers of that one laptop. Set `hardware.nvidia.prime` in your [own NixOS settings](#your-own-nixos-settings).
+- With the `realtime` kernel nobody here has tried it.
+
+## How this PC builds
+
+**Maintain**, **Building on this computer** in the builder. These are settings of one PC, in `.studio/history/building.json`, and not of the ISO:
+
+- **Parts at the same time** and **Processor cores for each part**: lower them when a build runs out of memory, or when you work on the PC meanwhile.
+- **Your own cache**, with its **public key**: what was compiled once, such as the realtime kernel, comes from there on every PC. You need one of your own, for example at [Cachix](https://www.cachix.org). Nix only uses it when you may add one: put `trusted-users = root YOUR-NAME` in `/etc/nix/nix.conf` and start `nix-daemon` again. The log of a preview or export says so when that is missing.
+- You fill a cache outside the builder, with `cachix push NAME result-iso` or `nix copy`. Never put the secret key for that in this folder. Do not upload NVIDIA's driver to a cache that others can read.
 
 ## Your own NixOS settings
 
@@ -232,7 +313,7 @@ Both ISOs are over 4 GiB, so neither can be stored as a file on a FAT32 drive. W
 
 `scripts/check-same.sh` says whether today's settings still give the same image as before your change. It builds nothing. `scripts/check-systems.sh` checks many sets of settings, or only the ones you name.
 
-`scripts/test-iso.sh` boots the test ISO with UEFI firmware and checks it over a serial console, then saves screenshots to `test-output/`. Checks: login, kernel release, example module, `/dev/ntsync`, preemption mode, panic screen setting, `.exe` registration, GNOME or Plasma, the MacOSStyle theme and its extensions, PipeWire and its latency file, plugins, Wine, SDK sample programs (if they are in `payload/`), NTSYNC use, low-latency settings, DAW mode, WineASIO, the Latency Checker and its tray icon, Windows-style shortcuts, and failed services.
+`scripts/test-iso.sh` boots the test ISO with UEFI firmware and checks it over a serial console, then saves screenshots to `test-output/`. Checks: login, kernel release, example module, `/dev/ntsync`, preemption mode, panic screen setting, `.exe` registration, the desktop, the MacOSStyle theme and its extensions, PipeWire and its latency file, plugins, Wine, SDK sample programs (if they are in `payload/`), NTSYNC use, low-latency settings, DAW mode, WineASIO, the Latency Checker and its tray icon, Windows-style shortcuts, and failed services.
 
 DAW mode and the latency check also have unit tests, which run during every build; see [`08-performance.md`](08-performance.md#working-on-it).
 

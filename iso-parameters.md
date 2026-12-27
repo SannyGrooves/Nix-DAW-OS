@@ -2,7 +2,7 @@
 
 What can be set when building a NixOS or Linux ISO, what each setting gives you, and which ones are worth adding to the ISO DAW Builder.
 
-Written 26 December 2026 for ISO DAW Builder 1.7.1 (column "Now": 1.11.0) and the NixOS release that this project pins (26.11, `1fbe61b5b277`). NixOS has 26,323 options in that release. This file lists the ones that matter for an image. All of them can be searched at <https://search.nixos.org/options>.
+Written 26 December 2026 for ISO DAW Builder 1.7.1 (column "Now": 1.12.1) and the NixOS release that this project pins (26.11, `1fbe61b5b277`). NixOS has 26,323 options in that release. This file lists the ones that matter for an image. All of them can be searched at <https://search.nixos.org/options>.
 
 ## The short version
 
@@ -16,7 +16,7 @@ The builder already covers branding, desktop, theme, audio basics, Windows progr
 | 2 | **A field for your own NixOS settings**. *Done in 1.9.0* | Puts every NixOS option within reach, without waiting for a page in the builder ([section 15](#15-testing-records-and-maintenance)) |
 | 3 | **Zen kernel** as a fourth kernel. *Done in 1.8.0* | Full preemption and a 1000 Hz timer, ready built, so nothing to compile |
 | 4 | **Sound-card settings**: headroom, period size, no suspend, Pro Audio | Fixes crackles and wake-up clicks for one card without touching the rest |
-| 5 | **Graphics driver choice**, with NVIDIA | NVIDIA's own driver is not in the image now |
+| 5 | **Graphics driver choice**, with NVIDIA. *Done in 1.13.0* | One stick can hold NVIDIA's own driver as a second start entry |
 | 6 | **Smaller image** switches: manuals, ZFS, installer tools. *Done in 1.8.0* | Measured: together they save only about 85 MB. The large parts are firmware, Wine and graphics |
 | 7 | **Installer choices**: encryption, file system, swap, boot loader | The installer always makes one unencrypted Btrfs disk now |
 
@@ -81,7 +81,7 @@ A sample shows the proportions, not the exact figures of your ISO. They do fit: 
 | Setting | Values | What it gives you | Now | Add? |
 |---|---|---|---|---|
 | `specialisation.<name>.configuration` | any settings | **An extra entry in the ISO's menu**, with its own kernel, settings or desktop. Shared files are stored once; another kernel adds its modules and start-up files | yes (1.10.0) | – ; `boot.entries` |
-| `isoImage.configurationName` | text | Name of each of those entries | no | **1** with the above |
+| `isoImage.configurationName` | text | Name of each of those entries | yes (1.10.0) | – ; with the above |
 | `isoImage.showConfiguration` | **true**, false | Hides an entry | no | – |
 | `isoImage.prependToMenuLabel` | text | Text before the name, such as "Start " | yes (1.8.0) | – ; `branding.menuPrefix` |
 | `isoImage.appendToMenuLabel` | text | Text after the name | yes | – |
@@ -137,9 +137,9 @@ Versions are those in the pinned release. "Ready" means that the cache of NixOS 
 |---|---|---|---|---|
 | `boot.kernelPackages` | see above | The kernel | yes | – |
 | `boot.kernelPatches` | patches, and `structuredExtraConfig` | Any kernel build option. **Every change means compiling the kernel** | fixed, for `realtime` | **3** `kernel.options` |
-| `boot.extraModulePackages` | packages from the kernel's set | Drivers outside the kernel: `nvidia_x11`, `rtl8821cu` and other Wi-Fi, `v4l2loopback`, `xone` | fixed: `nixdaw` | **2** `hardware.extraDrivers` |
+| `boot.extraModulePackages` | packages from the kernel's set | Drivers outside the kernel: `nvidia_x11`, `rtl8821cu` and other Wi-Fi, `v4l2loopback`, `xone` | yes (1.13.0) | – ; `hardware.extraDrivers` |
 | `boot.kernelModules` | names | Load a driver at every start | fixed: `ntsync` | **3** |
-| `boot.blacklistedKernelModules` | names | Never load a driver, for example one that disturbs audio | no | **2** `kernel.blockModules` |
+| `boot.blacklistedKernelModules` | names | Never load a driver, for example one that disturbs audio | yes (1.13.0) | – ; `kernelSettings.blockModules` |
 | `boot.extraModprobeConfig` | text | Settings of drivers ([section 6](#6-audio)) | fixed | **2** through audio keys |
 | `nixpkgs.hostPlatform` with `gcc.arch` | `x86-64-v3` and others | Programs built for newer processors. **Nothing comes from the cache**, so all of NixOS is compiled | no | – |
 
@@ -159,7 +159,7 @@ All go in `boot.kernelParams`.
 | `nmi_watchdog=0` | 0, 1 | One periodic interrupt less | fixed with `maximum` | – |
 | `usbcore.autosuspend=-1` | seconds, -1 is never | USB devices never sleep | fixed with `maximum` | – |
 | `pcie_aspm.policy=` | `default`, `performance`, `powersave` | Power saving of PCI Express | fixed with `maximum` | – |
-| `nosmt` | on or absent | Turns off the second thread of each core. Steadier timing, less total power | no | **2** `tuning.smt` |
+| `nosmt` | on or absent | Turns off the second thread of each core. Steadier timing, less total power | yes (1.13.0) | – ; `tuning.smt` |
 | `irqaffinity=` | processors | Keeps interrupts on chosen cores | no | **3** `tuning.irqCores` |
 | `isolcpus=` | processors | Reserves cores. The kernel's documentation calls it deprecated, and a DAW cannot use those cores by itself | no | – |
 | `mitigations=off` | `auto`, `off` | Drops protection against processor flaws such as Spectre, for some speed | no | **3** `tuning.mitigations`, with a warning |
@@ -194,8 +194,8 @@ Good material for a "safe mode" entry:
 | `services.ananicy.enable` | true, **false** | Priorities by program name | no | – ; same reason |
 | `services.irqbalance.enable` | true, **false** | Spreads interrupts over cores. DAW mode sets sound interrupts itself | no | – |
 | `powerManagement.cpuFreqGovernor` | `performance`, `schedutil`, `powersave` | Processor speed control | yes, `tuning.power` | – |
-| `services.tlp.enable`, `services.tuned.enable`, `services.auto-cpufreq.enable` | true, **false** | Battery life on laptops. Use at most one | no | **2** `tuning.laptop` |
-| `services.thermald.enable` | true, **false** | Heat control on Intel laptops | no | **2** with `tuning.laptop` |
+| `services.tlp.enable`, `services.tuned.enable`, `services.auto-cpufreq.enable` | true, **false** | Battery life on laptops. Use at most one | yes (1.13.0) | – ; `tuning.laptop` |
+| `services.thermald.enable` | true, **false** | Heat control on Intel laptops | no | **2** only for Intel, so in your own NixOS settings |
 
 ## 4. Memory and storage
 
@@ -203,10 +203,10 @@ Good material for a "safe mode" entry:
 |---|---|---|---|---|
 | `boot.kernel.sysctl` | any kernel setting | `vm.swappiness`, `vm.dirty_bytes`, `fs.inotify.max_user_watches` and so on | fixed: a few | **3** `kernel.sysctl` |
 | `boot.kernel.sysfs` | any | The same for `/sys`, such as large pages | no | – |
-| `zramSwap.enable`, `zramSwap.memoryPercent`, `zramSwap.algorithm` | **false**, **50**, **`zstd`** | Compressed swap in memory. Useful for the live system on small computers | installed system only | **2** `memory.zram` |
+| `zramSwap.enable`, `zramSwap.memoryPercent`, `zramSwap.algorithm` | **false**, **50**, **`zstd`** | Compressed swap in memory. Useful for the live system on small computers | yes (1.13.0) | – ; `memory.zram` |
 | `boot.zswap.enable` | true, **false** | Compressed cache before swap on disk. Not together with zram | no | – |
 | `boot.tmp.useTmpfs`, `boot.tmp.tmpfsSize` | **false**, **50%** | Temporary files in memory | no | **3** |
-| `hardware.block.defaultScheduler`, `hardware.block.defaultSchedulerRotational` | `none`, `kyber`, `mq-deadline`, `bfq` | Order of disk work. `bfq` can keep a hard disk responsive while a DAW streams samples | no | **2** `storage.scheduler` |
+| `hardware.block.defaultScheduler`, `hardware.block.defaultSchedulerRotational` | `none`, `kyber`, `mq-deadline`, `bfq` | Order of disk work. `bfq` can keep a hard disk responsive while a DAW streams samples | yes (1.13.0) | – ; `storage.scheduler` |
 | `services.fstrim.enable` | **true** | Keeps SSDs fast | default | – |
 | `boot.supportedFilesystems` | `ext4`, `btrfs`, `xfs`, `ntfs`, `exfat`, `zfs`, `apfs` and others | Disks the live system can read. Removing ZFS saves little space | yes (1.8.0) | – ; `storage.filesystems` |
 | `boot.swraid.enable` | true, false | Linux software RAID | on, from the installer base | – |
@@ -220,18 +220,19 @@ Good material for a "safe mode" entry:
 | `hardware.enableAllFirmware` | true, **false** | Also firmware that may not be passed on freely. Needs `unfree` | no | **3** `hardware.allFirmware` |
 | `hardware.enableAllHardware` | true, **false** | All disk drivers at the start | fixed: on | – |
 | `hardware.cpu.intel.updateMicrocode`, `hardware.cpu.amd.updateMicrocode` | true, **false** | Processor corrections | fixed: on | – |
-| `services.xserver.videoDrivers` | `nvidia`, `amdgpu`, **`modesetting`** | `nvidia` installs NVIDIA's own driver. Needs `unfree`, and is compiled on your PC because the cache does not have it | no | **1** `hardware.graphics` |
-| `hardware.nvidia.open` | true, false | NVIDIA's open kernel module, for RTX and GTX 16 cards or newer | no | **1** with the above |
-| `hardware.nvidia.branch`, `hardware.nvidia.package` | production (620.73), `legacy_580`, `legacy_470` and older | Which driver fits which card | no | **1** with the above |
+| `services.xserver.videoDrivers` | `nvidia`, `amdgpu`, **`modesetting`** | `nvidia` installs NVIDIA's own driver. Needs `unfree`. The cache has the open part for the kernel; the older drivers are compiled on your PC | yes (1.13.0) | – ; `hardware.graphics` |
+| `hardware.nvidia.open` | true, false | NVIDIA's open kernel module, for RTX and GTX 16 cards or newer | yes (1.13.0) | – ; with the above |
+| `hardware.nvidia.branch`, `hardware.nvidia.package` | production (620.73), `legacy_580`, `legacy_470` and older | Which driver fits which card | yes (1.13.0) | – ; with the above |
 | `hardware.nvidia.prime.offload.enable` | true, **false** | Laptops with two graphics chips. Needs the bus numbers of that one laptop, so it belongs in the installer, not in the ISO | no | **3** |
-| `hardware.graphics.extraPackages` | packages | Video acceleration and OpenCL, such as `intel-media-driver` | no | **2** `hardware.videoAcceleration` |
+| `hardware.graphics.extraPackages` | packages | Video acceleration and OpenCL, such as `intel-media-driver` | yes (1.13.0) | – ; `hardware.videoAcceleration`, `hardware.mesa` |
+| `hardware.graphics.package` | **`mesa`** 26.3.2 | The free drivers for AMD, Intel and NVIDIA, 64-bit and 32-bit, with OpenGL and Vulkan | fixed: on | – |
 | `hardware.amdgpu.legacySupport.enable` | true, **false** | The newer driver for AMD cards of the HD 7000 and R9 200 time | no | **3** |
 | `hardware.amdgpu.opencl.enable` | true, **false** | OpenCL on AMD, for video editors. Large | no | **3** |
-| `hardware.bluetooth.enable`, `hardware.bluetooth.powerOnBoot` | **false**, **true** | Bluetooth | fixed: on | **2** `hardware.bluetooth` |
-| `networking.networkmanager.wifi.powersave` | true, false, `null` | Wi-Fi without power saving: steadier network audio | no | **2** in `tuning.power` |
+| `hardware.bluetooth.enable`, `hardware.bluetooth.powerOnBoot` | **false**, **true** | Bluetooth | yes (1.13.0) | – ; `hardware.bluetooth` |
+| `networking.networkmanager.wifi.powersave` | true, false, `null` | Wi-Fi without power saving: steadier network audio | yes (1.13.0) | – ; `tuning.wifiAwake` |
 | `services.fwupd.enable` | true, **false** | Firmware updates | fixed: on | – |
-| `hardware.opentabletdriver.enable` | true, **false** | Drawing tablets | no | **2** `hardware.devices` |
-| `programs.streamdeck-ui.enable` | true, **false** | Elgato Stream Deck as a DAW remote | no | **2** `hardware.devices` |
+| `hardware.opentabletdriver.enable` | true, **false** | Drawing tablets | yes (1.13.0) | – ; `hardware.devices` |
+| `programs.streamdeck-ui.enable` | true, **false** | Elgato Stream Deck as a DAW remote | yes (1.13.0) | – ; `hardware.devices` |
 | `services.hardware.openrgb.enable`, `hardware.openrazer.enable`, `services.ratbagd.enable` | true, **false** | Lights and buttons of keyboards and mice | no | **3** `hardware.devices` |
 | `hardware.xone.enable`, `hardware.xpadneo.enable`, `hardware.steam-hardware.enable` | true, **false** | Game controllers | no | **3** |
 | `services.hardware.bolt.enable` | true, **false** | Permission for Thunderbolt devices, among them audio interfaces | on, with GNOME | – |
@@ -329,15 +330,15 @@ All are in the pinned release. "Size" is the program with everything it needs, u
 
 | Setting | Values | What it does | Now | Add? |
 |---|---|---|---|---|
-| `wineWow64Packages.*` | `stable` 11.0, `staging` 11.21, `waylandFull` 11.0 | Which Wine. `staging` has more fixes and more risk | fixed: `stable` | **2** `windows.wine` |
+| `wineWow64Packages.*` | `stable` 11.0, `staging` 11.21, `waylandFull` 11.0 | Which Wine. `staging` has more fixes and more risk | yes (1.12.0) | – ; `windows.wine` |
 | `yabridge`, `yabridgectl` 5.1.1 | on, off | Windows plug-ins in Linux DAWs. NixOS builds it with its own Wine, 9.21, so plug-ins have a separate folder | yes, `windows.vstBridge` | – |
-| `wineasio` | on, off | ASIO for Windows DAWs | fixed: on | **2** `windows.asio` |
-| Wine's registry, `LogPixels` | 96 to 192 | Size of Windows programs on sharp screens | no | **1** `windows.scale` |
+| `wineasio` | on, off | ASIO for Windows DAWs | yes (1.12.0) | – ; `windows.asio` |
+| Wine's registry, `LogPixels` | 96 to 192 | Size of Windows programs on sharp screens | yes (1.12.0) | – ; `windows.scale` |
 | `dxvk` 3.1, `vkd3d-proton` 3.0 | on, off | Direct3D through Vulkan. Some plug-in windows need it, some break | `dxvk` in `windows.parts` | – |
 | winetricks parts | many | Visual C++, fonts and more. The builder knows six | yes, `windows.parts` | **2** more parts, such as `dotnet48`, `gdiplus` |
 | `boot.binfmt.registrations` | on, off | Start `.exe` files directly | fixed: on | – |
 | `ntsync` | on, off | Windows-style waiting in the kernel, faster | fixed: on | – |
-| `bottles`, `lutris`, `heroic` | packages | A separate Wine for each program | search | **2** `windows.manager` |
+| `bottles`, `lutris`, `heroic` | packages | A separate Wine for each program | yes (1.12.0) | – ; `windows.manager` |
 | `programs.steam.enable`, `programs.gamemode.enable`, `programs.gamescope.enable` | true, **false** | Games. Steam is unfree | no | **3** `extras.games` |
 | `virtualisation.libvirtd.enable`, `programs.virt-manager.enable` | true, **false** | Real Windows in a virtual machine, with your own licence | no | **3** `extras.virtualMachines` |
 
@@ -345,19 +346,19 @@ All are in the pinned release. "Size" is the program with everything it needs, u
 
 | Setting | Values | What it does | Now | Add? |
 |---|---|---|---|---|
-| `services.desktopManager.gnome.enable`, `services.desktopManager.plasma6.enable` | | The two desktops of DAW-OS | yes, `desktop` | – |
-| `services.desktopManager.cosmic.enable`, `services.xserver.desktopManager.xfce.enable`, `services.xserver.desktopManager.cinnamon.enable`, `services.xserver.desktopManager.mate.enable`, `services.xserver.desktopManager.lxqt.enable`, `services.desktopManager.budgie.enable`, `services.desktopManager.pantheon.enable` | true, **false** | Other desktops. XFCE and LXQt are the light ones, for older computers | no | **2** `desktop: xfce`, as a light edition |
+| `services.desktopManager.gnome.enable`, `services.desktopManager.plasma6.enable`, `services.xserver.desktopManager.xfce.enable` | | The three desktops of DAW-OS. XFCE is the lightest | yes, `desktop` (XFCE: 1.12.1) | – |
+| `services.desktopManager.cosmic.enable`, `services.xserver.desktopManager.cinnamon.enable`, `services.xserver.desktopManager.mate.enable`, `services.xserver.desktopManager.lxqt.enable`, `services.desktopManager.budgie.enable`, `services.desktopManager.pantheon.enable` | true, **false** | Other desktops. LXQt is as light as XFCE | no | **3** |
 | `programs.hyprland.enable`, `programs.niri.enable`, `programs.sway.enable`, `programs.labwc.enable` | true, **false** | Window managers for the keyboard. They come without settings or a look | no | **3** |
 | Colours, fonts, icons, pointer, panel, glass, macOS style | | | yes, `theme.*`, `icons.*` | – |
 | `services.displayManager.autoLogin.enable` | true, false | Sign in without a password. On for the live system | fixed | **2** `installed.autoLogin` |
 | `services.displayManager.defaultSession` | name | Which session starts | no | – |
-| `services.desktopManager.gnome.extraGSettingsOverrides`, `programs.dconf.profiles` | any GNOME setting | Night light, scaling, window buttons, hot corner | fixed: some | **2** `desktopSettings` |
-| `environment.gnome.excludePackages`, `environment.plasma6.excludePackages` | packages | Leaves out programs of the desktop | partly | **1** `desktopRemove` |
-| `fonts.packages`, `fonts.enableDefaultPackages` | packages | More scripts. `noto-fonts-cjk-sans` for Chinese, Japanese and Korean is 62 MiB | one font choice | **2** `fonts.extra` |
+| `services.desktopManager.gnome.extraGSettingsOverrides`, `programs.dconf.profiles` | any GNOME setting | Night light, scaling, window buttons, hot corner | a short list (1.12.0) | – ; `desktopSettings` |
+| `environment.gnome.excludePackages`, `environment.plasma6.excludePackages`, `environment.xfce.excludePackages` | packages | Leaves out programs of the desktop | yes (1.12.0) | – ; `desktopRemove` |
+| `fonts.packages`, `fonts.enableDefaultPackages` | packages | More scripts. `noto-fonts-cjk-sans` for Chinese, Japanese and Korean is 62 MiB | yes (1.12.0) | – ; `fonts.extra` |
 | `fonts.fontconfig.hinting.style`, `fonts.fontconfig.subpixel.rgba` | **`slight`**, **`none`** | Sharpness of text | no | **3** |
-| `xdg.mime.defaultApplications` | program per file type | What opens a WAV, MP3 or MIDI file | file manager only | **2** `defaultApps` |
+| `xdg.mime.defaultApplications` | program per file type | What opens a WAV, MP3 or MIDI file | yes (1.12.0) | – ; `defaultApps` |
 | `services.orca.enable`, `services.speechd.enable` | true, **false** | Screen reader and speech | on, with GNOME | – |
-| `programs.firefox.policies`, `programs.firefox.languagePacks` | many | Start page, extensions, no telemetry, browser language | no | **2** `browser` |
+| `programs.firefox.policies`, `programs.firefox.languagePacks` | many | Start page, extensions, no telemetry, browser language | yes (1.12.0) | – ; `browser` |
 | `services.flatpak.enable`, `programs.appimage.enable`, `programs.appimage.binfmt` | true, **false** | Programs from Flathub, and AppImage files that start with a click | yes (1.8.0) | – ; `extras.flatpak`, `extras.appimage` |
 
 ## 10. Language, user and network
@@ -366,18 +367,18 @@ All are in the pinned release. "Size" is the program with everything it needs, u
 |---|---|---|---|---|
 | `time.timeZone`, `i18n.defaultLocale`, `services.xserver.xkb.layout` | | Time zone, language, keyboard | yes, `locale.*` | – |
 | `i18n.extraLocaleSettings` | per kind | English menus with Dutch dates and A4 paper | yes (1.8.0) | – ; `locale.formats` |
-| `i18n.extraLocales` | list, or `"all"` | More languages to choose after the start | no | **2** `locale.more` |
-| `services.xserver.xkb.options` | such as `caps:escape`, `compose:ralt` | Special keys | no | **2** `locale.keyboardOptions` |
-| `i18n.inputMethod.enable`, `i18n.inputMethod.type` | `ibus`, `fcitx5` | Typing Chinese, Japanese and Korean | no | **2** `locale.inputMethod` |
+| `i18n.extraLocales` | list, or `"all"` | More languages to choose after the start | yes (1.12.0) | – ; `locale.more` |
+| `services.xserver.xkb.options` | such as `caps:escape`, `compose:ralt` | Special keys | yes (1.12.0) | – ; `locale.keyboardOptions` |
+| `i18n.inputMethod.enable`, `i18n.inputMethod.type` | `ibus`, `fcitx5` | Typing Chinese, Japanese and Korean | yes (1.12.0) | – ; `locale.inputMethod` |
 | `time.hardwareClockInLocalTime` | true, **false** | Right time next to Windows on the same computer | no | **1** in the installer |
 | `networking.hostName` | | Name of the computer | yes, `name` | – |
 | `users.users.<name>.initialHashedPassword` | hash | Password of a user in the image. **Anyone with the ISO can read it** | live user has none | – |
 | `users.users.<name>.openssh.authorizedKeys.keys` | public keys | Sign in from another computer without a password | no | **3** `remote.sshKeys` |
 | `services.openssh.enable` | true, false | Remote access. On in NixOS's own ISOs, off in DAW-OS | fixed: off | **3** with the above |
 | `networking.networkmanager.ensureProfiles.profiles` | | Wi-Fi set up beforehand. **The password can be read in the ISO** | no | – |
-| `networking.firewall.allowedTCPPorts`, `networking.firewall.allowedUDPPorts` | numbers | Openings for network audio. The firewall is on | no | **2** `network.openPorts` |
+| `networking.firewall.allowedTCPPorts`, `networking.firewall.allowedUDPPorts` | numbers | Openings for network audio. The firewall is on | yes (1.12.0) | – ; `network.openPorts` |
 | `networking.proxy.default` | address | School or company network | no | **3** |
-| `services.avahi.enable`, `services.printing.enable` | true, false | Finding devices on the network, printing | finding on, printing off (GNOME) | **2** `extras.printing` |
+| `services.avahi.enable`, `services.printing.enable` | true, false | Finding devices on the network, printing | yes (1.12.0) | – ; `extras.printing` |
 | `programs.kdeconnect.enable`, `programs.localsend.enable` | true, **false** | Phone and file sharing. TwinDesk covers this | no | – |
 
 ### Keeping things between live starts
@@ -433,8 +434,8 @@ The live system forgets everything when it stops. NixOS has no switch for this, 
 | `hardware.enableRedistributableFirmware = false` | A large saving, but Wi-Fi, graphics and sound fail on many computers | on | – |
 | `system.forbiddenDependenciesRegexes` | Stops the build when something unwanted gets in | no | **2** check in the builder |
 | `system.etc.overlay.enable`, `services.userborn.enable`, `system.nixos-init.enable` | A start-up without Perl or Bash. New, and the first is marked experimental | no | – |
-| `nix.settings.substituters`, `nix.settings.trusted-public-keys` | A cache of your own (Cachix, Attic), so that the realtime kernel is compiled once and downloaded afterwards | no | **1** for `realtime` and NVIDIA |
-| `nix.settings.max-jobs`, `nix.settings.cores` | How hard the building PC works | no | **2** builder setting, not in the profile |
+| `nix.settings.substituters`, `nix.settings.trusted-public-keys` | A cache of your own (Cachix, Attic), so that the realtime kernel is compiled once and downloaded afterwards | yes (1.13.0) | – ; page Maintain |
+| `nix.settings.max-jobs`, `nix.settings.cores` | How hard the building PC works | yes (1.13.0) | – ; page Maintain, not in the profile |
 | `nix.buildMachines` | Builds on another PC | no | **3** |
 
 What takes space can be seen with `nix path-info -rsSh` or the program `nix-tree`. **Add, priority 1:** show the 20 largest parts after each build.

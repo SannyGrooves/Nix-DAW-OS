@@ -11,11 +11,11 @@ let
       splash = true; # a picture while the computer starts; false: text
       splashTheme = "bgrt"; # bgrt: the logo of the computer or yours | spinner
       messages = false; # everything the kernel says while it starts
-      # More entries in the start menu of the ISO: { "name", and "kernel" or "parameters" or both }.
+      # More entries in the start menu of the ISO: { "name", and one or more of "kernel", "graphics" and "parameters" }.
       entries = [ ];
       textMenu = false; # a start menu without pictures (UEFI)
     };
-    # gnome | plasma. The profile.json that comes with the builder says gnome. One that says nothing
+    # gnome | plasma | xfce. The profile.json that comes with the builder says gnome. One that says nothing
     # is from before there was a choice, and keeps the desktop it had.
     desktop = "plasma";
     theme = {
@@ -49,10 +49,32 @@ let
       language = "en_US"; # en_US, nl_NL, de_DE and so on; always UTF-8
       formats = ""; # dates, paper and money of another country, such as "nl_NL"; empty: as the language
       keyboard = "us"; # an XKB layout, with an optional variant: "us:intl"
+      more = [ ]; # more languages to choose on the running system, such as "de_DE"
+      keyboardOptions = [ ]; # special keys, such as "caps:escape"
+      inputMethod = [ ]; # chinese | japanese | korean: typing with an input method
     };
     # rustyfiles | dolphin | nautilus: what opens folders. nautilus is GNOME's Files; on Plasma it
     # means Dolphin. The desktop's own is always installed too.
     fileManager = "rustyfiles";
+    desktopRemove = [ ]; # programs of the desktop to leave out: names from lib/desktop-programs.json
+    desktopSettings = {
+      nightLight = false; # warmer colours in the evening
+      windowButtons = "standard"; # standard | left | close (only that button)
+      screenScale = 0; # GNOME and XFCE: 0 (automatic), 100 or 200 percent
+    };
+    defaultApps = { # what opens a file: names of .desktop files, or "" for the desktop's own choice
+      audio = "";
+      midi = "";
+      video = "";
+      web = "";
+    };
+    fonts.extra = [ ]; # cjk (Chinese, Japanese, Korean) | world (all other scripts)
+    browser = {
+      homepage = "";
+      languages = [ ]; # of Firefox itself, such as "nl"; fetched from Mozilla at the first start
+      noTelemetry = false;
+    };
+    network.openPorts = [ ]; # openings in the firewall: "udp:9000", "tcp:8000-8010"
     twinDesk = false; # share mouse, keyboard, clipboard, files and screens with your other computers and phone
     taskbar.pinned = [ # .desktop names, left to right
       "com.rustyfiles.linux"
@@ -105,7 +127,24 @@ let
       dawMode = true; # tune the machine while a music program runs
       tickless = false; # nohz_full=all
       extraDaws = [ ]; # more program names that switch DAW mode on
+      smt = true; # false: one thread for each processor core (nosmt)
+      laptop = false; # longer battery life while no music program runs. Not with power = "maximum"
+      wifiAwake = false; # Wi-Fi without power saving
     };
+    hardware = {
+      # auto | nvidia (GTX 16, RTX and newer) | nvidia-580 (GTX 750 to GTX 10) | nvidia-470 (GTX 600 and 700):
+      # NVIDIA's own driver, which is compiled on the building PC and needs unfree.
+      graphics = "auto";
+      # Mesa has the graphics drivers for AMD, Intel and NVIDIA, and is always there. Extra parts of it:
+      # opencl: programs may calculate on the graphics card | tools: programs that show what the card can do
+      mesa = [ ];
+      videoAcceleration = false; # the graphics card plays video, not the processor
+      bluetooth = true;
+      devices = [ ]; # streamdeck | tablet (OpenTabletDriver)
+      extraDrivers = [ ]; # drivers outside the Linux kernel: names from lib/drivers.json
+    };
+    kernelSettings.blockModules = [ ]; # drivers that must not load, such as "nouveau"
+    memory.zram = false; # compressed memory on the live system; an installed one always has it
     tray = {
       latencyChecker = true; # the Latency Checker's icon next to the clock
     };
@@ -113,6 +152,10 @@ let
       enable = true;
       vstBridge = true;
       parts = [ ]; # winetricks names, such as "vcrun2022"; fetched from their makers at the first start
+      scale = 100; # percent: 100, 125, 150, 175 or 200. Larger Windows programs on a sharp screen
+      wine = "stable"; # stable | staging (newer, more fixes, more risk)
+      asio = true; # an ASIO driver for Windows music programs
+      manager = ""; # bottles | lutris | heroic: a separate Wine for each program
       installLive = true; # do the first-start installations on the live system too
     };
     branding = {
@@ -143,7 +186,9 @@ let
     };
     # Disks the live system can work with, next to ext4, Btrfs and FAT, which are always there.
     storage.filesystems = [ "cifs" "f2fs" "ntfs" "xfs" "zfs" ];
+    storage.scheduler = "auto"; # bfq: smoother reading from hard disks. SSDs keep their own
     extras = {
+      printing = false;
       flatpak = false; # programs from Flathub
       appimage = false; # start AppImage files with a double click
     };
@@ -151,6 +196,19 @@ let
   };
 
   looks = lib.importJSON ./looks.json;
+  desktopPrograms = lib.importJSON ./desktop-programs.json;
+  drivers = lib.importJSON ./drivers.json;
+  graphics = [ "auto" "nvidia" "nvidia-580" "nvidia-470" ];
+  each = choices: list: builtins.isList list && lib.allUnique list && lib.all (n: lib.elem n choices) list;
+  # "udp:9000" or "udp:9000-9010", from a low to a high port.
+  port =
+    text:
+    let
+      found = if builtins.isString text then builtins.match "(tcp|udp):([1-9][0-9]{0,4})(-([1-9][0-9]{0,4}))?" text else null;
+      first = lib.toInt (builtins.elemAt found 1);
+      last = if builtins.elemAt found 3 == null then first else lib.toInt (builtins.elemAt found 3);
+    in
+    found != null && first <= last && last <= 65535;
   user = builtins.fromJSON (builtins.readFile file);
 
   # Fail on a misspelled key instead of silently ignoring it.
@@ -208,16 +266,17 @@ assert check (lib.elem p.kernel [ "default" "latest" "zen" "realtime" ]) "kernel
 assert check (between 1 60 p.boot.timeout) "boot.timeout must be from 1 to 60 seconds";
 assert check (bool [ "boot" "textMenu" ]) "boot.textMenu must be true or false";
 assert check (builtins.isList p.boot.entries && builtins.length p.boot.entries <= 6 && lib.all (
-  e: builtins.isAttrs e && removeAttrs e [ "name" "kernel" "parameters" ] == { } && (e ? kernel || (e.parameters or [ ]) != [ ])
+  e: builtins.isAttrs e && removeAttrs e [ "name" "kernel" "graphics" "parameters" ] == { } && (e ? kernel || e ? graphics || (e.parameters or [ ]) != [ ])
     && matches "[A-Za-z0-9][A-Za-z0-9 ._-]{0,31}" (e.name or "")
     && lib.elem (e.kernel or "default") [ "default" "latest" "zen" "realtime" ]
+    && lib.elem (e.graphics or "auto") graphics
     && builtins.isList (e.parameters or [ ]) && builtins.length (e.parameters or [ ]) <= 10
     && lib.all (word: matches "[A-Za-z0-9._,:=-]{1,100}" word) (e.parameters or [ ])
-) p.boot.entries) "boot.entries: at most 6, each with a name, and a kernel or parameters";
+) p.boot.entries) "boot.entries: at most 6, each with a name, and a kernel, graphics or parameters";
 assert check (lib.allUnique (map (e: lib.toLower e.name) p.boot.entries)) "two entries of the start menu have the same name";
 assert check (bool [ "boot" "memtest" ] && bool [ "boot" "splash" ] && bool [ "boot" "messages" ]) "boot.memtest, boot.splash and boot.messages must be true or false";
 assert check (lib.elem p.boot.splashTheme [ "bgrt" "spinner" ]) "boot.splashTheme must be bgrt or spinner";
-assert check (lib.elem p.desktop [ "gnome" "plasma" ]) "desktop must be gnome or plasma";
+assert check (lib.elem p.desktop [ "gnome" "plasma" "xfce" ]) "desktop must be gnome, plasma or xfce";
 assert check (lib.elem p.theme.macStyle [ "off" "whitesur" "tahoe" ]) "theme.macStyle must be off, whitesur or tahoe";
 assert check (p.theme.macStyle == "off" || p.desktop == "gnome") "the MacOSStyle theme is made for GNOME: set desktop to gnome, or theme.macStyle to off";
 assert check (lib.elem p.theme.mode [ "dark" "light" ]) "theme.mode must be dark or light";
@@ -243,7 +302,24 @@ assert check (matches "[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+){0,2}" p.locale.timeZone
 assert check (matches "[a-z]{2,3}_[A-Z]{2}" p.locale.language) "locale.language must look like en_US";
 assert check (matches "([a-z]{2,3}_[A-Z]{2})?" p.locale.formats) "locale.formats must be empty or look like nl_NL";
 assert check (matches "[a-z]{2,8}(:[a-z0-9_-]{1,24})?" p.locale.keyboard) "locale.keyboard must look like us or us:intl";
-assert check (lib.elem p.fileManager [ "rustyfiles" "dolphin" "nautilus" ]) "fileManager must be rustyfiles, dolphin or nautilus";
+assert check (builtins.isList p.locale.more && lib.allUnique p.locale.more && builtins.length p.locale.more <= 40 && lib.all (matches "[a-z]{2,3}_[A-Z]{2}") p.locale.more) "locale.more: codes such as de_DE, each once, at most 40";
+assert check (each [ "caps:escape" "caps:ctrl_modifier" "caps:none" "ctrl:swapcaps" "compose:ralt" "compose:rctrl" "compose:menu" "lv3:ralt_switch" "altwin:swap_alt_win" "numpad:mac" ] p.locale.keyboardOptions) "locale.keyboardOptions: a name that is not in the list of docs/04-iso-builder.md";
+assert check (each [ "chinese" "japanese" "korean" ] p.locale.inputMethod) "locale.inputMethod: chinese, japanese or korean, each once";
+assert check (each (lib.concatMap lib.attrNames (lib.attrValues desktopPrograms)) p.desktopRemove) "desktopRemove: only programs from lib/desktop-programs.json, each once";
+assert check (bool [ "desktopSettings" "nightLight" ]) "desktopSettings.nightLight must be true or false";
+assert check (lib.elem p.desktopSettings.windowButtons [ "standard" "left" "close" ]) "desktopSettings.windowButtons must be standard, left or close";
+assert check (lib.elem p.desktopSettings.screenScale [ 0 100 200 ]) "desktopSettings.screenScale must be 0, 100 or 200";
+assert check (lib.all (name: name == "" || packageName name) (lib.attrValues p.defaultApps)) "defaultApps: names of .desktop files, without .desktop";
+assert check (each [ "cjk" "world" ] p.fonts.extra) "fonts.extra: cjk or world, each once";
+assert check (matches "(https?://[A-Za-z0-9._~:/?#&=%+-]{1,200})?" p.browser.homepage) "browser.homepage must be empty or an address that starts with https://";
+assert check (each [ "cs" "da" "de" "el" "es-ES" "fi" "fr" "hu" "it" "ja" "ko" "nb-NO" "nl" "pl" "pt-BR" "pt-PT" "ro" "ru" "sv-SE" "tr" "uk" "zh-CN" "zh-TW" ] p.browser.languages) "browser.languages: a language that is not in the list of docs/04-iso-builder.md";
+assert check (bool [ "browser" "noTelemetry" ] && bool [ "extras" "printing" ]) "browser.noTelemetry and extras.printing must be true or false";
+assert check (builtins.isList p.network.openPorts && lib.allUnique p.network.openPorts && builtins.length p.network.openPorts <= 40 && lib.all port p.network.openPorts) "network.openPorts: such as udp:9000 or tcp:8000-8010, each once, at most 40";
+assert check (lib.elem p.windows.scale [ 100 125 150 175 200 ]) "windows.scale must be 100, 125, 150, 175 or 200";
+assert check (lib.elem p.windows.wine [ "stable" "staging" ]) "windows.wine must be stable or staging";
+assert check (bool [ "windows" "asio" ]) "windows.asio must be true or false";
+assert check (lib.elem p.windows.manager [ "" "bottles" "lutris" "heroic" ]) "windows.manager must be empty, bottles, lutris or heroic";
+assert check (lib.elem p.fileManager [ "rustyfiles" "dolphin" "nautilus" "thunar" ]) "fileManager must be rustyfiles, dolphin, nautilus or thunar";
 assert check (bool [ "twinDesk" ]) "twinDesk must be true or false";
 assert check (allNames p.taskbar.pinned && builtins.length p.taskbar.pinned <= 12) "taskbar.pinned: at most 12 program names, such as firefox";
 assert check (lib.elem p.audio.server [ "pipewire" "jack2" ]) "audio.server must be pipewire or jack2";
@@ -275,6 +351,18 @@ assert check (allNames p.audio.daws && allNames p.audio.plugins && allNames p.pa
 assert check (lib.elem p.tuning.power [ "maximum" "automatic" ]) "tuning.power must be maximum or automatic";
 assert check (bool [ "tuning" "idlePolling" ]) "tuning.idlePolling must be true or false";
 assert check (bool [ "tuning" "dawMode" ] && bool [ "tuning" "tickless" ]) "tuning.dawMode and tuning.tickless must be true or false";
+assert check (bool [ "tuning" "smt" ] && bool [ "tuning" "laptop" ] && bool [ "tuning" "wifiAwake" ]) "tuning.smt, tuning.laptop and tuning.wifiAwake must be true or false";
+assert check (!p.tuning.laptop || p.tuning.power == "automatic") "tuning.laptop saves power and tuning.power = maximum does not: choose one";
+assert check (!p.tuning.laptop || !p.tuning.idlePolling) "tuning.laptop saves power and tuning.idlePolling does not: choose one";
+assert check (lib.elem p.hardware.graphics graphics) "hardware.graphics must be auto, nvidia, nvidia-580 or nvidia-470";
+assert check (p.unfree || lib.all (choice: choice == "auto") ([ p.hardware.graphics ] ++ map (e: e.graphics or "auto") p.boot.entries)) "NVIDIA's driver is proprietary: set unfree to true, or graphics to auto";
+assert check (bool [ "hardware" "videoAcceleration" ] && bool [ "hardware" "bluetooth" ]) "hardware.videoAcceleration and hardware.bluetooth must be true or false";
+assert check (each [ "opencl" "tools" ] p.hardware.mesa) "hardware.mesa: opencl or tools, each once";
+assert check (each [ "streamdeck" "tablet" ] p.hardware.devices) "hardware.devices: streamdeck or tablet, each once";
+assert check (each (lib.attrNames drivers) p.hardware.extraDrivers) "hardware.extraDrivers: only names from lib/drivers.json, each once";
+assert check (builtins.isList p.kernelSettings.blockModules && lib.allUnique p.kernelSettings.blockModules && builtins.length p.kernelSettings.blockModules <= 40
+  && lib.all (matches "[A-Za-z0-9_-]{1,56}") p.kernelSettings.blockModules) "kernelSettings.blockModules: names of drivers, such as nouveau, each once, at most 40";
+assert check (bool [ "memory" "zram" ]) "memory.zram must be true or false";
 assert check (bool [ "windows" "enable" ] && bool [ "windows" "vstBridge" ]) "windows.enable and windows.vstBridge must be true or false";
 assert check (bool [ "windows" "installLive" ]) "windows.installLive must be true or false";
 assert check (builtins.isList p.windows.parts && lib.allUnique p.windows.parts && lib.all (
@@ -289,6 +377,7 @@ assert check (bool [ "iso" "manuals" ] && bool [ "iso" "rescueTools" ]) "iso.man
 assert check (builtins.isList p.storage.filesystems && lib.allUnique p.storage.filesystems && lib.all (
   n: lib.elem n [ "cifs" "exfat" "f2fs" "ntfs" "xfs" "zfs" ]
 ) p.storage.filesystems) "storage.filesystems: cifs, exfat, f2fs, ntfs, xfs or zfs, each once";
+assert check (lib.elem p.storage.scheduler [ "auto" "bfq" ]) "storage.scheduler must be auto or bfq";
 assert check (bool [ "extras" "flatpak" ] && bool [ "extras" "appimage" ]) "extras.flatpak and extras.appimage must be true or false";
 assert check (lib.elem p.customModule [ "" "custom.nix" ]) "customModule must be empty or custom.nix";
 assert check (p.customModule == "" || builtins.pathExists ../payload/custom.nix) "your own NixOS settings are on, but payload/custom.nix is missing";

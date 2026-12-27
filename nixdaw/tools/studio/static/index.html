@@ -268,6 +268,7 @@
   <button type="button" data-page="system">Name and look</button>
   <button type="button" data-page="look">Icons and theme</button>
   <button type="button" data-page="kernel">Kernel and power</button>
+  <button type="button" data-page="devices">Graphics and devices</button>
   <button type="button" data-page="audio">Audio</button>
   <button type="button" data-page="desktop">Desktop</button>
   <button type="button" data-page="files">File manager</button>
@@ -378,10 +379,11 @@
         <div class="card">
           <h3>Desktop and theme</h3>
           <div class="pair">
-            <label>Desktop<select data-key="desktop" id="desktop" aria-describedby="desktopNote"><option value="gnome">GNOME</option><option value="plasma">KDE Plasma</option></select></label>
+            <label>Desktop<select data-key="desktop" id="desktop" aria-describedby="desktopNote"><option value="gnome">GNOME</option><option value="plasma">KDE Plasma</option><option value="xfce">XFCE</option></select></label>
             <label>MacOSStyle theme<select data-key="theme.macStyle" id="macStyle" aria-describedby="desktopNote"><option value="off">Off</option><option value="whitesur">MacOS WhiteSur</option><option value="tahoe">MacOS Tahoe</option></select></label>
           </div>
           <p class="result" id="desktopNote" role="status"></p>
+          <p class="hint" data-when="desktop=xfce">XFCE is the lightest of the three, for older computers. It still uses X11, the older way to draw the screen, and has no glass effect.</p>
           <p class="hint">The MacOSStyle theme brings its own windows, icons, cursor, colours, dock and blur. Both variants have the <a href="https://github.com/SannyGrooves/NixOS-MacTahoe-icon-theme" target="_blank" rel="noreferrer">MacTahoe icons</a> and cursors. Based on <a href="https://github.com/vinceliuice/WhiteSur-gtk-theme" target="_blank" rel="noreferrer">WhiteSur</a> and <a href="https://github.com/vinceliuice/MacTahoe-gtk-theme" target="_blank" rel="noreferrer">MacTahoe</a> by Vince Liuice. Not made by Apple.</p>
         </div>
         <div class="card">
@@ -452,8 +454,8 @@
             <label>Cursor<select data-key="theme.cursor" id="cursor"></select></label>
             <label>Cursor size<input type="number" data-key="theme.cursorSize" data-type="int" min="16" max="64" step="8"></label>
           </div>
-          <label class="tick"><input type="checkbox" data-key="theme.panelCentred"><span><strong>Programs in the middle of the taskbar</strong> Off: on the left. On KDE Plasma this includes the Start button.</span></label>
-          <label class="tick"><input type="checkbox" data-key="theme.panelFloating"><span><strong>Floating taskbar</strong> With a gap around it and round corners. On GNOME: only as wide as its programs.</span></label>
+          <label class="tick"><input type="checkbox" data-key="theme.panelCentred"><span><strong>Programs in the middle of the taskbar</strong> Off: on the left. On KDE Plasma and XFCE this includes the Start button.</span></label>
+          <label class="tick"><input type="checkbox" data-key="theme.panelFloating"><span><strong>Floating taskbar</strong> With a gap around it and round corners. On GNOME and XFCE: only as wide as its programs.</span></label>
         </div>
       </div>
       <div class="beside">
@@ -490,6 +492,10 @@
       <label class="tick"><input type="checkbox" data-key="tuning.dawMode"><span><strong>DAW mode</strong> Tunes the computer when REAPER, FL Studio, Ableton Live, Cubase, Nuendo or Ardour starts.</span></label>
       <label class="tick"><input type="checkbox" data-key="tuning.idlePolling"><span><strong>No processor sleep at all</strong> Not even C1. The processor runs hot all the time, which can lower its top speed. Try it only when a measurement shows it helps, and never on a laptop.</span></label>
       <label class="tick"><input type="checkbox" data-key="tuning.tickless"><span><strong>Stop the timer tick on busy cores</strong> Changed little in tests.</span></label>
+      <label class="tick" data-when="tuning.power=automatic"><input type="checkbox" data-key="tuning.laptop"><span><strong>Longer battery life</strong> For a laptop. TLP saves power while no music program runs. Sound cards are never put to sleep.</span></label>
+      <label class="tick"><input type="checkbox" data-key="tuning.smt"><span><strong>Two threads for each processor core</strong> On is normal, and fastest for many plug-ins. Off gives steadier timing with a small buffer, and less power in total. Measure both.</span></label>
+      <label class="tick"><input type="checkbox" data-key="memory.zram"><span><strong>Compressed memory on the live system</strong> For computers with 8 GB or less. An installed system always has it.</span></label>
+      <label class="tick"><input type="checkbox" data-key="tuning.wifiAwake"><span><strong>Wi-Fi without power saving</strong> Steadier sound and MIDI over the network, for a little more power.</span></label>
     </div>
     <div class="card">
       <h3>More programs that switch DAW mode on</h3>
@@ -512,9 +518,60 @@
       <h3>More entries in the start menu</h3>
       <p>The same system with another kernel or other start settings, on one stick. Useful for computers that do not start, and to compare kernels. The installer always installs the main settings, not one of these.</p>
       <div data-part="boot.entries" id="entries"></div>
-      <p class="hint" id="entrySize">Another kernel adds about 290 MB to the ISO; an entry with only start settings adds almost nothing. The full start test starts every entry, so it takes longer.</p>
+      <p class="hint" id="entrySize">Another kernel adds about 290 MB to the ISO; an entry with only start settings adds almost nothing. The full start test starts every entry, except those with NVIDIA's own driver, so it takes longer.</p>
       <div class="row" id="entryAdd" style="margin-top:10px"></div>
       <label class="tick"><input type="checkbox" data-key="boot.textMenu"><span><strong>Start menu without pictures</strong> For computers that show the menu wrongly. Only for computers that start through UEFI.</span></label>
+    </div>
+  </section>
+
+  <section id="p-devices" hidden>
+    <h2>Graphics and devices</h2>
+    <p class="lead">Most computers need nothing here: DAW-OS has the drivers of the Linux kernel, and the firmware of Wi-Fi, graphics and sound cards.</p>
+    <div class="card">
+      <h3>Graphics</h3>
+      <label>Graphics driver<select data-key="hardware.graphics" id="graphics">
+        <option value="auto">Mesa: AMD, Intel and NVIDIA (standard)</option>
+        <option value="nvidia">NVIDIA's own: GTX 16, RTX and newer</option>
+        <option value="nvidia-580">NVIDIA's own, older: GTX 750, GTX 900, GTX 10</option>
+        <option value="nvidia-470">NVIDIA's own, oldest: GTX 600 and GTX 700</option>
+      </select></label>
+      <p class="hint" data-when="hardware.graphics=auto">Mesa is always on the ISO, with OpenGL and Vulkan, also for 32-bit and Windows programs. It is the best choice for AMD and Intel. NVIDIA cards work with it too; how fast depends on their age. To try NVIDIA's own driver, add an entry for it to the start menu first, on the page Kernel and power. Then one stick works on all your computers.</p>
+      <div data-when="hardware.graphics=nvidia|nvidia-580|nvidia-470">
+        <p class="hint">Only for computers with such a card: others get no picture. The start menu therefore gets an entry <strong>Safe graphics</strong> as well.</p>
+        <p class="hint">Do not give this ISO to other people: read <a href="https://www.nvidia.com/content/DriverDownloads/licence.php?lang=us" target="_blank" rel="noreferrer">NVIDIA's licence</a> first. A laptop with two graphics chips needs settings of its own, on the page Expert.</p>
+      </div>
+      <p class="hint" data-when="hardware.graphics=nvidia-580|nvidia-470">Part of this driver is compiled on this computer, which takes some minutes.</p>
+      <p class="hint" data-when="hardware.graphics=nvidia-470">NVIDIA no longer repairs this one. It can stop working with a newer kernel, and has no settings window.</p>
+      <div data-set="hardware.mesa">
+        <label class="tick"><input type="checkbox" value="opencl"><span><strong>Calculate on the graphics card</strong> OpenCL through Mesa, for programs such as darktable. Makes the installed system about 1 GB larger.</span></label>
+        <label class="tick"><input type="checkbox" value="tools"><span><strong>Tools for graphics</strong> Show which driver is in use, what the card can do, and how busy it is.</span></label>
+      </div>
+      <label class="tick"><input type="checkbox" data-key="hardware.videoAcceleration"><span><strong>The graphics card plays video</strong> Less work for the processor when you watch video or score a film.</span></label>
+    </div>
+    <div class="card">
+      <h3>Devices</h3>
+      <label class="tick"><input type="checkbox" data-key="hardware.bluetooth"><span><strong>Bluetooth</strong> Also for MIDI. Off: one source of interruptions less, but no wireless keyboard, mouse or headphones.</span></label>
+      <div data-set="hardware.devices">
+        <label class="tick"><input type="checkbox" value="streamdeck"><span><strong>Elgato Stream Deck</strong> Its buttons, with a program to give each one a job.</span></label>
+        <label class="tick"><input type="checkbox" value="tablet"><span><strong>Drawing tablet</strong> OpenTabletDriver, for tablets that do nothing by themselves. It takes the place of the standard driver, also for Wacom.</span></label>
+      </div>
+      <label>Reading from hard disks<select data-key="storage.scheduler"><option value="auto">Standard</option><option value="bfq">Smoother: for samples on a hard disk</option></select></label>
+      <p class="hint">Only for disks that turn. An SSD keeps its own setting.</p>
+    </div>
+    <div class="card">
+      <h3>Drivers outside the Linux kernel</h3>
+      <p>Only when Wi-Fi or the network cable does not work, or often stops. Each takes the place of the kernel's own driver for that card.</p>
+      <div data-set="hardware.extraDrivers">
+        <label class="tick"><input type="checkbox" value="r8125"><span>Realtek RTL8125, network cable of 2.5 Gbit</span></label>
+        <label class="tick"><input type="checkbox" value="rtl8189es"><span>Realtek RTL8189ES, Wi-Fi in some tablets and small computers</span></label>
+        <label class="tick"><input type="checkbox" value="rtl8189fs"><span>Realtek RTL8189FS, Wi-Fi in some tablets and small computers</span></label>
+        <label class="tick"><input type="checkbox" value="rtl88x2bu"><span>Realtek RTL8812BU and RTL8822BU, Wi-Fi 5 on USB</span></label>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Drivers that must not load</h3>
+      <p>For a device that causes trouble. <code>lsmod</code> on DAW-OS shows the names.</p>
+      <div data-list="kernelSettings.blockModules" data-word="driver, such as pcspkr"></div>
     </div>
   </section>
 
@@ -599,6 +656,31 @@
         <label>Keyboard<input type="text" data-key="locale.keyboard" list="keyboards"></label>
         <datalist id="keyboards"><option value="us">US</option><option value="us:intl">US international</option><option value="gb">UK</option><option value="de">German</option><option value="fr">French</option><option value="be">Belgian</option><option value="es">Spanish</option><option value="it">Italian</option></datalist>
       </div>
+      <details><summary>More languages, special keys, and typing Chinese, Japanese or Korean</summary>
+      <div class="label">More languages to choose on DAW-OS, such as de_DE</div>
+      <div data-list="locale.more" data-word="language"></div>
+      <div class="label">Special keys</div>
+      <div data-set="locale.keyboardOptions">
+        <label class="tick"><input type="checkbox" value="caps:escape"><span><strong>Caps Lock is Escape</strong></span></label>
+        <label class="tick"><input type="checkbox" value="caps:ctrl_modifier"><span><strong>Caps Lock is Ctrl</strong></span></label>
+        <label class="tick"><input type="checkbox" value="caps:none"><span><strong>Caps Lock does nothing</strong></span></label>
+        <label class="tick"><input type="checkbox" value="ctrl:swapcaps"><span><strong>Swap Ctrl and Caps Lock</strong></span></label>
+        <label class="tick"><input type="checkbox" value="compose:ralt"><span><strong>Right Alt is Compose</strong></span></label>
+        <label class="tick"><input type="checkbox" value="compose:rctrl"><span><strong>Right Ctrl is Compose</strong></span></label>
+        <label class="tick"><input type="checkbox" value="compose:menu"><span><strong>Menu key is Compose</strong></span></label>
+        <label class="tick"><input type="checkbox" value="lv3:ralt_switch"><span><strong>Right Alt types the third character of a key</strong></span></label>
+        <label class="tick"><input type="checkbox" value="altwin:swap_alt_win"><span><strong>Swap Alt and the Windows key</strong></span></label>
+        <label class="tick"><input type="checkbox" value="numpad:mac"><span><strong>Number pad always types numbers</strong></span></label>
+      </div>
+      <p class="hint">Compose makes characters of two keys: Compose, then " and e, gives ë.</p>
+      <div class="label">Typing with an input method</div>
+      <div data-set="locale.inputMethod">
+        <label class="tick"><input type="checkbox" value="chinese"><span><strong>Chinese</strong> Pinyin.</span></label>
+        <label class="tick"><input type="checkbox" value="japanese"><span><strong>Japanese</strong> Mozc.</span></label>
+        <label class="tick"><input type="checkbox" value="korean"><span><strong>Korean</strong> Hangul.</span></label>
+      </div>
+      <p class="hint">Switch between keyboards with the Windows key and Space on GNOME, and with Ctrl and Space on KDE Plasma and XFCE.</p>
+      </details>
     </div>
     <div class="card">
       <h3>Pinned to the taskbar</h3>
@@ -614,6 +696,55 @@
       <label class="tick"><input type="checkbox" data-key="twinDesk"><span><strong>TwinDesk</strong> One mouse and keyboard for all your computers, with a shared clipboard, files and screens, and your phone too. It is in the menu, and does nothing until you open it.</span></label>
       <p class="hint">Your other devices need TwinDesk as well, from <a href="https://github.com/SannyGrooves/NixOS-TwinDesk" target="_blank" rel="noopener">github.com/SannyGrooves/NixOS-TwinDesk</a>. The tick opens the network ports it uses. The first build compiles a small part of it.</p>
     </div>
+    <div class="card">
+      <h3>How the desktop behaves</h3>
+      <div class="grid">
+        <label>Window buttons<select data-key="desktopSettings.windowButtons"><option value="standard">As in the theme</option><option value="left">On the left</option><option value="close">Only a close button</option></select></label>
+        <label data-when="desktop=gnome|xfce">Size of everything on the screen<select data-key="desktopSettings.screenScale" data-type="int"><option value="0">Automatic</option><option value="100">100 percent</option><option value="200">200 percent</option></select></label>
+      </div>
+      <label class="tick"><input type="checkbox" data-key="desktopSettings.nightLight"><span><strong>Night light</strong> Warmer colours in the evening. On XFCE it goes by the clock, from half past seven.</span></label>
+      <p class="hint">These are the first choices on DAW-OS. You can change them there in the settings.</p>
+    </div>
+    <div class="card">
+      <h3>What opens a file</h3>
+      <div class="grid">
+        <label>Sound files<input type="text" data-key="defaultApps.audio" list="apps-audio" placeholder="The desktop's own choice"></label><datalist id="apps-audio"><option value="org.gnome.Decibels">Audio Player, on GNOME</option><option value="org.kde.elisa">Elisa, on KDE Plasma</option><option value="org.audacityteam.Audacity">Audacity, when you added it</option></datalist>
+        <label>MIDI files<input type="text" data-key="defaultApps.midi" list="apps-midi" placeholder="The desktop's own choice"></label><datalist id="apps-midi"><option value="lmms">LMMS, when you added it</option><option value="org.musescore.MuseScore">MuseScore, when you added it</option></datalist>
+        <label>Videos<input type="text" data-key="defaultApps.video" list="apps-video" placeholder="The desktop's own choice"></label><datalist id="apps-video"><option value="org.gnome.Showtime">Video Player, on GNOME</option><option value="org.xfce.Parole">Parole, on XFCE</option><option value="mpv">mpv, when you added it</option></datalist>
+        <label>Web pages<input type="text" data-key="defaultApps.web" list="apps-web" placeholder="The desktop's own choice"></label><datalist id="apps-web"><option value="firefox">Firefox</option></datalist>
+      </div>
+      <p class="hint">The name of the program's .desktop file, without ".desktop". The build stops with a message when there is no such program.</p>
+    </div>
+    <div class="card">
+      <h3>Firefox</h3>
+      <div class="grid"><label>Start page<input type="text" data-key="browser.homepage" placeholder="Firefox's own" maxlength="208"></label></div>
+      <label class="tick"><input type="checkbox" data-key="browser.noTelemetry"><span><strong>No reports to Mozilla</strong> Also no sponsored tiles and stories on a new tab.</span></label>
+      <details><summary>Languages of Firefox</summary>
+      <div data-set="browser.languages" class="row">
+<label class="tick"><input type="checkbox" value="cs"><span>Čeština</span></label><label class="tick"><input type="checkbox" value="da"><span>Dansk</span></label><label class="tick"><input type="checkbox" value="de"><span>Deutsch</span></label><label class="tick"><input type="checkbox" value="el"><span>Ελληνικά</span></label><label class="tick"><input type="checkbox" value="es-ES"><span>Español</span></label><label class="tick"><input type="checkbox" value="fi"><span>Suomi</span></label><label class="tick"><input type="checkbox" value="fr"><span>Français</span></label><label class="tick"><input type="checkbox" value="hu"><span>Magyar</span></label><label class="tick"><input type="checkbox" value="it"><span>Italiano</span></label><label class="tick"><input type="checkbox" value="ja"><span>日本語</span></label><label class="tick"><input type="checkbox" value="ko"><span>한국어</span></label><label class="tick"><input type="checkbox" value="nb-NO"><span>Norsk</span></label><label class="tick"><input type="checkbox" value="nl"><span>Nederlands</span></label><label class="tick"><input type="checkbox" value="pl"><span>Polski</span></label><label class="tick"><input type="checkbox" value="pt-BR"><span>Português (Brasil)</span></label><label class="tick"><input type="checkbox" value="pt-PT"><span>Português</span></label><label class="tick"><input type="checkbox" value="ro"><span>Română</span></label><label class="tick"><input type="checkbox" value="ru"><span>Русский</span></label><label class="tick"><input type="checkbox" value="sv-SE"><span>Svenska</span></label><label class="tick"><input type="checkbox" value="tr"><span>Türkçe</span></label><label class="tick"><input type="checkbox" value="uk"><span>Українська</span></label><label class="tick"><input type="checkbox" value="zh-CN"><span>中文（简体）</span></label><label class="tick"><input type="checkbox" value="zh-TW"><span>中文（繁體）</span></label>
+      </div>
+      <p class="hint">Firefox fetches them from Mozilla the first time it starts, which needs internet. The first one in this list is the one it shows.</p>
+      </details>
+    </div>
+    <div class="card">
+      <h3>Fonts for more scripts</h3>
+      <div data-set="fonts.extra">
+        <label class="tick"><input type="checkbox" value="cjk"><span><strong>Chinese, Japanese and Korean</strong> About 60 MB. GNOME already has them.</span></label>
+        <label class="tick"><input type="checkbox" value="world"><span><strong>All other scripts</strong> Arabic, Hebrew, the scripts of India and many more.</span></label>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Printers and network</h3>
+      <label class="tick"><input type="checkbox" data-key="extras.printing"><span><strong>Printers</strong> Prints on most printers, over USB and the network.</span></label>
+      <div class="label">Openings in the firewall, such as udp:9000 or tcp:8000-8010</div>
+      <div data-list="network.openPorts" data-word="opening, such as udp:9000"></div>
+      <p class="hint">For sound or control over the network, such as OSC. Everyone in the network can reach a program that listens there. Everything else stays closed.</p>
+    </div>
+    <div class="card">
+      <h3>Leave out programs</h3>
+      <p class="hint">Tick what you do not need. Programs that DAW-OS itself uses, such as the settings and the terminal, are not in this list.</p>
+      <div data-set="desktopRemove" class="row" id="desktopRemove"></div>
+    </div>
   </section>
 
   <section id="p-files" hidden>
@@ -622,7 +753,7 @@
     <div class="card">
       <label>Search file manager to use<input type="search" id="fileSearch" placeholder="RustyFiles, Dolphin" autocomplete="off"></label>
       <ul class="found" id="fileChoices" aria-label="File managers"></ul>
-      <select data-key="fileManager" aria-label="File manager" hidden><option value="rustyfiles">RustyFiles</option><option value="dolphin">Dolphin</option><option value="nautilus">Files</option></select>
+      <select data-key="fileManager" aria-label="File manager" hidden><option value="rustyfiles">RustyFiles</option><option value="dolphin">Dolphin</option><option value="nautilus">Files</option><option value="thunar">Thunar</option></select>
       <p class="hint" data-when="fileManager=rustyfiles">The first build compiles RustyFiles, which can take half an hour or more. Its makers call the Linux version experimental, and dragging a sample into a DAW was not tried.</p>
       <p class="hint" id="fileOwn"></p>
     </div>
@@ -633,6 +764,13 @@
     <div class="card">
       <label class="tick" style="margin-top:0"><input type="checkbox" data-key="windows.enable"><span><strong>Run Windows programs</strong> Wine, with an ASIO driver for Windows music programs.</span></label>
       <label class="tick" data-when="windows.enable=true"><input type="checkbox" data-key="windows.vstBridge"><span><strong>Windows VST plug-ins in Linux programs</strong> Through yabridge.</span></label>
+      <label class="tick" data-when="windows.enable=true"><input type="checkbox" data-key="windows.asio"><span><strong>ASIO driver</strong> For Windows music programs such as FL Studio. Turn it off only when you use none.</span></label>
+      <div class="grid" data-when="windows.enable=true">
+        <label>Size of Windows programs<select data-key="windows.scale" data-type="int"><option value="100">100 percent</option><option value="125">125 percent</option><option value="150">150 percent</option><option value="175">175 percent</option><option value="200">200 percent</option></select></label>
+        <label>Wine<select data-key="windows.wine"><option value="stable">Stable</option><option value="staging">Staging: newer, more fixes, more risk</option></select></label>
+        <label>Program to manage games and other Windows programs<select data-key="windows.manager"><option value="">None</option><option value="bottles">Bottles</option><option value="lutris">Lutris</option><option value="heroic">Heroic</option></select></label>
+      </div>
+      <p class="hint" data-when="windows.enable=true">A larger size is for sharp screens, on which Windows programs are too small. It does not change Windows plug-ins inside Linux programs.</p>
     </div>
     <div class="card" data-when="windows.enable=true">
       <h3>Installers</h3>
@@ -744,6 +882,19 @@
       <p>All settings with your pictures and programs, to keep or to use on another computer. Plug-in installers are not in it.</p>
       <div class="row"><button type="button" id="saveZip">Save settings to a zip</button><button type="button" id="loadZip">Load settings from a zip</button></div>
       <input type="file" id="zipFile" accept=".zip" hidden>
+    </div>
+    <div class="card">
+      <h3>Building on this computer</h3>
+      <p>These belong to this computer, not to the ISO, and are saved at once.</p>
+      <div class="grid">
+        <label>Parts at the same time<input type="number" data-building="jobs" min="0" max="64"></label>
+        <label>Processor cores for each part<input type="number" data-building="cores" min="0" max="256"></label>
+      </div>
+      <p class="hint">0: Nix chooses, which is usually everything. Lower numbers leave room for other work, and help when a build runs out of memory.</p>
+      <label>Your own cache<input type="text" data-building="cache" placeholder="https://name.cachix.org" autocomplete="off" spellcheck="false"></label>
+      <label>Its public key<input type="text" data-building="key" placeholder="name.cachix.org-1:..." autocomplete="off" spellcheck="false"></label>
+      <p class="hint">What was compiled once, such as the realtime kernel, then comes from your cache on every computer. Leave both empty when you have none. Never type a secret key here: uploading is done outside the builder.</p>
+      <div class="row"><button type="button" id="saveBuilding">Save for this computer</button><span id="buildingSaved" class="hint" role="status"></span></div>
     </div>
     <div class="card">
       <h3>Clean up</h3>
@@ -904,10 +1055,14 @@ function changes() {
   });
   return found;
 }
+let nvidiaAllowed = false; // asked and answered on this page
 const customChanged = () => $("custom").value !== state.custom.text;
 const dirty = () => state && (customChanged() || Object.keys(changes()).length > 0);
 function fill() {
   fillLooks();
+  const own = new Map(Object.entries(state.desktopPrograms).flatMap(([desktop, programs]) => Object.entries(programs).map(([name, title]) => [name, [desktop, title]])));
+  $("desktopRemove").replaceChildren(...[...own].map(([name, [desktop, title]]) =>
+    node("label", { class: "tick", "data-when": `desktop=${desktop}` }, node("input", { type: "checkbox", value: name }), node("span", {}, title))));
   document.querySelectorAll("[data-key]").forEach((el) => {
     const value = get(state.profile, el.dataset.key);
     if (el.type === "checkbox") el.checked = Boolean(value); else el.value = el.type === "color" ? value.toLowerCase() : value ?? glassPreset()[el.dataset.glass];
@@ -920,11 +1075,13 @@ function fill() {
   lists["boot.entries"] = structuredClone(state.profile.boot.entries);
   drawEntries();
   $("custom").value = state.custom.text;
+  nvidiaAllowed = [state.profile.hardware, ...state.profile.boot.entries].some((part) => part.graphics?.startsWith("nvidia"));
+  document.querySelectorAll("[data-building]").forEach((el) => { el.value = state.building[el.dataset.building]; });
 }
 function touched() {
   document.querySelectorAll("[data-when]").forEach((el) => {
     const [path, wanted] = el.dataset.when.split("=");
-    el.hidden = String(read(key(path))) !== wanted;
+    el.hidden = !wanted.split("|").includes(String(read(key(path))));
   });
   const frames = Number(key("audio.quantum").value), rate = Number(key("audio.rate").value);
   $("bufferTime").textContent = frames > 0 ? `One buffer lasts ${(frames / rate * 1000).toFixed(1)} ms. Smaller answers faster; larger is safer against dropouts.` : "";
@@ -963,7 +1120,7 @@ async function save() {
   const body = changes();
   if (!dirty()) return true;
   if (body.kernel === "realtime" && !await ask("Use the realtime kernel?", "It is compiled on this computer, which takes an hour or more.\nIt has no Intel i915 graphics driver, so a PC with Intel graphics gets a very basic screen.", "Use realtime")) return false;
-  if (body.unfree === true && !await ask("Allow proprietary programs?", "You are responsible for their licences. Many do not allow you to give the ISO to other people.", "Allow")) return false;
+  if (body.unfree === true && !nvidiaAllowed && !await ask("Allow proprietary programs?", "You are responsible for their licences. Many do not allow you to give the ISO to other people.", "Allow")) return false;
   if (customChanged()) { // first: they can only be turned on when they are there
     const text = $("custom").value;
     const own = await call("PUT", "/api/custom", text);
@@ -1052,8 +1209,15 @@ function drawBundles() {
 }
 
 /* ---- more entries in the start menu ---- */
-const READY = [{ name: "Zen kernel", kernel: "zen" }, { name: "Newest kernel", kernel: "latest" }, { name: "Safe graphics", parameters: ["nomodeset", "vga=792"] }, { name: "All in memory", parameters: ["copytoram"] }];
+const READY = [{ name: "Zen kernel", kernel: "zen" }, { name: "Newest kernel", kernel: "latest" }, { name: "Safe graphics", parameters: ["nomodeset", "vga=792"] }, { name: "All in memory", parameters: ["copytoram"] }, { name: "NVIDIA", graphics: "nvidia" }];
 const ABOUT = { nomodeset: "For a screen that stays black. Older computers, which start through BIOS, also need vga=792, a picture of 1024 by 768.", copytoram: "Needs 8 GB of memory or more. You can take the stick out once it has started." };
+/* NVIDIA's own driver is proprietary. Asks once, and then allows such programs. */
+async function allowNvidia(choice) {
+  if (!choice?.startsWith("nvidia") || nvidiaAllowed) return true;
+  if (!await ask("Use NVIDIA's own driver?", "It is proprietary, and NVIDIA wants you to accept its licence: nvidia.com, License For Customer Use of NVIDIA Software.\nDo not give an ISO with this driver to other people.\nThe download is about 400 MB. The start test cannot try it: that needs a real card.", "I accept, use it")) return false;
+  key("unfree").checked = nvidiaAllowed = true;
+  return true;
+}
 function drawEntries() {
   const list = lists["boot.entries"];
   const again = () => { drawEntries(); touched(); };
@@ -1063,16 +1227,19 @@ function drawEntries() {
     const kernel = node("select", {}, node("option", { value: "" }, "The main one"), ...Object.entries(KERNELS).map(([value, title]) => node("option", { value }, title)));
     kernel.value = entry.kernel || "";
     kernel.onchange = () => change("kernel", kernel.value);
+    const graphics = node("select", {}, node("option", { value: "" }, "The main one"), ...[...$("graphics").options].map((o) => node("option", { value: o.value }, o.text)));
+    graphics.value = entry.graphics || "";
+    graphics.onchange = async () => { if (!await allowNvidia(graphics.value)) graphics.value = entry.graphics || ""; change("graphics", graphics.value); };
     const name = field(entry.name || "", "name", (text) => text.trim());
     name.maxLength = 32;
     return node("div", { class: "entry" },
-      node("label", {}, "Name", name), node("label", {}, "Kernel", kernel),
+      node("label", {}, "Name", name), node("label", {}, "Kernel", kernel), node("label", {}, "Graphics driver", graphics),
       node("label", {}, "Start settings", field((entry.parameters || []).join(" "), "parameters", (text) => text.split(/\s+/).filter(Boolean))),
       node("div", { class: "actions" }, i ? node("button", { type: "button", class: "plain", "aria-label": `Move ${entry.name} up`, onclick: () => { list.splice(i - 1, 0, ...list.splice(i, 1)); again(); } }, "Move up") : null,
         node("button", { type: "button", class: "plain", "aria-label": `Remove ${entry.name}`, onclick: () => { list.splice(i, 1); again(); } }, "Remove")),
       ...(entry.parameters || []).filter((word) => ABOUT[word]).map((word) => node("p", { class: "hint" }, ABOUT[word])));
   }) : [node("p", { class: "hint" }, "None.")]));
-  const add = (entry, title) => node("button", { type: "button", onclick: () => { list.push(structuredClone(entry)); again(); } }, title);
+  const add = (entry, title) => node("button", { type: "button", onclick: async () => { if (!await allowNvidia(entry.graphics)) return; list.push(structuredClone(entry)); again(); } }, title);
   $("entryAdd").replaceChildren(...(list.length < 6 ? [
     ...READY.filter((r) => !list.some((entry) => entry.name === r.name)).map((r) => add(r, `Add ${r.name}`)), add({ name: "" }, "Add an empty one")] : []));
 }
@@ -1092,6 +1259,7 @@ function overview() {
     ["TwinDesk", p.twinDesk ? "Included" : "Not included"],
     ["Kernel", KERNELS[p.kernel]],
     ...(p.boot.entries.length ? [["Start menu", `also ${p.boot.entries.map((entry) => entry.name).join(", ")}`]] : []),
+    ...(p.hardware.graphics === "auto" ? [] : [["Graphics driver", $("graphics").querySelector(`[value=${p.hardware.graphics}]`).text]]),
     ["Performance", p.tuning.power === "maximum" ? "Maximum" : "Automatic"],
     ["Audio", `${p.audio.server === "jack2" ? "JACK 2" : "PipeWire"}, ${p.audio.quantum} frames at ${p.audio.rate} Hz`],
     ["Own NixOS settings", p.customModule ? "On" : "Off"],
@@ -1134,7 +1302,7 @@ function palette() {
   const mode = key("theme.mode").value, mac = MACOS[macStyle()];
   if (mac) return [...mac[mode], ...ADWAITA[mode].slice(3)];
   if (lists["theme.colors"]?.length) return lists["theme.colors"];
-  return (key("desktop").value === "gnome" ? ADWAITA : BREEZE)[mode];
+  return (key("desktop").value === "plasma" ? BREEZE : ADWAITA)[mode];
 }
 const parts = (hex) => [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const luminance = (hex) => { const [r, g, b] = parts(hex).map((v) => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
@@ -1232,7 +1400,7 @@ function drawGlass(cover, optics, blur, preset) {
 }
 async function drawLook() {
   if (!state) return;
-  const gnome = key("desktop").value === "gnome", mac = macStyle() !== "off";
+  const desktop = key("desktop").value, gnome = desktop === "gnome", mac = macStyle() !== "off";
   const c = palette(), look = $("look").style, value = (name) => key("theme." + name).value;
   for (const box of [$("look"), $("s-desktop")]) {
     box.classList.toggle("gnome", gnome); box.classList.toggle("mac", mac); box.classList.toggle("tahoe", macStyle() === "tahoe");
@@ -1244,7 +1412,7 @@ async function drawLook() {
   look.setProperty("--scale", Math.min(Math.max(value("fontSize") / 10, .7), 1.6)); look.setProperty("--mscale", Math.min(Math.max(value("monoSize") / 10, .7), 1.6));
   look.setProperty("--bar", { small: .8, normal: 1, large: 1.27 }[value("panelSize")]);
   const back = `color-mix(in srgb, #${c[0]} ${{ adaptive: 80, translucent: 60, opaque: 100 }[value("panelOpacity")]}%, transparent)`;
-  const glass = gnome ? "off" : value("glassEffect"), clear = GLASS[glass]?.clear;
+  const glass = desktop === "plasma" ? value("glassEffect") : "off", clear = GLASS[glass]?.clear;
   $("glassTune").hidden = !clear;
   $("opticsNow").value = `${value("glassOptics")}%`; $("blurNow").value = value("glassBlur");
   if (clear) drawGlass(c[0], Number(value("glassOptics")), Number(value("glassBlur")), GLASS[glass]);
@@ -1265,14 +1433,14 @@ async function drawLook() {
     (luminance(c[0]) < luminance(c[5])) !== (value("mode") === "dark") && `These colours are for a ${value("mode") === "dark" ? "light" : "dark"} desktop. Change Dark or light to match.`,
   ].filter(Boolean);
   $("contrast").replaceChildren(...weak.map((text) => node("li", {}, text)));
-  const set = value2("icons.set"), theme = set === "import" ? value2("icons.theme") : set + (value("mode") === "dark" ? "-dark" : ""), wanted = `${set}/${theme}/${state.profile.icons.sha256}/${gnome}/${mac}`;
+  const set = value2("icons.set"), theme = set === "import" ? value2("icons.theme") : set + (value("mode") === "dark" ? "-dark" : ""), wanted = `${set}/${theme}/${state.profile.icons.sha256}/${desktop}/${mac}`;
   if (wanted !== sampled) {
     sampled = wanted;
     const { ok, data } = await call("GET", `/api/icons/samples?set=${set}&theme=${encodeURIComponent(theme)}`);
     if (sampled !== wanted) return;
     samples = ok ? data : {};
     $("iconGrid").replaceChildren(...Object.entries(samples).map(([name, src]) => node("img", { src, alt: name, title: name })));
-    $("iconNote").textContent = mac ? "The MacOSStyle theme has the MacTahoe icons. This set is for when that theme is off." : set === "fluent" ? "Fluent is downloaded during the build, so there is no preview." : set === "import" ? "" : gnome ? "Both DAW-OS sets are always on the system." : "Both DAW-OS sets are always on the system. Change them later under System Settings, Icons.";
+    $("iconNote").textContent = mac ? "The MacOSStyle theme has the MacTahoe icons. This set is for when that theme is off." : set === "fluent" ? "Fluent is downloaded during the build, so there is no preview." : set === "import" ? "" : "Both DAW-OS sets are always on the system." + ({ plasma: " Change them later under System Settings, Icons.", xfce: " Change them later under Settings, Appearance." }[desktop] ?? "");
     document.querySelectorAll("[data-icon]").forEach((el) => { const src = samples[el.dataset.icon]; el.style.visibility = src ? "" : "hidden"; if (src) el.src = src; });
   }
 }
@@ -1600,7 +1768,7 @@ function drawProfiles() {
       field.select();
     };
     return node("tr", {}, title,
-      node("td", {}, p.good ? `${p.title}, ${p.desktop === "gnome" ? "GNOME" : "KDE Plasma"}, kernel: ${KERNELS[p.kernel]}` : "This file cannot be read"), node("td", {}, when(p.when)),
+      node("td", {}, p.good ? `${p.title}, ${DESKTOPS[p.desktop] ?? p.desktop}, kernel: ${KERNELS[p.kernel]}` : "This file cannot be read"), node("td", {}, when(p.when)),
       node("td", {}, p.good && !p.same ? button("Open", async () => {
         const text = "Its settings replace the current ones, which go into the history under Maintain." + (dirty() ? "\nChanges that you did not save are lost." : "");
         if (await ask(`Open ${p.name}?`, text, "Open")) profileCall("open", { name: p.name }, `${p.name} is open.`);
@@ -1778,7 +1946,7 @@ function showJob() {
   else if (job.kind === "preview") {
     text = `To download: ${r.download}, ${r.unpacked} unpacked. ${size(r.free)} is free.` + (r.heavy.length ? `\nCompiled on this computer, which can take hours: ${r.heavy.join(", ")}.` : "\nNothing large is compiled.");
   } else if (job.kind === "export") {
-    text = `Exported ${r.iso} (${size(r.bytes)}).\n` + (!r.test.run ? "This image was not tested." : `${r.test.kind === "full" ? "Full" : "Quick"} boot test: ${r.test.passed} passed, ${r.test.failed} failed${r.test.overridden ? ". You chose to export it anyway" : ""}.`) + `\nSHA-256: ${r.sha256}`;
+    text = `Exported ${r.iso} (${size(r.bytes)}).\n` + (!r.test.run ? "This image was not tested." : `${r.test.kind === "full" ? "Full" : "Quick"} boot test: ${r.test.passed} passed, ${r.test.failed} failed${r.test.overridden ? ". You chose to export it anyway" : ""}.`) + (r.test.notStarted?.length ? `\nNot started, because this needs a PC with an NVIDIA card: ${r.test.notStarted.join(", ")}.` : "") + `\nSHA-256: ${r.sha256}`;
     tone = r.test.failed ? "bad" : "good";
   } else if (job.kind === "update") { text = r.newer ? "An update is ready. Keep or discard it above." : "You have the newest packages of this release."; tone = "good"; }
   else if (job.kind === "clean") { text = `${size(r.freed)} freed, ${r.isos.length} old ISO file${r.isos.length === 1 ? "" : "s"} removed.`; tone = "good"; }
@@ -1837,6 +2005,18 @@ $("keepUpdate").onclick = async () => {
   start("/api/update/keep");
 };
 $("discardUpdate").onclick = () => start("/api/update/discard");
+$("graphics").onchange = async () => { if (!await allowNvidia($("graphics").value)) $("graphics").value = state.profile.hardware.graphics; touched(); };
+$("saveBuilding").onclick = async () => {
+  clearErrors();
+  const wanted = Object.fromEntries([...document.querySelectorAll("[data-building]")].map((el) => [el.dataset.building, el.type === "number" ? Number(el.value) : el.value.trim()]));
+  const { ok, data } = await call("PUT", "/api/building", JSON.stringify(wanted));
+  $("buildingSaved").textContent = ok ? "Saved" : "Not saved";
+  if (ok) { state.building = wanted; return; }
+  for (const [name, text] of Object.entries(data.errors)) {
+    const el = document.querySelector(`[data-building="${name.replace("building.", "")}"]`);
+    if (el) { el.setAttribute("aria-invalid", "true"); el.after(node("p", { class: "error" }, text)); } else message(text, "bad");
+  }
+};
 $("clean").onclick = async () => {
   const { data } = await call("GET", "/api/clean?keep=3");
   const old = data.isos || [];
@@ -1879,19 +2059,21 @@ tabs.forEach((tab, i) => {
 const MAC_OWN = ["#iconSet", "#iconTheme", "#iconChoose", "#scheme", "#schemeEdit", "#schemePicture", "#schemeImport", "#swatches input", "#cursor",
   '[data-key="theme.panelPosition"]', '[data-key="theme.panelCentred"]', '[data-key="theme.panelFloating"]'];
 function desktopRules() {
-  const gnome = key("desktop").value === "gnome", mac = macStyle() !== "off", name = $("macStyle").selectedOptions[0]?.text;
-  $("desktop").querySelector("[value=plasma]").disabled = mac;
+  const mac = macStyle() !== "off", name = $("macStyle").selectedOptions[0]?.text;
+  for (const other of $("desktop").options) other.disabled = mac && other.value !== "gnome";
   document.querySelectorAll(MAC_OWN.join()).forEach((el) => { el.disabled = mac; });
-  document.querySelectorAll('#glassEffect, [data-glass]').forEach((el) => { el.disabled = gnome; });
+  document.querySelectorAll('#glassEffect, [data-glass]').forEach((el) => { el.disabled = key("desktop").value !== "plasma"; });
   drawFileManagers();
-  $("desktopNote").textContent = !mac ? "" : `${name} is made for GNOME: its dock and blur are GNOME extensions. For KDE Plasma, first set MacOSStyle theme to Off.`;
+  $("desktopNote").textContent = !mac ? "" : `${name} is made for GNOME: its dock and blur are GNOME extensions. For another desktop, first set MacOSStyle theme to Off.`;
 }
-/* The other desktop has its own terminal, settings and file manager, under other names. */
+/* Each desktop has its own terminal, settings and file manager, under other names. */
+const DESKTOPS = { gnome: "GNOME", plasma: "KDE Plasma", xfce: "XFCE" };
+const OWN_FILES = { gnome: "nautilus", plasma: "dolphin", xfce: "thunar" };
 function useDesktop(name) {
-  const gnome = name === "gnome", files = key("fileManager");
+  const files = key("fileManager"), place = ["plasma", "gnome", "xfce"].indexOf(name);
   key("desktop").value = name;
-  if (files.value === "nautilus" && !gnome) files.value = "dolphin";
-  const twin = Object.fromEntries(state.looks.twins.map(([kde, gtk]) => gnome ? [kde, gtk] : [gtk, kde]));
+  if (files.value === "nautilus" || files.value === "thunar") files.value = OWN_FILES[name];
+  const twin = Object.fromEntries(state.looks.twins.flatMap((same) => same.map((pin) => [pin, same[place]])));
   lists["taskbar.pinned"] = [...new Set(lists["taskbar.pinned"].map((pin) => pin === FOLDERS[files.value] ? pin : twin[pin] ?? pin))];
   drawList(document.querySelector('[data-list="taskbar.pinned"]'));
 }
@@ -1901,12 +2083,13 @@ $("macStyle").addEventListener("change", () => { if (macStyle() !== "off") useDe
 /* The file managers to choose from. "words" is what else you can search for. */
 const FILE_MANAGERS = [
   { value: "rustyfiles", name: "RustyFiles", words: "windows explorer standard default", about: "The standard choice. Looks like Windows Explorer.", from: "github.com/SannyGrooves/NixOS-rustyfiles" },
-  { value: "dolphin", name: "Dolphin", words: "kde plasma", about: "The file manager of KDE Plasma. Works on GNOME too." },
-  { value: "nautilus", name: "Files", words: "gnome nautilus", about: "The file manager of GNOME, also called Nautilus.", gnome: true },
+  { value: "dolphin", name: "Dolphin", words: "kde plasma", about: "The file manager of KDE Plasma. Works on the others too." },
+  { value: "nautilus", name: "Files", words: "gnome nautilus", about: "The file manager of GNOME, also called Nautilus.", only: "gnome" },
+  { value: "thunar", name: "Thunar", words: "xfce", about: "The file manager of XFCE. Small and quick.", only: "xfce" },
 ];
 function drawFileManagers() {
-  const gnome = key("desktop").value === "gnome", select = key("fileManager"), text = $("fileSearch").value.trim().toLowerCase();
-  const fits = FILE_MANAGERS.filter((f) => (gnome || !f.gnome) && `${f.name} ${f.words} ${f.about} ${f.from ?? ""}`.toLowerCase().includes(text));
+  const desktop = key("desktop").value, select = key("fileManager"), text = $("fileSearch").value.trim().toLowerCase();
+  const fits = FILE_MANAGERS.filter((f) => (!f.only || f.only === desktop) && `${f.name} ${f.words} ${f.about} ${f.from ?? ""}`.toLowerCase().includes(text));
   $("fileChoices").replaceChildren(...(fits.length ? fits.map((f) => node("li", {},
     node("div", {}, node("strong", {}, f.name), node("small", {}, f.about), f.from ? node("small", {}, "From ", node("a", { href: `https://${f.from}`, target: "_blank", rel: "noreferrer" }, f.from)) : null),
     f.value === select.value ? node("strong", {}, "In use") : node("button", { type: "button", "aria-label": `Use ${f.name}`, onclick: () => {
@@ -1915,12 +2098,12 @@ function drawFileManagers() {
       touched();
       $("fileSearch").focus();
     } }, "Use"))) : [node("li", {}, `No file manager to choose for “${$("fileSearch").value.trim()}”. You can add others under Linux programs; folders keep opening in ${select.selectedOptions[0]?.text}.`)]));
-  $("fileOwn").textContent = `${gnome ? "Files, GNOME's own," : "Dolphin, KDE Plasma's own,"} is always installed as well.`;
+  $("fileOwn").textContent = `${{ gnome: "Files, GNOME's own,", plasma: "Dolphin, KDE Plasma's own,", xfce: "Thunar, XFCE's own," }[desktop]} is always installed as well.`;
 }
 $("fileSearch").addEventListener("input", (event) => { event.stopPropagation(); drawFileManagers(); });
 
 /* The file manager's place on the taskbar follows the choice. Taken off the taskbar, or both on it: nothing changes. */
-const FOLDERS = { rustyfiles: "com.rustyfiles.linux", dolphin: "org.kde.dolphin", nautilus: "org.gnome.Nautilus" };
+const FOLDERS = { rustyfiles: "com.rustyfiles.linux", dolphin: "org.kde.dolphin", nautilus: "org.gnome.Nautilus", thunar: "thunar" };
 key("fileManager").addEventListener("change", (event) => {
   const list = lists["taskbar.pinned"], now = FOLDERS[event.target.value];
   const at = list.findIndex((name) => name !== now && Object.values(FOLDERS).includes(name));

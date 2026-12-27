@@ -1,0 +1,36 @@
+{
+  "gnome": {
+    "baobab": "Disk Usage",
+    "decibels": "Audio Player",
+    "gnome-calculator": "Calculator",
+    "gnome-calendar": "Calendar",
+    "gnome-characters": "Characters",
+    "gnome-clocks": "Clocks",
+    "gnome-disk-utility": "Disks",
+    "gnome-font-viewer": "Fonts",
+    "gnome-logs": "Logs",
+    "gnome-text-editor": "Text Editor",
+    "loupe": "Image Viewer",
+    "papers": "Document Viewer",
+    "seahorse": "Passwords and Keys",
+    "showtime": "Video Player",
+    "simple-scan": "Document Scanner",
+    "snapshot": "Camera",
+    "yelp": "Help"
+  },
+  "plasma": {
+    "elisa": "Elisa, music player",
+    "gwenview": "Gwenview, pictures",
+    "kate": "Kate, text editor",
+    "khelpcenter": "Help",
+    "krdp": "Remote desktop",
+    "okular": "Okular, documents",
+    "plasma-browser-integration": "Browser integration",
+    "qrca": "QR code scanner"
+  },
+  "xfce": {
+    "mousepad": "Mousepad, text editor",
+    "parole": "Parole, video player",
+    "ristretto": "Ristretto, pictures"
+  }
+}

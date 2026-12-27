@@ -1085,6 +1085,12 @@ def main():
             if splash:
                 print("[note] ignoring plasma-ksplash start timeout (emulation is slow)")
                 failed = [line for line in failed if line not in splash]
+        firmware = [line for line in failed if "fwupd-refresh" in line]
+        if firmware:  # it fetches the list of firmware updates, which says nothing about the image when there is no internet
+            _, out = sh("journalctl -b -u fwupd-refresh --no-pager | grep -iE 'download|resolve|connect|network|proxy' | tail -3")
+            if out.strip():
+                print(f"[note] ignoring fwupd-refresh, which needs internet: {' '.join(out.split())[-200:]}")
+                failed = [line for line in failed if line not in firmware]
         _, out = sh("sudo coredumpctl list --no-legend --no-pager 2>/dev/null | grep -o '/nix/store/[^ ]*'")
         crashed = [line.rsplit("/", 1)[-1] for line in out.split() if line.startswith("/nix/store/")]
         check("no program crashed, the desktop included", not crashed, " ".join(crashed))

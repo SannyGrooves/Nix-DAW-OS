@@ -697,6 +697,10 @@ def check_choices(sh, check, profile):
     boot = profile["boot"]
     check("start-up picture and messages", ("loaded" in out.split()) == boot["splash"] and (f"loglevel={7 if boot['messages'] else 4}" in out), " ".join(out.split())[-120:])
     check("manuals", has("test -e /run/current-system/sw/share/man/man1/ls.1.gz") == profile["iso"]["manuals"])
+    _, out = sh("ls /iso/Files 2>/dev/null")
+    check("your own files are on the stick", sorted(out.split()) == sorted(profile["iso"]["files"]), " ".join(out.split()))
+    check("parts for virtual machines", has("systemctl cat vmtoolsd.service vmware.service 2>/dev/null | grep -q .") == profile["iso"]["vmTools"])
+    check("the stick can keep files only when that is chosen", has("command -v daw-os-keep") == profile["live"]["persistence"])
     check("rescue tools", has("command -v gparted") == profile["iso"]["rescueTools"])
     chosen = profile["storage"]["filesystems"]
     found = {name: has(f"command -v {tool} || sudo sh -c 'command -v {tool}'") for name, tool in (("xfs", "mkfs.xfs"), ("ntfs", "mkfs.ntfs"), ("f2fs", "mkfs.f2fs"))}

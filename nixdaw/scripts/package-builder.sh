@@ -26,7 +26,7 @@ if folder.exists():
         sys.exit(f"{folder} exists and was not made by this script. Move it away first.")
     shutil.rmtree(folder)
 
-personal = re.compile(r"payload/.*\.(exe|msi|zip)|payload/custom\.nix|profiles/.*|branding/(logo|wallpaper|bootImage)\..*", re.I)
+personal = re.compile(r"payload/.*\.(exe|msi|zip)|payload/custom\.nix|payload/files/.*|profiles/.*|branding/(logo|wallpaper|bootImage)\..*", re.I)
 files = subprocess.run(["git", "ls-files", "-z"], capture_output=True, check=True).stdout.decode().split("\0")
 files = [f for f in files if f and not personal.fullmatch(f)]
 for file in files:

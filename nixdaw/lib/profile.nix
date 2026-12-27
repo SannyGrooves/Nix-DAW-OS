@@ -182,6 +182,8 @@ let
     iso = {
       compression = "release"; # release (small, slow) | balanced | fast (bigger, quick) | none (only for tests)
       manuals = true; # the manuals of NixOS and of the programs
+      vmTools = true; # parts for virtual machines: VMware, Hyper-V, QEMU
+      files = [ ]; # names in payload/files/, for the folder "Files" on the stick, which Windows can read
       rescueTools = true; # GParted, Vim, Nano and graphics tests
     };
     # Disks the live system can work with, next to ext4, Btrfs and FAT, which are always there.
@@ -192,6 +194,8 @@ let
       flatpak = false; # programs from Flathub
       appimage = false; # start AppImage files with a double click
     };
+    # Keep the files in /home on the USB stick between starts, after daw-os-keep made room there.
+    live.persistence = false;
     # What daw-os-install offers first. The person who installs can change it; the new system keeps the choice.
     install = {
       encrypt = "ask"; # ask | yes | no: a password before the start
@@ -332,6 +336,9 @@ assert check (lib.elem p.windows.wine [ "stable" "staging" ]) "windows.wine must
 assert check (bool [ "windows" "asio" ]) "windows.asio must be true or false";
 assert check (lib.elem p.windows.manager [ "" "bottles" "lutris" "heroic" ]) "windows.manager must be empty, bottles, lutris or heroic";
 assert check (lib.elem p.fileManager [ "rustyfiles" "dolphin" "nautilus" "thunar" ]) "fileManager must be rustyfiles, dolphin, nautilus or thunar";
+assert check (bool [ "live" "persistence" ] && bool [ "iso" "vmTools" ]) "live.persistence and iso.vmTools must be true or false";
+assert check (builtins.isList p.iso.files && builtins.length p.iso.files <= 50 && lib.allUnique (map lib.toLower p.iso.files) && lib.all (matches "[A-Za-z0-9][A-Za-z0-9._-]{0,63}") p.iso.files && !lib.elem "autorun.inf" (map lib.toLower p.iso.files)) "iso.files: letters, digits, . _ - only, each once, at most 50";
+assert check (lib.all (file: builtins.pathExists (../payload/files + "/${file}")) p.iso.files) "iso.files: a file is missing in payload/files";
 assert check (lib.elem p.install.encrypt [ "ask" "yes" "no" ]) "install.encrypt must be ask, yes or no";
 assert check (lib.elem p.install.layout [ "btrfs" "ext4" ]) "install.layout must be btrfs or ext4";
 assert check (lib.elem p.install.besideWindows [ "ask" "no" ]) "install.besideWindows must be ask or no";

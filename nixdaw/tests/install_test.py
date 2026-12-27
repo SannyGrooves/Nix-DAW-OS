@@ -70,7 +70,8 @@ class Machine:
             args.qemu, "-machine", "q35", "-accel", "kvm" if kvm else "tcg,thread=multi,tb-size=512",
             "-cpu", "host" if kvm else "max", "-smp", "4" if kvm else str(min(4, os.cpu_count() or 2)), "-m", args.memory,
             "-smbios", "type=11,value=io.systemd.credential:getty.ttys.serial=ttyS0",
-            "-drive", f"if=virtio,format=qcow2,cache=unsafe,file={work}/disk.qcow2",
+            *(["-device", "qemu-xhci", "-drive", f"if=none,id=stick,format=raw,cache=unsafe,file={args.stick}", "-device", "usb-storage,drive=stick,bootindex=1"]
+              if getattr(args, "stick", None) else ["-drive", f"if=virtio,format=qcow2,cache=unsafe,file={work}/disk.qcow2"]),
             "-vga", "none", "-device", "virtio-vga,xres=1280,yres=800",
             "-audiodev", "none,id=snd", "-device", "intel-hda", "-device", "hda-duplex,audiodev=snd",
             "-nic", "user,model=virtio-net-pci", "-display", "none",

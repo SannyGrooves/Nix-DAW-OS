@@ -979,6 +979,13 @@
       <p>Without the manuals, the repair tools and all disks but NTFS, the ISO is only about 85 MB smaller. Fewer programs and plug-ins save far more: after an export, open "What takes the most space".</p>
       <label class="tick"><input type="checkbox" data-key="iso.manuals"><span><strong>Manuals</strong> The manuals of NixOS and of the programs. They are also on the internet.</span></label>
       <label class="tick"><input type="checkbox" data-key="iso.rescueTools"><span><strong>Repair tools</strong> GParted for disks, Vim and Nano for text files, and graphics tests.</span></label>
+      <label class="tick"><input type="checkbox" data-key="iso.vmTools"><span><strong>Parts for virtual machines</strong> A better picture and mouse in VMware, Hyper-V and QEMU. A real computer does not need them.</span></label>
+      <label class="tick"><input type="checkbox" data-key="live.persistence"><span><strong>Can keep files on the USB stick</strong> Adds "Keep files on this stick" to the Start menu. It makes room behind the ISO, and from the next start on, your files and settings stay. They are not encrypted: who finds the stick can read them.</span></label>
+      <p style="margin-top:18px"><strong>Your own files on the stick</strong></p>
+      <p class="hint">Such as a manual or a song list. They are in the folder <strong>Files</strong> of the stick, which Windows can read too. Everyone with the ISO can read them.</p>
+      <div class="scroll"><table id="files"></table></div>
+      <div class="row" style="margin-top:10px"><button type="button" id="addFile">Add a file</button></div>
+      <input type="file" id="fileFile" hidden multiple>
       <p style="margin-top:18px"><strong>Disks that the live system can use</strong></p>
       <p class="hint">Disks of Linux (ext4, Btrfs) and FAT sticks always work.</p>
       <div data-set="storage.filesystems">
@@ -1201,7 +1208,7 @@ async function refresh() {
   if (!ok) { message(data.errors?.connection || "Open the address that the tool printed in the terminal.", "bad"); return false; }
   state = data;
   $("version").textContent = state.builder;
-  fill(); touched(); drawApps(); drawPlugins(); drawHistory(); drawCandidate(); drawProfiles();
+  fill(); touched(); drawApps(); drawFiles(); drawPlugins(); drawHistory(); drawCandidate(); drawProfiles();
   return true;
 }
 
@@ -1765,14 +1772,37 @@ async function reload() {
     key("icons.set").value = data.profile.icons.set; key("icons.theme").value = data.profile.icons.theme;
   }
   profile.icons = data.profile.icons;
+  profile.iso = { ...profile.iso, files: data.profile.iso.files };
   profile.apps = data.profile.apps; profile.plugins = data.profile.plugins; profile.branding = { ...profile.branding, ...Object.fromEntries(PICTURES.map(([k]) => [k, data.profile.branding[k]])) };
   if (!customChanged()) $("custom").value = data.custom.text;
   state = { ...data, profile };
   for (const [k] of PICTURES) branding[k] = data.profile.branding[k];
   stamp = Date.now();
-  drawApps(); drawPlugins(); drawHistory(); drawCandidate(); drawProfiles(); touched();
+  drawApps(); drawFiles(); drawPlugins(); drawHistory(); drawCandidate(); drawProfiles(); touched();
 }
 $("appChoose").onclick = () => $("appFile").click();
+function drawFiles() {
+  $("files").replaceChildren(...state.files.map((item) => node("tr", {}, node("td", {}, item.file), node("td", {}, item.bytes === null ? "file missing" : size(item.bytes)),
+    node("td", {}, node("button", { type: "button", class: "plain", "aria-label": `Remove ${item.file}`, onclick: async () => {
+      const { ok, data } = await call("DELETE", `/api/files?file=${encodeURIComponent(item.file)}`);
+      await reload();
+      if (!ok) message(problems(data), "bad");
+    } }, "Remove")))));
+}
+$("addFile").onclick = () => $("fileFile").click();
+$("fileFile").onchange = async (event) => {
+  const chosen = [...event.target.files];
+  event.target.value = "";
+  const wrong = [];
+  for (const file of chosen) {
+    const safe = file.name.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9._-]/g, "-").replace(/^[^A-Za-z0-9]+/, "");
+    message(`Adding ${file.name}.`);
+    const { ok, data } = await call("POST", `/api/files?file=${encodeURIComponent(safe)}`, file);
+    if (!ok) wrong.push(`${file.name}: ${problems(data)}`);
+  }
+  await reload();
+  message(wrong.length ? wrong.join("\n") : `${chosen.length === 1 ? "The file" : `${chosen.length} files`} will be in the folder Files on the stick.`, wrong.length ? "bad" : "good");
+};
 $("appFile").onchange = async (event) => {
   const file = event.target.files[0];
   event.target.value = "";

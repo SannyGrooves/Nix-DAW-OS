@@ -2,6 +2,7 @@
 { config, lib, pkgs, profile, flakeSelf, modulesPath, ... }:
 let
   installer = pkgs.callPackage ../pkgs/daw-os-install { inherit (config.system.build) nixos-install nixos-generate-config; };
+  keep = pkgs.callPackage ../pkgs/daw-os-keep { };
   inputs =
     lib.optional (profile.fileManager == "rustyfiles") "rustyfiles"
     ++ lib.optional profile.twinDesk "twindesk"
@@ -164,6 +165,30 @@ in
   # The base ISO profile enables guest agents for several hypervisors. The Xen one
   # fails on every other machine and leaves a red "failed unit" behind.
   services.xe-guest-utilities.enable = lib.mkForce false;
+  virtualisation = lib.mkIf (!profile.iso.vmTools) {
+    vmware.guest.enable = lib.mkForce false;
+    hypervGuest.enable = lib.mkForce false;
+  };
+  services.qemuGuest.enable = lib.mkIf (!profile.iso.vmTools) (lib.mkForce false);
+  services.spice-vdagentd.enable = lib.mkIf (!profile.iso.vmTools) (lib.mkForce false);
+
+  # Files that Windows and macOS see when the stick is in the computer.
+  isoImage.contents = map (file: {
+    source = ../payload/files + "/${file}";
+    target = "/Files/${file}";
+  }) profile.iso.files;
+
+  # The part of the stick behind the ISO. Without it, the start goes on after a few seconds.
+  fileSystems."/home" = lib.mkIf profile.live.persistence {
+    device = "/dev/disk/by-label/daw-os-keep";
+    fsType = "ext4";
+    options = [
+      "nofail"
+      "noatime"
+      "x-systemd.device-timeout=5s"
+      "x-systemd.before=systemd-user-sessions.service" # nobody signs in before the files are there
+    ];
+  };
 
   # The ISO carries its own source, so an installed system can start from it.
   environment.etc."nixdaw/flake".source = flakeSelf;
@@ -179,7 +204,19 @@ in
     );
   };
 
-  environment.systemPackages = [
+  environment.systemPackages = lib.optionals profile.live.persistence [
+    keep
+    (pkgs.makeDesktopItem {
+      name = "daw-os-keep";
+      desktopName = "Keep files on this stick";
+      comment = "Make room on the USB stick, so that your files stay between starts";
+      exec = "sudo ${keep}/bin/daw-os-keep";
+      terminal = true;
+      icon = "drive-removable-media-usb";
+      categories = [ "System" ];
+    })
+  ]
+  ++ [
     installer
     (pkgs.makeDesktopItem {
       name = "daw-os-install";

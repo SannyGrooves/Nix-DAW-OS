@@ -93,7 +93,7 @@ class Rules(unittest.TestCase):
             ("customModule", "../x.nix"), ("customModule", True),
             ("hardware.graphics", "amd"), ("hardware.videoAcceleration", 1), ("hardware.mesa", ["zink"]), ("hardware.bluetooth", "off"), ("hardware.devices", ["webcam"]), ("hardware.devices", ["tablet", "tablet"]),
             ("hardware.extraDrivers", ["broadcom_sta"]), ("hardware.cooling", True), ("kernelSettings.blockModules", ["a b"]), ("kernelSettings.blockModules", "pcspkr"), ("memory.zram", 1),
-            ("install.encrypt", True), ("install.layout", "zfs"), ("install.besideWindows", "yes"), ("install.swap", 65), ("install.swap", True), ("install.bootLoader", "grub"), ("install.autoLogin", 1), ("install.autoUpdate", "daily"),
+            ("install.encrypt", True), ("install.layout", "zfs"), ("install.besideWindows", "yes"), ("live.persistence", 1), ("iso.vmTools", "no"), ("iso.files", ["a b.pdf"]), ("iso.files", ["a.pdf", "A.pdf"]), ("iso.files", ["AutoRun.inf"]), ("iso.files", ["../x"]), ("install.swap", 65), ("install.swap", True), ("install.bootLoader", "grub"), ("install.autoLogin", 1), ("install.autoUpdate", "daily"),
             ("tuning.smt", 0), ("tuning.laptop", "yes"), ("tuning.wifiAwake", None), ("storage.scheduler", "none"),
             ("boot.entries", [{"name": "x", "graphics": "amd"}]),
         ]:
@@ -169,7 +169,7 @@ class Rules(unittest.TestCase):
     def test_every_new_setting_has_a_control_on_the_page(self):
         page = (REPO / "tools/studio/static/index.html").read_text()
         for path, _ in rules.flatten(rules.DEFAULTS):
-            if path in ("schema", "apps", "plugins", "icons.sha256", "branding.logo", "branding.wallpaper", "branding.bootImage", "theme.colors", "boot.entries"):
+            if path in ("schema", "apps", "plugins", "icons.sha256", "branding.logo", "branding.wallpaper", "branding.bootImage", "theme.colors", "boot.entries", "iso.files"):
                 continue  # these have a part of the page of their own
             self.assertRegex(page, rf'data-(key|list|set)="{re.escape(path)}"', path)
         for path in ("kernel", "iso.compression", "boot.splashTheme"):
@@ -387,6 +387,16 @@ class Tool(unittest.TestCase):
         self.assertEqual(self.saved(), before)
         self.assertFalse((self.root / "payload/plugins").exists())
         self.assertEqual(list((self.root / ".studio").iterdir()), [])
+
+    def test_files_for_the_stick(self):
+        self.assertEqual(self.ask("POST", "/api/files", b"%PDF-1.7", file="manual.pdf")[0], 200)
+        self.assertEqual(self.ask("POST", "/api/files", b"%PDF-1.7 new", file="manual.pdf")[0], 200)
+        self.assertEqual(self.ask("GET", "/api/state")[1]["files"], [{"file": "manual.pdf", "bytes": 12}])
+        for bad in ("../profile.json", "a b.txt", "autorun.inf", "", ".hidden"):
+            self.assertEqual(self.ask("POST", "/api/files", b"x", file=bad)[0], 400, bad)
+        self.assertEqual(self.ask("DELETE", "/api/files", file="../../profile.json")[0], 400)
+        self.assertEqual(self.ask("DELETE", "/api/files", file="manual.pdf")[0], 200)
+        self.assertEqual(self.ask("GET", "/api/state")[1]["files"], [])
 
     def test_an_upload_that_does_not_fit_on_the_disk(self):
         with unittest.mock.patch.object(studio.pipeline, "free", return_value=1000):

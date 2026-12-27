@@ -33,6 +33,7 @@ import kinds  # noqa: E402  the same look at installers as on DAW-OS itself
 sys.path.insert(0, str(HERE))
 import builder  # noqa: E402
 import building  # noqa: E402
+import compat  # noqa: E402
 import custom  # noqa: E402
 import history  # noqa: E402
 import icons  # noqa: E402
@@ -344,24 +345,26 @@ class Project:
         with self.lock:
             self._write(profiles.reset(self.root))
 
+    def repair(self, changes):
+        """The changes of a fix in compat.py. The settings of now go into the history first."""
+        with self.lock:
+            data = compat.apply(json.loads(self.profile.read_text()), changes)
+            errors = rules.validate(data)
+            if errors:
+                raise Refused({field(path): message for path, message in errors.items()})
+            history.add(self.root, "before repair", {})
+            self._write(data)
+
     def warnings(self):
         profile = json.loads(self.profile.read_text())
         listed = {app["file"] for app in profile.get("apps", [])}
         folder = self.root / "payload"
         there = {p.name for p in folder.iterdir() if p.suffix.lower() == ".exe"} if folder.is_dir() else set()
-        found = [f"{name} is in the list of programs, but its file is missing." for name in sorted(listed - there)]
-        found += [f"{name} is in payload/ but not in the list, so it is not on the image." for name in sorted(there - listed)]
-        if profile.get("icons", {}).get("set") == "import" and not self.icon_file("import").is_file():
-            found.append("The imported icons are missing. Import the zip again, or choose another set.")
-        found += [f"{item['file']} for the folder Files is missing. Add it again or remove it from the list, on the page Export." for item in self.files() if item["bytes"] is None]
-        if profile.get("customModule") and not custom.path(self.root).is_file():
-            found.append("Your own NixOS settings are on, but the file payload/custom.nix is missing. Write them again, or turn them off.")
+        # What is in the settings but missing as a file is in compat.py, with a repair.
+        found = [f"{name} is in payload/ but not in the list, so it is not on the image." for name in sorted(there - listed)]
         if custom.from_others(self.root):
             found.append("The own NixOS settings of someone else came with a settings file. They are off until you read and allow them, on the page Expert.")
         plugins = self.plugins()
-        found += [f"The plug-in installer {p['file']} is missing. Add it again or remove it from the list." for p in plugins if not p["present"]]
-        if plugins and profile.get("windows", {}).get("enable") is False:
-            found.append("Windows programs are off, so the plug-in installers are not on the image.")
         found += [f"{p['name']} cannot install by itself: its silent switches are not known. Type them on the page Windows programs, "
                   "or start it from Install Windows plug-ins on DAW-OS."
                   for p in plugins if p["firstStart"] and p["present"] and not p["switches"] and p["silent"] is None]
@@ -485,6 +488,12 @@ class Job:
                 known.update(message)
                 return
         self.steps.append(message)
+
+    def repaired(self, ids):
+        """These findings are solved, so the page does not show them any more."""
+        with self.lock:
+            if "compat" in self.outcome:
+                self.outcome["compat"] = [one for one in self.outcome["compat"] if one["id"] not in ids]
 
     def cancel(self):
         with self.lock:
@@ -620,6 +629,7 @@ class Handler(BaseHTTPRequestHandler):
             "desktopPrograms": rules.DESKTOP_PROGRAMS,
             "release": {**packages.locked(project.root)},
             "warnings": project.warnings(),
+            "compat": compat.quick(project.root),
             "history": project_history[:100],
             "custom": custom.state(project.root),
             "building": building.read(project.root),
@@ -749,6 +759,11 @@ class Handler(BaseHTTPRequestHandler):
                     return self.answer(409, busy)
                 project.reset()
                 return self.answer(200, {})
+            if method == "POST" and path == "/api/compat/fix":
+                if job.running():
+                    return self.answer(409, busy)
+                self.repair(json.loads(data).get("fixes"))
+                return self.answer(200, {})
             if method == "POST" and path == "/api/check":
                 return self.begin("check", self.server.check_command, None)
             if method == "POST" and path == "/api/preview":
@@ -773,7 +788,7 @@ class Handler(BaseHTTPRequestHandler):
                 there = Path(out) / pipeline.image_name(project.root, kind)
                 if not job.running() and wanted.get("replace") is not True and there.exists():
                     return self.answer(409, {"exists": str(there), "errors": {"out": f"{pipeline.earlier(there)}. Replace it, or give a new version number"}})
-                more = ["--replace"] if wanted.get("replace") is True else []
+                more = [f"--{name}" for name in ("replace", "anyway", "ask") if wanted.get(name) is True]
                 return self.begin("image", self.server.job_command("image", "--kind", kind, "--out", out, *more), out)
             if method == "POST" and path == "/api/update":
                 return self.begin("update", self.server.job_command("update", *self.test_option(json.loads(data))), None)
@@ -794,6 +809,22 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, AttributeError) as error:  # bad JSON, or not an object
             return self.answer(400, {"errors": {"request": str(error)}})
 
+    def repair(self, wanted):
+        """[{"id": a finding, "fix": which of its fixes}]. The page only names them; the changes are the builder's own."""
+        project, job = self.server.project, self.server.job
+        known = {one["id"]: one for one in [*job.outcome.get("compat", []), *compat.quick(project.root)]}
+        changes = []
+        if not isinstance(wanted, list) or not wanted:
+            raise Refused({"fix": "nothing to change"})
+        for one in wanted:
+            fixes = known.get(one.get("id"), {}).get("fixes", [])
+            number = one.get("fix")
+            if type(number) is not int or not 0 <= number < len(fixes):
+                raise Refused({"fix": "this advice is no longer there. Check the settings again"})
+            changes += fixes[number]["changes"]
+        project.repair(changes)
+        job.repaired([one["id"] for one in wanted])
+
     @staticmethod
     def test_option(wanted):
         test = wanted.get("test", "full")
@@ -803,7 +834,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def export_options(self, wanted):
         options = self.test_option(wanted)
-        return options + [f"--{name}" for name in ("override", "replace") if wanted.get(name) is True]
+        return options + [f"--{name}" for name in ("override", "replace", "anyway", "ask") if wanted.get(name) is True]
 
     def shot(self, name):
         """A screenshot of the last boot test of an image: FOLDER/NAME.png."""

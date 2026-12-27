@@ -337,6 +337,33 @@ class Tool(unittest.TestCase):
         self.assertEqual(self.ask("DELETE", "/api/payload", file="../profile.json")[0], 400)
         self.assertTrue((self.root / "profile.json").exists())
 
+    def conflicts(self):
+        return [one["title"] for one in self.ask("GET", "/api/state")[1]["compat"]]
+
+    def test_a_repair_uses_the_builders_own_changes_and_can_be_undone(self):
+        self.ask("PUT", "/api/profile", {"windows": {"wine": "cubase"}, "defaultApps": {"audio": "org.audacityteam.Audacity"}})
+        found = self.ask("GET", "/api/state")[1]["compat"]
+        self.assertEqual([(one["id"], one["level"]) for one in found][:2], [("opens-audio", "stop"), ("wine", "advice")])
+        for wrong in (None, [], [{"id": "opens-audio"}], [{"id": "opens-audio", "fix": 2}], [{"id": "opens-audio", "fix": -1}], [{"id": "opens-audio", "fix": True}],
+                      [{"id": "no such", "fix": 0}], ["x"]):
+            self.assertEqual(self.ask("POST", "/api/compat/fix", {"fixes": wrong})[0], 400, wrong)
+        self.assertEqual(self.ask("POST", "/api/compat/fix", {"fixes": [{"id": "opens-audio", "fix": 1}, {"id": "wine", "fix": 0}]}), (200, {}))
+        self.assertEqual((self.saved()["packages"], self.saved()["windows"]["wine"]), (["audacity"], "stable"))
+        self.assertNotIn("opens-audio", [one["id"] for one in self.ask("GET", "/api/state")[1]["compat"]])
+        before = history.entries(self.root)[0]
+        self.assertEqual(before["kind"], "before repair")
+        self.ask("POST", "/api/restore", {"id": before["id"]})
+        self.assertEqual(self.saved()["windows"]["wine"], "cubase")
+
+    def test_a_repair_of_what_a_check_found(self):
+        job = self.server.job
+        self.ask("PUT", "/api/profile", {"packages": ["nope", "htop"]})
+        fix = {"label": "Remove nope", "changes": [["remove", "packages", "nope"]]}
+        job._progress(json.dumps({"compat": [{"id": "package-nope", "level": "stop", "fixes": [fix]}, {"id": "other", "level": "advice", "fixes": []}]}))
+        self.assertEqual(self.ask("POST", "/api/compat/fix", {"fixes": [{"id": "package-nope", "fix": 0}]})[0], 200)
+        self.assertEqual(self.saved()["packages"], ["htop"])
+        self.assertEqual([one["id"] for one in job.outcome["compat"]], ["other"])
+
     def plugin(self, body, name="Synth", file="setup.exe"):
         return self.ask("POST", "/api/plugins", body, name=name, file=file)
 
@@ -417,7 +444,7 @@ class Tool(unittest.TestCase):
         self.assertEqual(self.ask("POST", "/api/import", packed)[0], 200)
         self.assertEqual(self.saved()["plugins"][0]["file"], "setup.exe")
         (self.root / "payload/plugins/setup.exe").unlink()
-        self.assertIn("installer setup.exe is missing", " ".join(self.ask("GET", "/api/state")[1]["warnings"]))
+        self.assertIn("The file setup.exe is missing", self.conflicts())
 
     def test_imported_icons_go_into_the_settings_zip(self):
         packed = io.BytesIO()
@@ -432,7 +459,7 @@ class Tool(unittest.TestCase):
         self.assertEqual(self.ask("POST", "/api/icons", b"x", name="Neon")[0], 400)
         settings, icons_now = self.ask("GET", "/api/settings.zip")[1], self.saved()["icons"]
         file.unlink()
-        self.assertIn("imported icons are missing", " ".join(self.ask("GET", "/api/state")[1]["warnings"]))
+        self.assertIn("The imported icons are missing", self.conflicts())
         self.assertEqual(self.ask("POST", "/api/import", settings)[0], 200)
         self.assertEqual((self.saved()["icons"], file.is_file()), (icons_now, True))
 
@@ -457,7 +484,7 @@ class Tool(unittest.TestCase):
         for wrong in (b"\0", b"\xff\xfe", b"#" * 200_001):
             self.assertEqual(self.ask("PUT", "/api/custom", wrong)[0], 400)
         (self.root / "payload/custom.nix").unlink()
-        self.assertIn("custom.nix is missing", " ".join(self.ask("GET", "/api/state")[1]["warnings"]))
+        self.assertIn("Your own NixOS settings are on, but there are none", self.conflicts())
         self.ask("PUT", "/api/custom", b"{ }")
         self.assertEqual(self.ask("PUT", "/api/custom", b" \n")[0], 200)
         self.assertEqual((self.saved()["customModule"], (self.root / "payload/custom.nix").exists()), ("", False))
@@ -603,7 +630,7 @@ class Tool(unittest.TestCase):
         (self.root / "payload/a.exe").unlink()
         (self.root / "payload/b.exe").write_bytes(EXE)
         text = " ".join(self.ask("GET", "/api/state")[1]["warnings"])
-        self.assertIn("a.exe is in the list", text)
+        self.assertIn("The file a.exe is missing", self.conflicts())
         self.assertIn("b.exe is in payload/ but not in the list", text)
 
     def test_progress_lines_become_steps(self):

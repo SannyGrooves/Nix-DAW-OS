@@ -28,9 +28,12 @@ echo "nix $*" >> "$FAKE/calls"
 case "$*" in
   *--version*) echo "nix (Nix) 2.34" ;;
   *"flake update"*) [ -e "$FAKE/no-news" ] || sed -i 's/26.11.1.aaaa/26.11.2.bbbb/' "${!##path:}/flake.lock" ;;
+  *path-info*cache.nixos.org*) echo '{"/nix/store/ready": {}, "/nix/store/slow": null}' ;;
   *path-info*) [ -e "$FAKE/no-sizes" ] && exit 1
      for i in $(seq 1 25); do echo "/nix/store/$(printf '%032d' "$i")-part-$i   $((i * 1000))"; done ;;
   *diff-closures*) echo "firefox: 1 -> 2" ;;
+  *#compatibility*) [ ! -e "$FAKE/bad-profile" ] || { echo "error: profile.json: no package named nope" >&2; exit 1; }
+     if [ -e "$FAKE/answers" ]; then cat "$FAKE/answers"; else echo '{"packages": {}, "drivers": {}}'; fi ;;
   *" eval "*) [ ! -e "$FAKE/bad-profile" ] || { echo "error: profile.json: no package named nope" >&2; exit 1; }; echo /nix/store/x.drv ;;
   *--dry-run*) cat "$FAKE/dry-run" >&2 ;;
   *#ovmf*|*#qemu*|*toplevel*) echo "$FAKE" ;;
@@ -130,8 +133,8 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(self.run_job("export", "--out", str(self.out)), 1)
         self.assertIn("a.exe changed after you added it", self.text)
         (folder / "a.exe").unlink()
-        self.assertEqual(self.run_job("export", "--out", str(self.out)), 1)
-        self.assertIn("it is missing", self.text)
+        self.assertEqual(self.run_job("export", "--out", str(self.out)), pipeline.CONFLICT)
+        self.assertIn("The file a.exe is missing", self.text)
         self.assertNotIn(" build ", (self.fake / "calls").read_text())
 
     def started(self, **settings):
@@ -248,6 +251,33 @@ class Pipeline(unittest.TestCase):
         # The same image again: the result of all of them is known.
         self.assertEqual(self.export("--replace"), 0, self.text)
         self.assertEqual((self.fake / "tested").read_text(), "xxx")
+
+    def test_settings_that_do_not_go_together_stop_the_export_before_the_build(self):
+        (self.fake / "answers").write_text(json.dumps({"drivers": {"zen": {"r8125": "broken"}}, "packages": {
+            "nope": {"state": "missing"}, "slow": {"state": "ok", "path": "/nix/store/slow"}, "ready": {"state": "ok", "path": "/nix/store/ready"}}}))
+        (self.root / "profile.json").write_text(json.dumps({"schema": 1, "branding": {"fileName": "demo"}, "packages": ["nope", "slow", "ready"]}))
+        self.assertEqual(self.export(), pipeline.CONFLICT)
+        found = next(m["compat"] for m in self.messages if "compat" in m)
+        self.assertEqual([(one["id"], one["level"]) for one in found], [("package-nope", "stop"), ("driver-r8125", "stop"), ("package-slow", "advice")])
+        self.assertIn("Stops the build: There is no package named nope", self.text)
+        self.assertNotIn(" build ", (self.fake / "calls").read_text())
+        self.assertEqual(self.run_job("check"), pipeline.CONFLICT)
+        self.assertEqual(self.export("--anyway"), 0, self.text)
+
+    def test_advice_is_asked_once_and_comes_back_with_the_setting(self):
+        def use(wine):
+            (self.root / "profile.json").write_text(json.dumps({"schema": 1, "branding": {"fileName": "demo"}, "windows": {"wine": wine}}))
+        use("cubase")
+        self.assertEqual(self.export("--ask"), pipeline.CONFLICT)
+        self.assertNotIn(" build ", (self.fake / "calls").read_text())
+        self.assertEqual(self.run_job("check"), 0, "advice alone does not make a check fail")
+        self.assertEqual(self.export("--ask", "--anyway"), 0, self.text)
+        self.assertEqual(self.export("--ask", "--replace"), 0, "the same advice was asked again")
+        use("stable")
+        self.assertEqual(self.export("--ask", "--replace"), 0, self.text)
+        use("cubase")
+        self.assertEqual(self.export("--ask", "--replace"), pipeline.CONFLICT)
+        self.assertEqual(self.export("--replace"), 0, "without --ask, as from a terminal, advice is only printed")
 
     def test_a_wrong_setting_is_explained(self):
         (self.fake / "bad-profile").touch()

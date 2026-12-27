@@ -168,6 +168,7 @@ The record file:
 | `POST /api/update` | prepare a candidate lock |
 | `GET /api/history` | builds and commits |
 | `PUT /api/custom`, `POST /api/custom/allow` | the person's own NixOS settings |
+| `POST /api/compat/fix` | repair settings that do not go together: `{"fixes": [{"id", "fix"}]}`, from `compat` in the state or the job |
 | `POST /api/reset` | the default settings; those of now go into the history |
 | `POST /api/profiles/save`, `open`, `rename`, `delete` | saved profiles |
 

@@ -28,7 +28,7 @@ Latency tuning, DAW mode, ASIO for Windows DAWs and how to measure your computer
 
 PipeWire is the default and suits most people: a DAW, the browser and Windows programs all have sound at the same time, and JACK programs work without changes.
 
-`"audio": { "server": "jack2", "jackDevice": "hw:0" }` runs the original JACK server instead. It opens the sound card alone, so **only JACK programs have sound**: not the browser, not the desktop. Choose it if a program needs a real JACK server. List your cards with `aplay -l`; a USB interface is often `hw:1`.
+`"audio": { "server": "jack2", "jackDevice": "hw:0" }` runs the original JACK server instead. It opens the sound card alone, so **only JACK programs have sound**: not the browser, not the desktop. Windows music programs do have sound: their ASIO driver, WineASIO, then plays through this server. Choose it if a program needs a real JACK server. List your cards with `aplay -l`; a USB interface is often `hw:1`.
 
 ## Settings for one sound card
 

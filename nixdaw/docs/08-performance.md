@@ -104,6 +104,9 @@ A small service looks every 2 seconds for a music program. When one runs, it app
 | Ableton Live | `Ableton Live ... .exe` |
 | Cubase, Nuendo | `Cubase14.exe`, `Nuendo13.exe` and so on |
 | Ardour | `ardour`, `ardour-9.x` |
+| Bitwig Studio, Studio One, Waveform, Renoise | `bitwig-studio`, `Studio One.exe`, `Waveform13`, `renoise` |
+| LMMS, Zrythm, Qtractor, Hydrogen, Audacity, Guitarix, Mixxx, Giada, SonoBus, JackTrip, Jamulus | their own name, such as `lmms` |
+| Sonic Pi, SuperCollider, Pure Data | `sonic-pi`, `scide`, `scsynth`, `supernova`, `pd` |
 
 ```bash
 nixdaw-dawmode status    # is it on, why, and what was changed
@@ -115,7 +118,7 @@ nixdaw-dawmode auto      # back to automatic (also after a restart)
 In `profile.json`:
 
 ```json
-"tuning": { "dawMode": true, "tickless": false, "extraDaws": ["bitwig-studio"] }
+"tuning": { "dawMode": true, "tickless": false, "extraDaws": ["my-synth"] }
 ```
 
 `extraDaws` adds program names. With `"dawMode": false` DAWs are not looked for: with `maximum` everything stays on, with `automatic` only the clock speed stays at `performance`.

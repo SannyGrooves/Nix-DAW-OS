@@ -79,6 +79,7 @@ in
       };
     };
     boot.loader.efi.canTouchEfiVariables = true;
+    environment.systemPackages = lib.optional install.secureBoot pkgs.sbctl;
     # Limine shows your picture and can do Secure Boot. It does not count failed starts.
     boot.loader.limine = lib.mkIf limine {
       enable = true;
@@ -92,13 +93,7 @@ in
       '';
       secureBoot = lib.mkIf install.secureBoot {
         enable = true;
-        # Made and given to the firmware once, by daw-os-install. Microsoft's keys stay, because
-        # the firmware of many graphics cards is signed with them.
-        autoGenerateKeys = true;
-        autoEnrollKeys = {
-          enable = true;
-          extraArgs = [ "--microsoft" "--firmware-builtin" ];
-        };
+        autoGenerateKeys = true; # daw-os-install gives them to the firmware
       };
     };
     boot.initrd.systemd.services.reboot-on-failure = rebootOnFailure "/bin/sleep" "/bin/systemctl";

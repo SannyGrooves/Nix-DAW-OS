@@ -82,6 +82,16 @@ def usable_disks(devices):
     return found
 
 
+def in_use(devices):
+    """What keeps the other disks from being offered, for a person who misses one."""
+    found = []
+    for device in devices:
+        points = [point for part in [device, *children(device)] for point in (part.get("mountpoints") or []) if point]
+        if device["type"] == "disk" and points and not re.match(r"(zram|loop|sr|fd|ram)", device["name"]):
+            found.append(f"{device['name']} is in use ({', '.join(points)})")
+    return "; ".join(found)
+
+
 def describe(device):
     parts = [f"{p.get('fstype') or 'unknown'}{' “' + p['label'] + '”' if p.get('label') else ''}, {p['size'] / GIB:.0f} GiB" for p in children(device)]
     holds = "; ".join(parts[:6]) if parts else "empty" if not device.get("fstype") else device["fstype"]
@@ -365,14 +375,17 @@ def ask_choices(choices, uefi):
 
 def choose(args, profile, uefi):
     answers = args.answers
-    disks = usable_disks(json.loads(read(["lsblk", "--json", "--bytes", "--output", "NAME,SIZE,MODEL,TYPE,TRAN,RO,FSTYPE,LABEL,MOUNTPOINTS"]))["blockdevices"])
+    devices = json.loads(read(["lsblk", "--json", "--bytes", "--output", "NAME,SIZE,MODEL,TYPE,TRAN,RO,FSTYPE,LABEL,MOUNTPOINTS"]))["blockdevices"]
+    disks, busy = usable_disks(devices), in_use(devices)
     names = {d["name"]: d for d in disks}
     if not disks:
-        raise Stop("There is no disk to install on. A disk that is in use is not shown.")
+        raise Stop("There is no disk to install on." + (f" {busy}. If you opened it in the file manager, eject it there." if busy else ""))
     if args.disk is None:
         print("\nDisks in this computer:\n")
         for disk in disks:
             print("  " + describe(disk) + "\n")
+        if busy:
+            print(f"Not shown: {busy}. If you opened it in the file manager, eject it there and start again.\n")
         print("Everything on the disk you choose is erased, also other systems such as Windows,\nunless the disk has free space and you choose that in the next question.")
         args.disk = question("Install on which disk? Type its name", check=lambda n: None if n in names else "type one of: " + ", ".join(names))
     if args.disk not in names:
@@ -583,6 +596,12 @@ def install(args):
                  *(path.resolve() for path in sorted(INPUTS.glob("*")))])
         run(["nixos-install", "--root", MOUNT, "--flake", f"{project}#installed", "--no-root-passwd", "--no-channel-copy",
              *args.nix_option])
+
+        if choices["secureBoot"]:
+            # Microsoft's keys stay, because the firmware of many graphics cards is signed with them,
+            # and those of the maker of the computer, when it has a list of them.
+            own = ["--firmware-builtin"] if list(SETUP_MODE.parent.glob("dbDefault-*")) else []
+            run(["nixos-enter", "--root", MOUNT, "--", "sbctl", "enroll-keys", "--microsoft", *own])
 
         print("\n4 of 5  Set your password")
         hashed = subprocess.run(["mkpasswd", "--method=yescrypt", "--stdin"], input=plan["password"], capture_output=True, text=True)

@@ -32,6 +32,10 @@ class Disks(unittest.TestCase):
         swap = disk("sde", children=[disk("sde1", type="part", mountpoints=["[SWAP]"])])
         self.assertEqual(self.names(used, swap, disk("zram0"), disk("loop0", type="loop"), disk("sr0", type="rom"), disk("sdf", ro=True), disk("nvme0n1")), ["nvme0n1"])
 
+    def test_a_missing_disk_is_explained(self):
+        opened = disk("sda", children=[disk("sda3", type="part", mountpoints=["/run/media/nixos/Windows"])])
+        self.assertEqual(install.in_use([opened, disk("sdb"), disk("zram0", mountpoints=["[SWAP]"])]), "sda is in use (/run/media/nixos/Windows)")
+
     def test_the_description_shows_what_would_be_lost(self):
         text = install.describe(disk("sda", children=[disk("sda1", 499, type="part", fstype="ntfs", label="Windows")]))
         self.assertIn("ntfs “Windows”, 499 GiB", text)

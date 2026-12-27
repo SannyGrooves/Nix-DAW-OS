@@ -127,6 +127,9 @@ jobs:
         env:
           KIND: ${{ matrix.kind }}
           FIRMWARE: ${{ matrix.firmware }}
+      - name: The end of what the computer said
+        if: failure()
+        run: for f in nixdaw/test-output/serial-*.log; do echo "== $f"; tail -c 9000 "$f"; done
       - uses: actions/upload-artifact@v7
         if: always()
         with:

@@ -1,7 +1,7 @@
 # The live ISO.
 { config, lib, pkgs, profile, flakeSelf, modulesPath, ... }:
 let
-  installer = pkgs.callPackage ../pkgs/daw-os-install { inherit (config.system.build) nixos-install nixos-generate-config; };
+  installer = pkgs.callPackage ../pkgs/daw-os-install { inherit (config.system.build) nixos-install nixos-generate-config nixos-enter; };
   inputs =
     lib.optional (profile.fileManager == "rustyfiles") "rustyfiles"
     ++ lib.optional profile.twinDesk "twindesk"

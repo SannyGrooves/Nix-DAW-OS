@@ -154,6 +154,8 @@ def install(args, work, check):
         if args.kind == "beside":
             sh(f"echo {base64.b64encode(WINDOWS.encode()).decode()} | base64 -d > /tmp/windows.sh")
             status, out = sh("sudo bash /tmp/windows.sh", 300)
+            # The file manager opens new partitions by itself, and the installer refuses a disk that is in use.
+            sh("sleep 5; for n in 1 2 3 4; do sudo umount /dev/vda$n 2>/dev/null; done; lsblk /dev/vda")
             _, before = sh(f"sudo bash -c {shlex.quote(OLD)}", 600)
             args.windows = before.split()
             if not check("a disk as Windows leaves it", status == 0 and len(args.windows) == 10, " ".join(out.split())[-300:]):

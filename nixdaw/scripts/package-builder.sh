@@ -47,6 +47,7 @@ if profile.get("apps") or profile.get("plugins") or profile.get("customModule") 
 
 shutil.move(folder / "source/installer/windows/Install.cmd", folder / "Install ISO DAW Builder.cmd")
 shutil.copy(folder / "source/installer/README.md", folder / "README.md")
+shutil.copy("../LICENSE", folder / "LICENSE.txt")
 for path in [*folder.rglob("*.cmd"), *folder.rglob("*.ps1")]:  # Windows line endings
     path.write_bytes(path.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
 

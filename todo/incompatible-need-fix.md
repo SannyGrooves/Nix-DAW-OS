@@ -11,7 +11,7 @@ Something outside this project stops these.
 | Support from Ableton, Steinberg or Image-Line | They do not support their programs in Wine | A Linux version by the maker. REAPER, Bitwig Studio and Renoise have one |
 | The ISO with Secure Boot on | It is not signed with a key that PCs know | A review by Microsoft of the start program (shim), and a signing key with its costs. An installed system can already have Secure Boot, with its own keys |
 | Realtime kernel with Intel `i915` graphics | Linux cannot build that driver for a realtime kernel | A change in Linux itself. Until then: newer Intel chips (`xe`), AMD, or the standard kernel |
-| Impossible OS code inside the Linux kernel | GPL-3.0-only and GPL-2.0-only do not go together | A second licence from the owners of that code |
+| Impossible OS code inside the Linux kernel | GPL-3.0-only (Impossible OS) and GPL-2.0-only (Linux) do not go together | A second licence from the owners of that code. DAW-OS itself is GPL 3 or later, so outside the kernel it can use that code |
 | Trying NVIDIA's own driver in the start test | An emulator has no such card | A start on a PC with the card |
 | The ISO as one file in a GitHub release | GitHub takes files up to 2 GiB; the ISO has about 4 | Another host, or parts that people put together |
 | macOS plug-ins (`.component`, macOS VST) | Nothing runs them on Linux | The Windows or Linux version of the plug-in |
@@ -61,5 +61,4 @@ An emulator says nothing about these. The [hardware checklist](../nixdaw/docs/ha
 
 ## Waits for a decision
 
-- [ ] A licence for this repository. Without one, nobody else may reuse it.
-- [ ] A release. It needs that licence, your own signing key, and a host for the ISO.
+- [ ] A release. It needs your own signing key and a host for the ISO.

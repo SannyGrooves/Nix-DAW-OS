@@ -69,7 +69,7 @@ DEFAULTS = {
     "plugins": [],
     "iso": {"compression": "release", "manuals": True, "rescueTools": True},
     "storage": {"filesystems": ["cifs", "f2fs", "ntfs", "xfs", "zfs"], "scheduler": "auto"},
-    "install": {"encrypt": "ask", "layout": "btrfs", "swap": 0, "snapshots": False, "bootLoader": "auto", "secureBoot": False, "autoLogin": False, "autoUpdate": "off"},
+    "install": {"encrypt": "ask", "layout": "btrfs", "swap": 0, "snapshots": False, "bootLoader": "auto", "secureBoot": False, "autoLogin": False, "besideWindows": "ask", "autoUpdate": "off"},
     "extras": {"printing": False, "flatpak": False, "appimage": False},
     "customModule": "",
 }
@@ -329,6 +329,7 @@ RULES = {
     "tuning.smt": switch,
     "install.encrypt": one_of("ask", "yes", "no"),
     "install.layout": one_of("btrfs", "ext4"),
+    "install.besideWindows": one_of("ask", "no"),
     "install.swap": number(0, 64),
     "install.snapshots": switch,
     "install.bootLoader": one_of("auto", "limine"),

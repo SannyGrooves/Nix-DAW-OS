@@ -40,6 +40,12 @@ in
     description = "The person who uses this computer.";
   };
 
+  options.daw.windowsStart = lib.mkOption {
+    type = lib.types.strMatching "([0-9a-f-]{36})?";
+    default = "";
+    description = "The identity of the partition Windows starts from, when DAW-OS is next to it on the same disk.";
+  };
+
   config = {
 
     nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
@@ -49,6 +55,28 @@ in
       configurationLimit = 10;
       # Like the A/B slots: an update that fails to boot 3 times is skipped.
       bootCounting.enable = true;
+      # systemd-boot starts only what is on its own partition, and Windows has another one. The small
+      # UEFI shell looks for it there: the names of the partitions differ in each computer.
+      extraFiles = lib.mkIf (config.daw.windowsStart != "") {
+        "efi/daw-os-windows/shell.efi" = "${pkgs.edk2-uefi-shell}/shell.efi";
+        "efi/daw-os-windows/startup.nsh" = pkgs.writeText "startup.nsh" ''
+          @echo -off
+          for %i in 0 1 2 3 4 5 6 7 8 9 a b c d e f
+            if exist fs%i:\EFI\Microsoft\Boot\bootmgfw.efi then
+              fs%i:\EFI\Microsoft\Boot\bootmgfw.efi
+            endif
+          endfor
+          echo Windows was not found.
+        '';
+      };
+      extraEntries = lib.mkIf (config.daw.windowsStart != "") {
+        "windows.conf" = ''
+          title Windows
+          efi /efi/daw-os-windows/shell.efi
+          options -nointerrupt -nomap -noversion -delay 0
+          sort-key z_windows
+        '';
+      };
     };
     boot.loader.efi.canTouchEfiVariables = true;
     # Limine shows your picture and can do Secure Boot. It does not count failed starts.
@@ -57,6 +85,11 @@ in
       maxGenerations = 10;
       style.wallpapers = [ "${config.daw.branding.assets}/grub-theme/background.png" ];
       style.interface.branding = profile.branding.name;
+      extraEntries = lib.mkIf (config.daw.windowsStart != "") ''
+        /Windows
+          protocol: efi
+          path: guid(${config.daw.windowsStart}):/EFI/Microsoft/Boot/bootmgfw.efi
+      '';
       secureBoot = lib.mkIf install.secureBoot {
         enable = true;
         # Made and given to the firmware once, by daw-os-install. Microsoft's keys stay, because

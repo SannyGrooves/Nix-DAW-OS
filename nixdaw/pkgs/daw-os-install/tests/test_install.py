@@ -1,5 +1,7 @@
 import os
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -81,6 +83,80 @@ class Choices(unittest.TestCase):
         for part in ('device = "/swap/swapfile"', "hardwareClockInLocalTime = true", 'crypttabExtraOpts = [ "tries=0" ]'):
             self.assertIn(part, text)
         self.assertNotIn("luks", install.local_module("jan", True, "/dev/x"))
+
+
+class FreeSpace(unittest.TestCase):
+    MIB = 2048  # sectors
+
+    def table(self, *partitions, size=500):
+        return {"label": "gpt", "id": "X", "firstlba": 34, "lastlba": size * 1024 * self.MIB - 34, "sectorsize": 512,
+                "partitions": [{"node": f"/dev/sda{n}", "start": start * self.MIB, "size": length * self.MIB, "type": kind, "uuid": f"{n}" * 36, "name": name}
+                               for n, start, length, kind, name in partitions]}
+
+    def windows(self):
+        esp = "C12A7328-F81F-11D2-BA4B-00A0C93EC93B"
+        return self.table((1, 1, 100, esp, "EFI"), (2, 101, 16, "MSR", ""), (3, 117, 200 * 1024, "NTFS", "Basic data"), (4, 499 * 1024, 800, "WinRE", ""))
+
+    def test_the_empty_parts(self):
+        spaces = install.free_spaces(self.windows())
+        self.assertEqual(spaces[0], ((117 + 200 * 1024) * self.MIB, (499 * 1024 - 117 - 200 * 1024) * self.MIB))
+        for start, size in spaces:
+            self.assertEqual((start % self.MIB, size % self.MIB), (0, 0))
+            for part in self.windows()["partitions"]:
+                self.assertTrue(start + size <= part["start"] or start >= part["start"] + part["size"])
+
+    def test_when_it_is_refused(self):
+        disk = {"size": 500 * GIB}
+        self.assertIsNone(install.why_not_beside(disk, self.windows(), True))
+        self.assertIn("BIOS", install.why_not_beside(disk, self.windows(), False))
+        self.assertIn("MBR", install.why_not_beside(disk, {**self.windows(), "label": "dos"}, True))
+        self.assertIn("Shrink", install.why_not_beside(disk, self.table((1, 1, 499 * 1024, "NTFS", "")), True))
+
+    def test_a_change_of_another_partition_is_seen(self):
+        before = self.windows()
+        more = {"node": "/dev/sda5", "start": 1, "size": 1}
+        self.assertTrue(install.keeps(before, {**before, "partitions": [*before["partitions"], more]}))
+        for key, value in (("start", 5), ("size", 5), ("type", "x"), ("name", "x"), ("uuid", "x")):
+            changed = [dict(part) for part in before["partitions"]]
+            changed[2][key] = value
+            self.assertFalse(install.keeps(before, {**before, "partitions": changed}), key)
+        self.assertFalse(install.keeps(before, {**before, "partitions": before["partitions"][:3]}))
+
+    def test_a_sleeping_windows_is_refused(self):
+        windows = disk("sda", children=[disk("sda3", type="part", fstype="ntfs")])
+        for code in (14, 15, 13):
+            with mock.patch.object(install.subprocess, "run", return_value=mock.Mock(returncode=code)), self.assertRaises(install.Stop):
+                install.check_windows(windows)
+        with mock.patch.object(install.subprocess, "run", return_value=mock.Mock(returncode=0)):
+            self.assertFalse(install.check_windows(windows))
+        self.assertTrue(install.check_windows(disk("sda", children=[disk("sda3", type="part", fstype="BitLocker")])))
+
+    @unittest.skipUnless(shutil.which("sfdisk"), "needs sfdisk")
+    def test_with_a_real_partition_table(self):
+        with tempfile.TemporaryDirectory() as folder:
+            image = f"{folder}/disk"
+            with open(image, "wb") as file:
+                file.truncate(100 * GIB)
+            old = 'label: gpt\nsize=100MiB, type=uefi, name="EFI"\nsize=16MiB, type=E3C9E316-0B5C-4DB8-817D-F92DF00215AE\nsize=40GiB, type=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7, name="Basic data"\nstart=99GiB, size=800MiB, type=DE94BBA4-06D1-4D40-A16A-BFD50179D6AC, attrs="RequiredPartition GUID:63"\n'
+            subprocess.run(["sfdisk", "--quiet", image], input=old, text=True, check=True)
+            table = install.read_table(image)
+            space = install.free_spaces(table)[0]
+            with mock.patch.object(install.Path, "mkdir"), mock.patch.object(install.Path, "write_text"), mock.patch.object(install, "run", self.without_udev):
+                boot, root, _ = install.use_free_space(image, table, space)
+            after = {p["node"]: p for p in install.read_table(image)["partitions"]}
+            self.assertEqual(len(after), 6)
+            self.assertEqual((after[boot]["size"] * 512, after[boot]["type"]), (GIB, table["partitions"][0]["type"]))
+            self.assertEqual(after[boot]["start"] + after[boot]["size"], after[root]["start"])
+            self.assertEqual(after[root]["start"] + after[root]["size"], sum(space))
+            real = subprocess.run
+            with mock.patch.object(install.subprocess, "run", lambda argv, **options: argv[0] == "udevadm" or real(argv, **options)):
+                install.remove_added(image, table, [boot, root])
+            self.assertEqual(install.read_table(image), table)
+
+    @staticmethod
+    def without_udev(argv, **options):
+        if argv[0] != "udevadm":
+            subprocess.run([str(a) for a in argv], check=True, **options)
 
 
 class Answers(unittest.TestCase):

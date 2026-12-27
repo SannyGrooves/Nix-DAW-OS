@@ -860,8 +860,13 @@
           <option value="btrfs">Btrfs (standard)</option>
           <option value="ext4">ext4</option>
         </select></label>
+        <label>Next to Windows<select data-key="install.besideWindows">
+          <option value="ask">Offer free space (standard)</option>
+          <option value="no">Whole disks only</option>
+        </select></label>
         <label>Extra memory on the disk, in GiB<input type="number" data-key="install.swap" data-type="int" min="0" max="64"></label>
       </div>
+      <p class="hint">Free space is made in Windows first, with its own Disk Management. Windows then stays as it is, and is in the start menu of DAW-OS. Make a backup before you install.</p>
       <p class="hint">An encrypted disk asks for a password at every start, and a thief cannot read it. Nobody can recover that password. Extra memory helps when large sample libraries fill the memory; it is much slower.</p>
       <label class="tick" data-when="install.layout=btrfs"><input type="checkbox" data-key="install.snapshots"><span><strong>Keep earlier versions of your files</strong> Of the last 12 hours, 7 days and 4 weeks. Needs Btrfs. This is not a backup: when the disk breaks, they are gone too.</span></label>
     </div>

@@ -201,6 +201,7 @@ let
       bootLoader = "auto"; # auto (systemd-boot, or GRUB through BIOS) | limine
       secureBoot = false; # with keys of your own; needs limine
       autoLogin = false; # sign in without a password
+      besideWindows = "ask"; # ask | no: offer the free space of a disk, and keep what is on it
       autoUpdate = "off"; # off | weekly: prepare newer packages, used after the next restart
     };
     customModule = ""; # "custom.nix": your own NixOS settings, in payload/custom.nix
@@ -333,6 +334,7 @@ assert check (lib.elem p.windows.manager [ "" "bottles" "lutris" "heroic" ]) "wi
 assert check (lib.elem p.fileManager [ "rustyfiles" "dolphin" "nautilus" "thunar" ]) "fileManager must be rustyfiles, dolphin, nautilus or thunar";
 assert check (lib.elem p.install.encrypt [ "ask" "yes" "no" ]) "install.encrypt must be ask, yes or no";
 assert check (lib.elem p.install.layout [ "btrfs" "ext4" ]) "install.layout must be btrfs or ext4";
+assert check (lib.elem p.install.besideWindows [ "ask" "no" ]) "install.besideWindows must be ask or no";
 assert check (between 0 64 p.install.swap) "install.swap must be from 0 to 64 GiB";
 assert check (bool [ "install" "snapshots" ] && bool [ "install" "secureBoot" ] && bool [ "install" "autoLogin" ]) "install.snapshots, install.secureBoot and install.autoLogin must be true or false";
 assert check (!p.install.snapshots || p.install.layout == "btrfs") "install.snapshots needs install.layout btrfs";

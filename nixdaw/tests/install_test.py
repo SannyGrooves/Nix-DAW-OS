@@ -3,7 +3,8 @@
 
     python3 tests/install_test.py NAME.iso --ovmf DIR [--kind KIND] [--firmware bios] [--cache URL] [--out DIR]
 
-KIND is plain, encrypted, ext4, everything (encrypted, with swap, snapshots, signing in by itself,
+KIND is plain, encrypted, ext4, beside (in the free space of a disk with partitions like those
+of Windows; needs an ISO with ntfs in storage.filesystems), everything (encrypted, with swap, snapshots, signing in by itself,
 weekly updates and the clock of Windows) or secure (limine and Secure Boot; needs an OVMF with
 Secure Boot, .#ovmf-secure).
 
@@ -16,6 +17,7 @@ Uses the Python standard library and tests/smoke.py.
 import argparse
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -30,6 +32,7 @@ KINDS = {
     "encrypted": {"encrypt": "yes", "keyboard": "fr"},
     "ext4": {"layout": "ext4", "swap": 1},
     "everything": {"encrypt": "yes", "keyboard": "us:intl", "swap": 1, "snapshots": True, "autoLogin": True, "autoUpdate": "weekly", "windowsClock": True},
+    "beside": {"space": "free"},
     "secure": {"bootLoader": "limine", "secureBoot": True},
 }
 # The disk's password, and the keys that type it on each keyboard. Most of them have another place on a French one.
@@ -38,6 +41,23 @@ KEYS = {
     "us:intl": ["a", "z", "q", "w", "m", "minus", "4", "2"],
     "fr": ["q", "w", "a", "z", "semicolon", "6", "shift+4", "shift+2"],
 }
+
+
+# A disk as Windows leaves it, with 57 GiB free. What stands in for its start program is systemd-boot, told to turn the computer off.
+WINDOWS = r"""set -e
+printf '%s\n' 'label: gpt' 'size=100MiB, type=uefi, name="EFI system partition"' 'size=16MiB, type=E3C9E316-0B5C-4DB8-817D-F92DF00215AE, name="Microsoft reserved partition"' \
+  'size=2GiB, type=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7, name="Basic data partition"' 'start=59GiB, size=500MiB, type=DE94BBA4-06D1-4D40-A16A-BFD50179D6AC, attrs="RequiredPartition GUID:63"' | sfdisk -q /dev/vda
+udevadm settle
+head -c 16M /dev/urandom > /dev/vda2
+mkfs.vfat -F 32 -n SYSTEM /dev/vda1 > /dev/null; mkfs.ntfs -Q -q -L Windows /dev/vda3; mkfs.ntfs -Q -q -L Recovery /dev/vda4
+mkdir -p /tmp/esp; mount /dev/vda1 /tmp/esp; mkdir -p /tmp/esp/EFI/Microsoft/Boot /tmp/esp/loader
+cp /run/current-system/systemd/lib/systemd/boot/efi/systemd-bootx64.efi /tmp/esp/EFI/Microsoft/Boot/bootmgfw.efi
+printf 'default auto-poweroff\ntimeout 2\nauto-poweroff yes\n' > /tmp/esp/loader/loader.conf
+umount /tmp/esp
+ntfs-3g /dev/vda3 /tmp/esp; mkdir /tmp/esp/Users; head -c 300M /dev/urandom > /tmp/esp/Users/song.wav; umount /tmp/esp; sync
+"""
+# The partitions as sfdisk sees them, and what is in them
+OLD = "sfdisk --dump /dev/vda | grep -E 'vda[1-4] ' | sha256sum; for n in 1 2 3 4; do sha256sum < /dev/vda$n; done"
 
 
 class Machine:
@@ -130,13 +150,27 @@ def install(args, work, check):
             answers["encryptPassword"] = SECRET
         sh(f"umask 022; printf '%s\\n' '{json.dumps(answers)}' > /tmp/answers.json")
         status, out = sh("sudo daw-os-install --answers /tmp/answers.json --confirm vda")
+        if args.kind == "beside":
+            sh(f"cat > /tmp/windows.sh <<'EOF'\n{WINDOWS}EOF")
+            status, out = sh("sudo bash /tmp/windows.sh", 300)
+            _, before = sh(f"sudo bash -c {shlex.quote(OLD)}", 600)
+            args.windows = before.split()
+            if not check("a disk as Windows leaves it", status == 0 and len(args.windows) == 10, " ".join(out.split())[-300:]):
+                raise RuntimeError("the disk could not be prepared")
         check("an answers file that others can read is refused", status == 1 and "chmod 600" in out, " ".join(out.split())[-120:])
         sh("chmod 600 /tmp/answers.json")
         status, out = sh(f"sudo daw-os-install --disk vda --confirm vdb --user {USER} --host {HOST} --password-file /tmp/pw")
         _, empty = sh("sudo wipefs /dev/vda; lsblk -no NAME /dev/vda | wc -l")
-        check("a wrong confirmation changes nothing", status == 1 and "Nothing was changed" in out and empty.split()[-1] == "1", " ".join(out.split())[-120:])
+        check("a wrong confirmation changes nothing", status == 1 and "Nothing was changed" in out and empty.split()[-1] == ("5" if args.kind == "beside" else "1"), " ".join(out.split())[-120:])
         status, out = sh(f"sudo daw-os-install --disk sr0 --confirm sr0 --user {USER} --host {HOST} --password-file /tmp/pw")
         check("the disc it runs from is refused", status == 1 and "not a disk that can be used" in out)
+        if args.kind == "beside":
+            # Stop it as with Ctrl+C, when the new partitions are there.
+            sh("(sudo daw-os-install --answers /tmp/answers.json --confirm vda > /tmp/half.log 2>&1 &); for i in $(seq 1 300); do grep -q '3 of 5' /tmp/half.log && break; sleep 1; done; "
+               "lsblk -no NAME /dev/vda | wc -l > /tmp/half.count; sudo pkill -INT -f 'daw-os-install.* --answers'; for i in $(seq 1 100); do pgrep -f 'daw-os-install.* --answers' > /dev/null || break; sleep 1; done", 600)
+            _, out = sh(f"cat /tmp/half.count; tail -n 3 /tmp/half.log; lsblk -no NAME /dev/vda | wc -l")
+            _, after = sh(f"sudo bash -c {shlex.quote(OLD)}", 600)
+            check("stopping halfway gives the free space back and changes nothing else", out.split()[0] == "7" and out.split()[-1] == "5" and after.split() == args.windows, " ".join(out.split()))
         began = time.time()
         status, out = sh(f"sudo daw-os-install --answers /tmp/answers.json --confirm vda {nix}", 3600)
         check("no password is shown", PASSWORD not in out and SECRET not in out)
@@ -231,6 +265,24 @@ def main():
         if chosen.get("windowsClock"):
             _, out = sh("timedatectl show -p LocalRTC")
             check("the clock is as Windows expects", "LocalRTC=yes" in out, out.strip())
+
+        if args.kind == "beside":
+            _, out = sudo(OLD, 600)
+            check("nothing in the partitions of Windows has changed", out.split() == args.windows)
+            _, out = sudo("bootctl list --no-pager; findmnt -no SOURCE /boot; bootctl set-oneshot windows.conf")
+            check("Windows is in the start menu, and DAW-OS has its own start partition", "windows.conf" in out and "/dev/vda5" in out, " ".join(out.split())[-300:])
+            machine.serial.send(f"echo '{PASSWORD}' | sudo -S systemctl reboot\n")
+            try:
+                machine.process.wait(200 * machine.slow)
+                check("the start menu starts Windows", True)
+            except subprocess.TimeoutExpired:
+                machine.qmp.screenshot(os.path.join(args.out, "windows.png"))
+                check("the start menu starts Windows", False)
+                machine.kill()
+            machine = Machine(args, work, "again", False)
+            sh = machine.sh
+            machine.login()
+            check("and after that, DAW-OS starts again", True)
 
         if args.kind == "secure":
             _, out = sudo("od -An -tu1 /sys/firmware/efi/efivars/SecureBoot-*; ls /boot/limine; find /boot -iname '*.efi'")

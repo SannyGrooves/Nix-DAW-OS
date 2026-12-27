@@ -251,7 +251,7 @@ disk="p['install'] = dict(encrypt='yes', swap=8, snapshots=True, bootLoader='lim
 try install installed "$disk"
 try install-plasma installed "$kde $disk"
 try install-xfce installed "$light $disk"
-try install-ext4 installed "p['install'] = dict(layout='ext4')"
+try install-ext4 installed "p['install'] = dict(layout='ext4', besideWindows='no')"
 if wanted install; then
   got=$("${nix[@]}" eval --raw "path:$work/install#nixosConfigurations.installed.config" --apply 'c:
     let yes = v: if v then "1" else "0"; in

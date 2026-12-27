@@ -936,6 +936,11 @@
       <div class="scroll"><table id="history"></table></div>
     </div>
     <div class="card">
+      <h3>Default settings</h3>
+      <p>For when a build fails and you do not know which setting is the reason. All settings become those of a new builder. Your pictures, programs, plug-in installers, files, profiles and the text of your own NixOS settings stay.</p>
+      <button type="button" id="reset">Reset to default settings and save</button>
+    </div>
+    <div class="card">
       <h3>Your settings as a file</h3>
       <p>All settings with your pictures and programs, to keep or to use on another computer. Plug-in installers are not in it.</p>
       <div class="row"><button type="button" id="saveZip">Save settings to a zip</button><button type="button" id="loadZip">Load settings from a zip</button></div>
@@ -1017,6 +1022,7 @@
     <div class="progress" id="progress" hidden><progress id="bar" max="100" aria-labelledby="barText"></progress><p><span id="barText"></span><b id="barPercent"></b></p></div>
     <p class="result" id="result" role="status"></p>
     <div class="row" id="blocked" hidden><button type="button" id="override">Export anyway</button></div>
+    <div class="row" id="failed" hidden><button type="button" id="resetFailed">Reset to default settings and save</button></div>
     <div class="row" id="existing" hidden><button type="button" id="replace">Replace the existing file</button></div>
     <div id="usb" hidden>
       <h3 style="margin-top:14px">Next: write it to a USB stick</h3>
@@ -1909,7 +1915,7 @@ $("appFile").onchange = async (event) => {
   if (ok) $("appName").value = "";
   message(ok ? `${name} will be in the Start menu.` : problems(data), ok ? "good" : "bad");
 };
-const KINDS = { export: "Export", "before update": "Before an update", "before restore": "Before a restore", "before import": "Before loading a zip", "before profile": "Before opening a profile" };
+const KINDS = { export: "Export", "before update": "Before an update", "before restore": "Before a restore", "before import": "Before loading a zip", "before profile": "Before opening a profile", "before reset": "Before a reset to the default settings" };
 function drawHistory() {
   $("noHistory").hidden = state.history.length > 0;
   $("history").replaceChildren(...(state.history.length ? [node("tr", {}, ...["When", "What", "Result", ""].map((t) => node("th", {}, t))),
@@ -2138,7 +2144,7 @@ function showProgress(now) {
 }
 function showJob() {
   const running = job.running;
-  for (const id of ["check", "export", "makeImage", "previewBuild", "update", "clean", "keepUpdate", "discardUpdate"]) $(id).disabled = running;
+  for (const id of ["check", "export", "makeImage", "previewBuild", "update", "clean", "keepUpdate", "discardUpdate", "reset"]) $(id).disabled = running;
   $("cancel").hidden = !running;
   $("toExport").textContent = running && job.kind === "export" ? "Export is running" : "Export bootable ISO";
   placeJob();
@@ -2183,6 +2189,8 @@ function showJob() {
   $("largest").replaceChildren(...parts.map(([name, bytes]) => node("tr", {}, node("td", {}, name), node("td", {}, size(bytes)))));
   $("blocked").hidden = running || !o.blocked;
   $("existing").hidden = running || !o.exists;
+  // Not for an ISO that is there already, or one that only failed its test: those have a button of their own.
+  $("failed").hidden = running || job.cancelled || !job.code || o.exists || o.blocked || !["export", "image", "check", "preview"].includes(job.kind);
   $("usb").hidden = running || job.kind !== "export" || job.code !== 0;
   const folder = o.screenshots?.split("/").pop();
   const shots = !running && folder ? ["desktop", "failure"] : [];
@@ -2232,6 +2240,14 @@ $("keepUpdate").onclick = async () => {
   start("/api/update/keep");
 };
 $("discardUpdate").onclick = () => start("/api/update/discard");
+$("reset").onclick = $("resetFailed").onclick = async () => {
+  const text = "The current settings go into the history under Maintain, so you can go back to them." + (dirty() ? "\nChanges that you did not save are lost." : "");
+  if (!await ask("Reset all settings to the defaults?", text, "Reset and save")) return;
+  clearErrors(); customWrong("");
+  const { ok, data } = await call("POST", "/api/reset", "");
+  if (ok) await refresh();
+  message(ok ? "The default settings are back, and saved." : problems(data), ok ? "good" : "bad");
+};
 $("graphics").onchange = async () => { if (!await allowNvidia($("graphics").value)) $("graphics").value = state.profile.hardware.graphics; touched(); };
 $("saveBuilding").onclick = async () => {
   clearErrors();

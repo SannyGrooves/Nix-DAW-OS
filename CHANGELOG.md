@@ -49,6 +49,7 @@ Not released yet. The first version that is meant for other people.
 - Mesa (builder 1.13.0) is named on the page and in the guide: it was always on the ISO, with the drivers for AMD, Intel and NVIDIA. New choices are OpenCL through Mesa and tools for graphics.
 - Graphics and devices (builder 1.13.0), on a page of their own: NVIDIA's driver for the whole ISO or for one start entry, always with a way around it; video by the graphics card; Stream Deck and drawing tablets; drivers for some Realtek network cards; drivers that must not load; Bluetooth off. For power: longer battery life on laptops, one thread for each core, Wi-Fi without power saving, compressed memory, smoother hard disks. The page "Maintain" sets how hard this computer may build, and a cache of your own.
 - Settings for your own sound card, against crackles, clicks and drifting; six ready-made choices of music software with their size (Recording, Electronic, Guitar, Live coding, DJ, Playing together); a microphone without noise, a virtual cable, an equaliser and sound to other computers; and a system check for sound (builder 1.11.0).
+- Reset to default settings and save (builder 1.19.0): one button, under Maintain and under a build that failed. The settings you had go into the history.
 - Profiles: save your settings under a name and make several editions side by side (builder 1.9.0).
 
 ### Changed

@@ -536,6 +536,32 @@ class Tool(unittest.TestCase):
         self.assertEqual(self.saved(), before)
         self.assertFalse(self.ask("GET", "/api/state")[1]["profiles"][0]["good"])
 
+    def test_reset_to_the_default_settings(self):
+        self.ask("POST", "/api/payload", EXE, name="My Synth", file="synth.exe")
+        self.ask("POST", "/api/files", b"songs", file="list.txt")
+        self.ask("POST", "/api/files", b"gone", file="gone.txt")
+        (self.root / "payload/files/gone.txt").unlink()
+        self.ask("POST", "/api/asset/logo", test_studio.PNG)
+        self.ask("PUT", "/api/custom", b"{ }")
+        self.assertEqual(self.ask("PUT", "/api/profile", {"kernel": "zen", "packages": ["htop"], "customModule": "custom.nix"})[0], 200)
+        before = self.saved()
+        self.assertEqual(self.ask("POST", "/api/reset", b""), (200, {}))
+        now = self.saved()
+        self.assertEqual((now["kernel"], now["packages"], now["customModule"], now["desktop"]), ("default", [], "", "gnome"))
+        self.assertEqual((now["apps"][0]["file"], now["iso"]["files"], now["branding"]["logo"]), ("synth.exe", ["list.txt"], "logo.png"))
+        self.assertEqual((self.root / "payload/custom.nix").read_text(), "{ }\n")
+        self.assertEqual(rules.validate(now), {})
+        entry = history.entries(self.root)[0]
+        self.assertEqual(entry["kind"], "before reset")
+        self.assertEqual(self.ask("POST", "/api/restore", {"id": entry["id"]})[0], 200)
+        self.assertEqual(self.saved(), before)
+
+    def test_reset_waits_for_a_running_job(self):
+        before = self.saved()
+        with unittest.mock.patch.object(self.server.job, "running", return_value=True):
+            self.assertEqual(self.ask("POST", "/api/reset", b"")[0], 409)
+        self.assertEqual(self.saved(), before)
+
     def test_harmful_or_broken_zips_change_nothing(self):
         def packed(**files):
             data = io.BytesIO()

@@ -155,13 +155,15 @@ def install(args, work, check):
         check("an answers file that others can read is refused", status == 1 and "chmod 600" in out, " ".join(out.split())[-120:])
         if args.kind == "beside":
             sh(f"echo {base64.b64encode(WINDOWS.encode()).decode()} | base64 -d > /tmp/windows.sh")
+            # The file manager opens new partitions by itself, and writes to them. Not here: the checksums have to stay.
+            sh("""sudo mkdir -p /run/udev/rules.d; echo 'KERNEL=="vda*", ENV{UDISKS_IGNORE}="1"' | sudo tee /run/udev/rules.d/98-test.rules; sudo udevadm control --reload""")
             status, out = sh("sudo bash /tmp/windows.sh", 300)
-            # The file manager opens new partitions by itself, and the installer refuses a disk that is in use.
-            sh("sleep 5; for n in 1 2 3 4; do sudo umount /dev/vda$n 2>/dev/null; done; lsblk /dev/vda")
             _, before = sh(f"sudo bash -c {shlex.quote(OLD)}", 600)
             args.windows = before.split()
             if not check("a disk as Windows leaves it", status == 0 and len(args.windows) == 10, " ".join(out.split())[-300:]):
                 raise RuntimeError("the disk could not be prepared")
+            # As when someone looked at the disk in the file manager. The installer closes it.
+            sh("sudo mkdir -p /run/media/nixos/Windows; sudo mount -t ntfs3 -o ro /dev/vda3 /run/media/nixos/Windows || sudo ntfs-3g -o ro /dev/vda3 /run/media/nixos/Windows; findmnt /run/media/nixos/Windows")
         sh("chmod 600 /tmp/answers.json")
         _, out = sh("getent passwd | cut -d: -f1 | grep -xE 'gdm|lightdm|sddm|plasmalogin|pipewire|polkituser' | head -1")
         own = out.split()[-1]

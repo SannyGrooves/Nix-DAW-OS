@@ -68,6 +68,9 @@ def children(device):
         yield from children(child)
 
 
+OPENED = "/run/media/"  # where the file manager opens disks, often without being asked
+
+
 def usable_disks(devices):
     """Whole disks that can be written and are not in use, such as the one this image runs from."""
     found = []
@@ -76,7 +79,7 @@ def usable_disks(devices):
         if device["type"] != "disk" or device.get("ro") or re.match(r"(zram|loop|sr|fd|ram)", name):
             continue
         everything = [device, *children(device)]
-        mounted = [point for part in everything for point in (part.get("mountpoints") or []) if point]
+        mounted = [point for part in everything for point in (part.get("mountpoints") or []) if point and not point.startswith(OPENED)]
         live = any((part.get("fstype") == "iso9660") for part in everything)
         if live or mounted:
             continue
@@ -84,11 +87,20 @@ def usable_disks(devices):
     return found
 
 
+def close_opened(name):
+    """Close what the file manager has open on this disk. A program that uses a file there prevents it."""
+    device = json.loads(read(["lsblk", "--json", "--output", "NAME,MOUNTPOINTS", f"/dev/{name}"]))["blockdevices"][0]
+    for part in [device, *children(device)]:
+        for point in part.get("mountpoints") or []:
+            if point and point.startswith(OPENED) and subprocess.run(["umount", point]).returncode != 0:
+                raise Stop(f"{part['name']} is open in another program ({point}). Close that program and start again. Nothing was changed.")
+
+
 def in_use(devices):
     """What keeps the other disks from being offered, for a person who misses one."""
     found = []
     for device in devices:
-        points = [point for part in [device, *children(device)] for point in (part.get("mountpoints") or []) if point]
+        points = [point for part in [device, *children(device)] for point in (part.get("mountpoints") or []) if point and not point.startswith(OPENED)]
         if device["type"] == "disk" and points and not re.match(r"(zram|loop|sr|fd|ram)", device["name"]):
             found.append(f"{device['name']} is in use ({', '.join(points)})")
     return "; ".join(found)
@@ -381,13 +393,13 @@ def choose(args, profile, uefi):
     disks, busy = usable_disks(devices), in_use(devices)
     names = {d["name"]: d for d in disks}
     if not disks:
-        raise Stop("There is no disk to install on." + (f" {busy}. If you opened it in the file manager, eject it there." if busy else ""))
+        raise Stop("There is no disk to install on." + (f" {busy}." if busy else ""))
     if args.disk is None:
         print("\nDisks in this computer:\n")
         for disk in disks:
             print("  " + describe(disk) + "\n")
         if busy:
-            print(f"Not shown: {busy}. If you opened it in the file manager, eject it there and start again.\n")
+            print(f"Not shown: {busy}.\n")
         print("Everything on the disk you choose is erased, also other systems such as Windows,\nunless the disk has free space and you choose that in the next question.")
         args.disk = question("Install on which disk? Type its name", check=lambda n: None if n in names else "type one of: " + ", ".join(names))
     if args.disk not in names:
@@ -395,6 +407,7 @@ def choose(args, profile, uefi):
     disk = names[args.disk]
     if disk["size"] < SMALLEST:
         raise Stop(f"{args.disk} is too small: at least {SMALLEST // GIB} GiB is needed.")
+    close_opened(disk["name"])
 
     setting = {**CHOICES, **profile.get("install", {})}["besideWindows"]
     space, table = choose_space(args, disk, setting, uefi)
@@ -555,6 +568,7 @@ def install(args):
     plan = choose(args, profile, uefi)
     check_internet(args.nix_option)
     with hands_off(plan["disk"]["name"]):
+        close_opened(plan["disk"]["name"])
         carry_out(args, source, profile, uefi, plan)
 
 

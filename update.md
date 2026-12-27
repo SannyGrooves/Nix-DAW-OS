@@ -412,7 +412,7 @@ Also: Wi-Fi without power saving with `tuning.power: maximum`; and the address a
 **Found while building it** (27 December 2026)
 
 - systemd-boot starts only what is on its own partition, and Windows has another one. A small UEFI shell in the start menu looks for Windows and starts it. Limine can do it by itself.
-- The file manager of XFCE opens new partitions by itself, also in the middle of an installation. The installer now keeps it away from the disk, and says which disk is in use when none is left.
+- The file manager of XFCE opens new partitions by itself, also in the middle of an installation. The installer closes what the file manager has open, and keeps it away from the disk until it is done.
 - Stopping halfway, or an error, removes the two new partitions again.
 - Tried with partitions like those of Windows, not with Windows itself.
 
@@ -445,6 +445,7 @@ Also: Wi-Fi without power saving with `tuning.power: maximum`; and the address a
 **Found while building it** (27 December 2026)
 
 - Linux sees an ISO on a stick twice: as the whole stick, and as its first part. When it uses the whole stick, it refuses every other part of it. So with `live.persistence` only the first part gets the name that the start looks for.
+- NixOS drops the file systems you add to an ISO without a word, unless they are set with `lib.mkImageMediaOverride`.
 - The table of an ISO has overlapping partitions, which partition programs want to repair. `daw-os-keep` changes only the 16 empty bytes of the third entry.
 - The name of the user in a ready-made disk is fixed, `studio`: another name needs a new build of the system. The first start asks only for a password.
 - The builder makes these disks inside a virtual computer (`/dev/kvm`), and does not start them itself. GitHub does, every week.

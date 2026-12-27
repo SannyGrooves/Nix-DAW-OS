@@ -272,6 +272,10 @@ fi
 
 # A stick that keeps files, and the disks that start without an installation.
 try keep iso "p['live'] = dict(persistence=True); p['iso'] = dict(vmTools=False)"
+if wanted keep; then
+  got=$("${nix[@]}" eval --raw "path:$work/keep#nixosConfigurations.iso.config" --apply 'c: "${toString (builtins.attrNames c.fileSystems)}"')
+  [ "$got" = "/ /home /iso /nix/.ro-store /nix/.rw-store /nix/store" ] || { echo "FAILED  keep: $got"; exit 1; }
+fi
 images() { # name, changes to profile.json as Python
   wanted "$1" || return 0
   try "$1" image "$2"

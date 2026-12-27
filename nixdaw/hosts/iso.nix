@@ -187,16 +187,19 @@ in
   boot.initrd.services.udev.rules = lib.mkIf profile.live.persistence onePart;
 
   # The part of the stick behind the ISO. Without it, the start goes on after a few seconds.
-  fileSystems."/home" = lib.mkIf profile.live.persistence {
-    device = "/dev/disk/by-label/daw-os-keep";
-    fsType = "ext4";
-    options = [
-      "nofail"
-      "noatime"
-      "x-systemd.device-timeout=5s"
-      "x-systemd.before=systemd-user-sessions.service" # nobody signs in before the files are there
-    ];
-  };
+  # NixOS drops every file system of an ISO that is not set with the same force as its own.
+  fileSystems = lib.mkIf profile.live.persistence (lib.mkImageMediaOverride {
+    "/home" = {
+      device = "/dev/disk/by-label/daw-os-keep";
+      fsType = "ext4";
+      options = [
+        "nofail"
+        "noatime"
+        "x-systemd.device-timeout=5s"
+        "x-systemd.before=systemd-user-sessions.service" # nobody signs in before the files are there
+      ];
+    };
+  });
 
   # The ISO carries its own source, so an installed system can start from it.
   environment.etc."nixdaw/flake".source = flakeSelf;

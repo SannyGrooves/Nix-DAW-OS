@@ -366,6 +366,21 @@ On the page **Overview** you save the current settings under a name, and open, r
 
 A profile holds settings only. Pictures, programs, plug-in installers and `custom.nix` are shared by all profiles; whether `custom.nix` is used is a setting, so that can differ. The profiles stay on your computer: they do not go on the ISO, in a settings zip or to GitHub. When you open one, the settings of that moment go into the history under **Maintain**.
 
+## Settings that do not go together
+
+Every check, preview, export and disk image first looks for choices that do not go together. This takes a few seconds, before NixOS checks all settings and long before anything is built. The page Overview shows what can be seen without NixOS.
+
+| Kind | What happens | Examples |
+|---|---|---|
+| Stops the build | The job stops here, with a button for each repair | A package that is gone, broken, insecure or proprietary; a language or keyboard that does not exist; a file that is missing; a program that has to open files but is not on the ISO |
+| Advice | An export from the page waits once, until you repair it or choose **Continue anyway**. The same advice is not asked again while the setting stays | The realtime kernel or a changed Wine, which are compiled for an hour; sound settings that do nothing with `jack2`; a blocked driver that is needed; a package that NixOS has no finished version of |
+
+**Use the first advice for all, and continue** does all repairs and starts the job again. The first advice never allows proprietary programs: that is a choice of your own. The settings of before a repair are in the history.
+
+From a terminal, `pipeline.py export` stops with exit code 5 at what stops the build and prints the advice. `--ask` waits for advice too, `--anyway` goes on. `nix eval --json .#compatibility` gives what NixOS says of the packages.
+
+The rules are in `tools/studio/compat.py`, the questions for NixOS in `lib/compat.nix`, and the languages and keyboards in `lib/regions.json`. The check cannot foresee everything: your own NixOS settings are only searched for a few known lines, and a package can still fail while it is compiled.
+
 ## Back to the default settings
 
 When a build fails and you do not know which setting is the reason, press **Reset to default settings and save**. The button is on the page **Maintain**, and under a build or check that failed. All settings become those of a new builder.

@@ -57,6 +57,12 @@
   .recipe { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; padding: 10px 0; border-top: 1px solid var(--line, #d5d9e2); }
   .recipe p { margin: 2px 0 0; }
   .recipe button { flex: none; }
+  .finding { border-left: 4px solid var(--warn); padding: 4px 0 4px 14px; margin: 12px 0; }
+  .finding.stop { border-color: var(--bad); }
+  .finding p { margin: 2px 0 8px; }
+  .finding .row { align-items: center; }
+  .finding .kind { font-size: 13px; color: var(--warn); }
+  .finding.stop .kind { color: var(--bad); }
   .caution { border-left: 4px solid var(--warn); background: #fdf6ea; padding: 10px 14px; margin: 0 0 12px; border-radius: 0 6px 6px 0; }
   .caution p { margin: 0 0 8px; }
   #profileList td:last-child { white-space: nowrap; }
@@ -289,6 +295,7 @@
   <section id="p-overview">
     <h2>Overview</h2>
     <div class="card"><h3>This image</h3><dl class="facts" id="facts"></dl></div>
+    <div class="card" id="compatCard" hidden><h3>Settings that do not go together</h3><p class="hint">Repair these before you build. A build also asks NixOS about every package you chose.</p><div id="compatList"></div></div>
     <div class="card" id="warningCard" hidden><h3>Needs attention</h3><ul class="warnings" id="warnings"></ul></div>
     <div class="card">
       <h3>Profiles</h3>
@@ -1021,6 +1028,10 @@
     <ul class="steps" id="steps"></ul>
     <div class="progress" id="progress" hidden><progress id="bar" max="100" aria-labelledby="barText"></progress><p><span id="barText"></span><b id="barPercent"></b></p></div>
     <p class="result" id="result" role="status"></p>
+    <div id="conflicts" hidden>
+      <div id="conflictList"></div>
+      <div class="row" id="conflictNext" style="margin-top:12px"><button type="button" id="repairAll" class="primary">Use the first advice for all, and continue</button><button type="button" id="again">Continue</button><button type="button" id="anyway">Continue anyway</button></div>
+    </div>
     <div class="row" id="blocked" hidden><button type="button" id="override">Export anyway</button></div>
     <div class="row" id="failed" hidden><button type="button" id="resetFailed">Reset to default settings and save</button></div>
     <div class="row" id="existing" hidden><button type="button" id="replace">Replace the existing file</button></div>
@@ -1434,8 +1445,28 @@ function overview() {
     ["Settings", dirty() ? "changed, not saved" : "saved"],
   ];
   $("facts").replaceChildren(...rows.flatMap(([a, b]) => [node("dt", {}, a), node("dd", {}, b)]));
+  $("compatCard").hidden = !state.compat.length;
+  drawFindings($("compatList"), state.compat);
   $("warningCard").hidden = !state.warnings.length;
   $("warnings").replaceChildren(...state.warnings.map((w) => node("li", {}, w)));
+}
+/* Settings that do not go together: tools/studio/compat.py finds them, and knows the repairs. */
+const allows = (fix) => fix.changes.some(([verb, path, value]) => path === "unfree" && value === true);
+async function repair(fixes) {
+  if (dirty() && !await save()) return false;
+  const chosen = fixes.map(({ one, fix }) => one.fixes[fix]);
+  if (!state.profile.unfree && chosen.some(allows) && !await ask("Allow proprietary programs?", "You are responsible for their licences. Many do not allow you to give the ISO to other people.", "Allow")) return false;
+  const { ok, data } = await call("POST", "/api/compat/fix", JSON.stringify({ fixes: fixes.map(({ one, fix }) => ({ id: one.id, fix })) }));
+  await refresh();
+  await poll();
+  message(ok ? "Changed and saved. The settings from before are in the history, under Maintain." : problems(data), ok ? "good" : "bad");
+  return ok;
+}
+function drawFindings(box, found) {
+  box.replaceChildren(...found.map((one) => node("div", { class: `finding ${one.level}` },
+    node("strong", {}, one.title), node("div", { class: "kind" }, one.level === "stop" ? "Stops the build" : "Advice"), node("p", {}, one.text),
+    node("div", { class: "row" }, ...one.fixes.map((fix, i) => node("button", { type: "button", onclick: () => repair([{ one, fix: i }]) }, fix.label)),
+      node("button", { type: "button", class: "plain", onclick: () => { show(one.page); scrollTo(0, 0); } }, "Open its page")))));
 }
 function drawApps() {
   const rows = state.apps.map((a) => node("tr", {}, node("td", {}, a.name), node("td", {}, a.file), node("td", {}, a.present ? size(a.bytes) : "file missing"), node("td", { class: "code" }, a.sha256 || ""),
@@ -1915,7 +1946,7 @@ $("appFile").onchange = async (event) => {
   if (ok) $("appName").value = "";
   message(ok ? `${name} will be in the Start menu.` : problems(data), ok ? "good" : "bad");
 };
-const KINDS = { export: "Export", "before update": "Before an update", "before restore": "Before a restore", "before import": "Before loading a zip", "before profile": "Before opening a profile", "before reset": "Before a reset to the default settings" };
+const KINDS = { export: "Export", "before update": "Before an update", "before restore": "Before a restore", "before import": "Before loading a zip", "before profile": "Before opening a profile", "before repair": "Before a repair", "before reset": "Before a reset to the default settings" };
 function drawHistory() {
   $("noHistory").hidden = state.history.length > 0;
   $("history").replaceChildren(...(state.history.length ? [node("tr", {}, ...["When", "What", "Result", ""].map((t) => node("th", {}, t))),
@@ -2116,11 +2147,11 @@ function buildPictureRows() {
 
 /* ---- jobs ---- */
 const STEPS = {
-  export: [["preflight", "Look at disk space"], ["save", "Save settings"], ["check", "Check settings"], ["plugins", "Add the plug-in installers"], ["build", "Build the system"], ["test", "Start it in an emulator"], ["publish", "Copy and compare"], ["record", "Write checksum and record"]],
+  export: [["preflight", "Look at disk space"], ["save", "Save settings"], ["compat", "Look for settings that do not go together"], ["check", "Check settings"], ["plugins", "Add the plug-in installers"], ["build", "Build the system"], ["test", "Start it in an emulator"], ["publish", "Copy and compare"], ["record", "Write checksum and record"]],
   update: [["preflight", "Look at disk space"], ["plugins", "Add the plug-in installers"], ["lock", "Look for newer packages"], ["compare", "Compare versions"], ["build", "Build the system"], ["test", "Start it in an emulator"]],
-  image: [["preflight", "Look at disk space"], ["save", "Save settings"], ["check", "Check settings"], ["plugins", "Add the plug-in installers"], ["build", "Build the system and the disk"], ["publish", "Copy and compare"]],
-  preview: [["check", "Check settings"], ["preview", "Work out the downloads"]],
-  check: [["check", "Check settings"]], clean: [["clean", "Clean up"]],
+  image: [["preflight", "Look at disk space"], ["save", "Save settings"], ["compat", "Look for settings that do not go together"], ["check", "Check settings"], ["plugins", "Add the plug-in installers"], ["build", "Build the system and the disk"], ["publish", "Copy and compare"]],
+  preview: [["compat", "Look for settings that do not go together"], ["check", "Check settings"], ["preview", "Work out the downloads"]],
+  check: [["compat", "Look for settings that do not go together"], ["check", "Check settings"]], clean: [["clean", "Clean up"]],
 };
 const TITLES = { export: "Export", image: "Make the disk", update: "Update", preview: "Preview", check: "Check", clean: "Clean up", keep: "Keep the update", discard: "Discard the update" };
 const IMAGE_HINTS = {
@@ -2128,6 +2159,7 @@ const IMAGE_HINTS = {
   hyperv: "In Hyper-V, make a virtual machine of generation 2 with this file as its disk, and turn off Secure Boot in its settings. To look around, not to record.",
   virtualbox: "In VirtualBox, choose File, Import Appliance, and this file. To look around, not to record.",
 };
+const CONFLICT = 5; // the exit code of tools/studio/pipeline.py
 let polling = 0, last = {}, job = null;
 function placeJob() {
   const mine = { export: ["export"], image: ["export"], check: ["export", "expert"], preview: ["export"], update: ["maintain"], clean: ["maintain"], keep: ["maintain"], discard: ["maintain"] };
@@ -2187,10 +2219,20 @@ function showJob() {
   const parts = !running && r?.largest || [];
   $("largestBox").hidden = !parts.length;
   $("largest").replaceChildren(...parts.map(([name, bytes]) => node("tr", {}, node("td", {}, name), node("td", {}, size(bytes)))));
+  const found = !running && o.compat || [], waits = job.code === CONFLICT;
+  $("conflicts").hidden = !found.length && !waits;
+  drawFindings($("conflictList"), found);
+  $("conflictNext").hidden = !waits;
+  $("repairAll").hidden = !found.some((one) => one.fixes.length);
+  $("anyway").hidden = !found.length || !["export", "image"].includes(job.kind);
+  $("again").hidden = found.length > 0;
+  if (waits && !running && !found.length) { $("result").textContent = "All of them are repaired. Nothing was built yet."; $("result").className = "result good"; }
+  // The list names each of them, so the sentence above it is short.
+  if (waits && !running && found.some((one) => one.level === "stop")) $("result").textContent = "Some settings stop the build. Nothing was built yet.";
   $("blocked").hidden = running || !o.blocked;
   $("existing").hidden = running || !o.exists;
   // Not for an ISO that is there already, or one that only failed its test: those have a button of their own.
-  $("failed").hidden = running || job.cancelled || !job.code || o.exists || o.blocked || !["export", "image", "check", "preview"].includes(job.kind);
+  $("failed").hidden = running || job.cancelled || !job.code || job.code === CONFLICT || o.exists || o.blocked || !["export", "image", "check", "preview"].includes(job.kind);
   $("usb").hidden = running || job.kind !== "export" || job.code !== 0;
   const folder = o.screenshots?.split("/").pop();
   const shots = !running && folder ? ["desktop", "failure"] : [];
@@ -2221,7 +2263,7 @@ async function start(path, body = {}, saveFirst = true) {
   $("jobCard").scrollIntoView({ block: "nearest" });
   return true;
 }
-const exporting = (more = {}) => { last = { out: $("out").value.trim(), test: $("test").value, ...more }; return start("/api/export", last); };
+const exporting = (more = {}) => { last = { out: $("out").value.trim(), test: $("test").value, ask: true, ...more }; return start("/api/export", last); };
 $("save").onclick = save;
 $("toExport").onclick = () => { show("export"); scrollTo(0, 0); };
 $("check").onclick = () => start("/api/check");
@@ -2230,7 +2272,18 @@ $("export").onclick = () => exporting();
 const imageHint = () => { $("imageHint").textContent = IMAGE_HINTS[$("imageKind").value] + " The disk is not encrypted: who finds it can read your files."; };
 $("imageKind").onchange = imageHint;
 imageHint();
-$("makeImage").onclick = () => { last = { out: $("out").value.trim(), kind: $("imageKind").value }; return start("/api/image", last); };
+const imaging = (more = {}) => { last = { out: $("out").value.trim(), kind: $("imageKind").value, ask: true, ...more }; return start("/api/image", last); };
+$("makeImage").onclick = () => imaging();
+/* The same job again, after its settings were repaired or when the advice is not followed. */
+const goOn = (more = {}) => job.kind === "export" ? exporting({ ...last, ...more }) : job.kind === "image" ? imaging({ ...last, ...more }) : start(`/api/${job.kind}`);
+$("again").onclick = () => goOn();
+$("anyway").onclick = async () => {
+  if (!job.outcome.compat.some((one) => one.level === "stop") || await ask("Continue with settings that stop the build?", "NixOS will most likely refuse them, or stop halfway.", "Continue anyway")) goOn({ anyway: true });
+};
+$("repairAll").onclick = async () => {
+  const all = job.outcome.compat, left = all.filter((one) => !one.fixes.length);
+  if (await repair(all.filter((one) => one.fixes.length).map((one) => ({ one, fix: 0 })))) goOn(left.length ? { anyway: true } : {});
+};
 $("override").onclick = async () => { if (await ask("Export an image that failed its test?", `Failed: ${job.outcome.blocked.join("; ")}.\nThe record beside the ISO will say so.`, "Export anyway")) exporting({ ...last, override: true }); };
 $("replace").onclick = async () => { if (await ask("Replace this file?", job.outcome.exists, "Replace")) { if (job.kind === "image") start("/api/image", { ...last, replace: true }); else exporting({ ...last, replace: true }); } };
 $("cancel").onclick = async () => { if (await ask("Stop this job?", "What was downloaded is kept, so the next time goes faster.", "Stop")) { await call("POST", "/api/job/cancel", ""); poll(); } };

@@ -24,6 +24,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import builder  # noqa: E402
 import building  # noqa: E402
+import compat  # noqa: E402
 import history  # noqa: E402
 import packages  # noqa: E402
 import progress  # noqa: E402
@@ -36,6 +37,7 @@ OUT_NEEDS = 5 * GIB
 IMAGE_NEEDS = 45 * GIB  # the system, and twice the disk with it
 IMAGES = {"raw-efi": ("img", 25 * GIB), "hyperv": ("vhdx", 25 * GIB), "virtualbox": ("ova", 12 * GIB)}  # file ending, room for a copy
 BLOCKED = 3  # exit code: the boot test failed, so nothing was exported
+CONFLICT = 5  # exit code: settings that do not go together, and nobody said to go on
 EXISTS = 4  # exit code: there is an ISO with that name, and nobody said to replace it
 
 HEAVY = {
@@ -206,6 +208,45 @@ def preflight(out=None, store=Path("/nix/store"), extra=0, build_needs=None, out
     step("preflight", "done", note)
 
 
+def accepted_file(project):
+    return project / ".studio" / "accepted-advice.json"
+
+
+def conflicts(project, anyway=False, ask=False):
+    """Look for settings that do not go together, with advice for each. This stops the job when one of them
+    stops the build, and with `ask` also at new advice. `anyway` goes on, and does not ask the same again."""
+    step("compat", "running")
+    found = compat.quick(project)
+    try:
+        found += compat.deep(project)
+    except ValueError as problem:
+        # A missing file stops NixOS here too, and is in the list with a better text.
+        if not any(one["level"] == "stop" for one in found):
+            raise failed(str(problem)) from problem
+    try:
+        accepted = json.loads(accepted_file(project).read_text())
+    except (OSError, ValueError):
+        accepted = []
+    advice = [one["id"] for one in found if one["level"] != "stop"]
+    # Advice that no longer fits is forgotten, so that it comes back when the setting does.
+    known = [name for name in advice if anyway or name in accepted]
+    if known != accepted:
+        accepted_file(project).parent.mkdir(exist_ok=True)
+        write(accepted_file(project), json.dumps(known))
+    stops = [one for one in found if one["level"] == "stop"]
+    new = [one for one in found if one["level"] != "stop" and one["id"] not in accepted]
+    for one in stops + new:
+        print(f"{'Stops the build' if one['level'] == 'stop' else 'Advice'}: {one['title']}. {one['text']}"
+              + (f" What you can do: {' / '.join(fix['label'] for fix in one['fixes'])}." if one["fixes"] else ""), flush=True)
+    if not anyway:
+        tell(compat=stops + new)
+        if stops or ask and new:
+            step("compat", "failed", f"{len(stops)} to repair, {len(new)} to look at")
+            raise Failed("These settings stop the build: " + "; ".join(one["title"] for one in stops) + "." if stops
+                         else "Nothing was built yet. Read the advice first.", CONFLICT)
+    step("compat", "done", "" if not found else f"{len(found)} known")
+
+
 def check(project):
     step("check", "running")
     path = output([*NIX, "eval", "--raw", ".#packages.x86_64-linux.iso.drvPath"], cwd=project)
@@ -229,6 +270,7 @@ def read_dry_run(text):
 
 def preview(project):
     track(project)
+    conflicts(project)
     check(project)
     own_cache(project)
     step("preview", "running")
@@ -438,12 +480,12 @@ def earlier(target):
     return f"{target.name} is in that folder already. It is an earlier one, of {made.day} {made:%B %Y at %H:%M}"
 
 
-def export(project, out, test, override, replace):
+def export(project, out, test, override, replace, anyway=False, ask=False):
     """The finished ISO in a folder. An earlier one with the same name is easily taken for the new one."""
     try:
-        export_steps(project, out, test, override, replace)
+        export_steps(project, out, test, override, replace, anyway, ask)
     except Failed as problem:
-        old = earlier(out / iso_name(project)) if problem.code != EXISTS else None
+        old = earlier(out / iso_name(project)) if problem.code not in (EXISTS, CONFLICT) else None
         raise Failed(f"{problem} {old}, without your changes." if old else str(problem), problem.code, problem.field) from problem
 
 
@@ -453,7 +495,7 @@ def refuse_existing(target, replace):
         raise Failed(f"{earlier(target)}, so nothing was exported. Replace it, or give a new version number.", EXISTS)
 
 
-def export_steps(project, out, test, override, replace):
+def export_steps(project, out, test, override, replace, anyway, ask):
     # Before the build, which can take an hour.
     refuse_existing(out / iso_name(project), replace)
     own_cache(project)
@@ -461,6 +503,7 @@ def export_steps(project, out, test, override, replace):
     step("save", "running")
     track(project)
     step("save", "done")
+    conflicts(project, anyway, ask)
     check(project)
     store_plugins(project)
     iso = build(project)
@@ -495,7 +538,7 @@ def image_name(project, kind):
     return iso_name(project).removesuffix("x86_64.iso") + f"{kind}.{IMAGES[kind][0]}"
 
 
-def disk_image(project, kind, out, replace):
+def disk_image(project, kind, out, replace, anyway=False, ask=False):
     """A disk that starts right away, without an installation. NixOS makes it inside a virtual computer."""
     ending, room = IMAGES[kind]
     target = out / image_name(project, kind)
@@ -508,6 +551,7 @@ def disk_image(project, kind, out, replace):
     step("save", "running")
     track(project)
     step("save", "done")
+    conflicts(project, anyway, ask)
     step("check", "running")
     output([*NIX, "eval", "--raw", f".#packages.x86_64-linux.image-{kind}.drvPath"], cwd=project)
     step("check", "done")
@@ -617,6 +661,9 @@ def main():
     sub.add_argument("--kind", choices=IMAGES, required=True)
     sub.add_argument("--out", type=Path, default=Path("dist"))
     sub.add_argument("--replace", action="store_true", help="replace an image with the same name")
+    for sub in (commands.choices["export"], commands.choices["image"]):
+        sub.add_argument("--anyway", action="store_true", help="go on with settings that do not go together")
+        sub.add_argument("--ask", action="store_true", help="stop at new advice too, before anything is built")
     sub = commands.add_parser("update", help="try newer packages without changing the project")
     sub.add_argument("--test", choices=("full", "quick", "none"), default="full")
     commands.add_parser("keep", help="keep the update that was tried")
@@ -629,15 +676,16 @@ def main():
     try:
         if args.command == "check":
             track(project)
+            conflicts(project)
             check(project)
         elif args.command == "plugins":
             store_plugins(project)
         elif args.command == "preview":
             preview(project)
         elif args.command == "export":
-            export(project, (project / args.out).resolve(), args.test, args.override, args.replace)
+            export(project, (project / args.out).resolve(), args.test, args.override, args.replace, args.anyway, args.ask)
         elif args.command == "image":
-            disk_image(project, args.kind, (project / args.out).resolve(), args.replace)
+            disk_image(project, args.kind, (project / args.out).resolve(), args.replace, args.anyway, args.ask)
         elif args.command == "update":
             track(project)
             update(project, args.test)

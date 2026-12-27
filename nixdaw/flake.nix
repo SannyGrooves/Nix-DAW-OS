@@ -109,6 +109,9 @@
         qemu = pkgs.qemu_kvm;
       };
 
+      # Which parts of profile.json NixOS cannot make. The builder asks this before a build.
+      compatibility = import ./lib/compat.nix { inherit lib nixpkgs system profile; };
+
       devShells.${system}.kernel = pkgs.mkShell {
         inputsFrom = [ kernel ];
         packages = [

@@ -32,6 +32,17 @@ PY
   fi
 }
 
+# What lib/compat.nix says of packages that NixOS cannot make: the builder's advice depends on these words.
+if wanted compatibility; then
+  dir="$work/compatibility"
+  mkdir "$dir"
+  cp -r flake.nix flake.lock profile.json lib modules hosts pkgs tests patches payload branding tools scripts "$dir/"
+  jq '.packages = ["htop", "no-such-package", "python3Packages", "reaper", "neofetch"] | .windows.manager = "lutris" | .hardware.extraDrivers = ["r8125"] | .boot.entries = [{name: "Zen", kernel: "zen"}]' profile.json >"$dir/profile.json"
+  got=$("${nix[@]}" eval --json "path:$dir#compatibility" 2>/dev/null | jq -r '"\(.packages | [.htop, ."no-such-package", .python3Packages, .reaper, .neofetch, .lutris, .ardour] | map(.state) | join(" ")) / \(.drivers | map(.r8125) | join(" "))"')
+  [ "$got" = "ok missing notPackage unfree removed unfree ok / ok ok" ] || { echo "FAILED  compatibility: $got"; exit 1; }
+  echo "ok      compatibility: $got"
+fi
+
 kde="p['desktop'] = 'plasma'; "
 light="p['desktop'] = 'xfce'; "
 

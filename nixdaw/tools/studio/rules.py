@@ -8,6 +8,7 @@ DESKTOP_PROGRAMS = json.loads((Path(__file__).resolve().parents[2] / "lib" / "de
 # The file managers to choose from, with the names of their .desktop files
 FOLDERS = {"rustyfiles": "com.rustyfiles.linux", "dolphin": "org.kde.dolphin", "nautilus": "org.gnome.Nautilus", "thunar": "thunar"}
 DRIVERS = json.loads((Path(__file__).resolve().parents[2] / "lib" / "drivers.json").read_text())
+RECIPES = json.loads((Path(__file__).resolve().parents[2] / "lib" / "recipes.json").read_text())
 BUNDLES = json.loads((Path(__file__).resolve().parents[2] / "lib" / "bundles.json").read_text())
 
 BRANDING = {

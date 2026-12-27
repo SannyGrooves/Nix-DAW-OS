@@ -149,6 +149,16 @@ class Rules(unittest.TestCase):
     def test_openings_in_the_firewall(self):
         self.assertIsNone(rules.RULES["network.openPorts"](["udp:9000", "tcp:8000-8010", "udp:65535"]))
 
+    def test_the_recipes_are_complete(self):
+        self.assertEqual(len({r["id"] for r in rules.RECIPES}), len(rules.RECIPES))
+        self.assertEqual(len({r["title"] for r in rules.RECIPES}), len(rules.RECIPES))
+        for recipe in rules.RECIPES:
+            self.assertEqual(set(recipe), {"group", "id", "title", "text", "care", "lines"})
+            text = "\n".join(recipe["lines"])
+            self.assertTrue(recipe["title"] and recipe["text"] and text)
+            for pair in ("{}", "[]", "()"):
+                self.assertEqual(text.count(pair[0]), text.count(pair[1]), recipe["id"])
+
     def test_the_bundles_name_free_packages_that_the_settings_accept(self):
         for bundle in rules.BUNDLES.values():
             changes = {"audio": {"daws": bundle["daws"], "plugins": bundle["plugins"]}, "packages": bundle["packages"]}

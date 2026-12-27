@@ -15,6 +15,7 @@ Uses the Python standard library and tests/smoke.py.
 """
 
 import argparse
+import base64
 import json
 import os
 import shlex
@@ -151,7 +152,7 @@ def install(args, work, check):
         sh(f"umask 022; printf '%s\\n' '{json.dumps(answers)}' > /tmp/answers.json")
         status, out = sh("sudo daw-os-install --answers /tmp/answers.json --confirm vda")
         if args.kind == "beside":
-            sh(f"cat > /tmp/windows.sh <<'EOF'\n{WINDOWS}EOF")
+            sh(f"echo {base64.b64encode(WINDOWS.encode()).decode()} | base64 -d > /tmp/windows.sh")
             status, out = sh("sudo bash /tmp/windows.sh", 300)
             _, before = sh(f"sudo bash -c {shlex.quote(OLD)}", 600)
             args.windows = before.split()

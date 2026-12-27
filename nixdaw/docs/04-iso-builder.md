@@ -323,6 +323,12 @@ The page **Expert** has a field for `payload/custom.nix`. It is an ordinary NixO
 - The start test compares the ISO with the settings on the pages. If yours change one of those on purpose, such as the time zone above, that check fails and you choose **Export anyway**.
 - A line `# check: COMMAND` is a test of your own. The full start test runs that command on the started ISO, and it has to succeed: `# check: command -v htop`.
 
+### Recipes
+
+Under the field on the page **Expert** is a list of tested lines for things that few people need: other kernels, processor and sound card settings, window managers, SSH, virtual machines, unlocking a disk with a key, and more. **Add** puts them in your `custom.nix`, where you can change them. They are in `lib/recipes.json`. `scripts/check-systems.sh recipes` checks that NixOS accepts each one; most were not tried on a real computer. A recipe that needs something of your computer, such as the numbers of two graphics chips, says so.
+
+CachyOS and other kernels from outside NixOS are not in the list: they need a source and a cache of someone else.
+
 ## Profiles
 
 On the page **Overview** you save the current settings under a name, and open, rename or delete what you saved. The files are `profiles/NAME.json`.

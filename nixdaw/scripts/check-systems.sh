@@ -270,6 +270,17 @@ if wanted entries; then
   echo "ok      entries: $got"
 fi
 
+# Every recipe for custom.nix on its own.
+if wanted recipes; then
+  try recipes installed "p['unfree'] = True"
+  count=$(python3 -c 'import json; print(len(json.load(open("lib/recipes.json"))))')
+  for ((from = 0; from < count; from += 7)); do
+    got=$("${nix[@]}" eval --impure --json --expr "import ./tests/recipes.nix { dir = \"$work/recipes\"; from = $from; to = $((from + 7)); }")
+    [ "$got" = "[]" ] || { echo "FAILED  recipes: $got"; exit 1; }
+  done
+  echo "ok      recipes: all $count"
+fi
+
 # lib/profile.nix and tools/studio/rules.py each have a list of defaults. They must be the same.
 if wanted defaults; then
   echo '{}' >"$work/empty.json"

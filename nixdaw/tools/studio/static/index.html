@@ -53,6 +53,9 @@
   .entry { display: grid; grid-template-columns: 1fr 1fr 1.4fr auto; gap: 0 12px; align-items: end; padding: 0 0 12px; border-bottom: 1px solid var(--line); }
   .entry .actions { display: flex; gap: 12px; padding-bottom: 8px; } .entry .hint { grid-column: 1 / -1; }
   @media (max-width: 760px) { .entry { grid-template-columns: 1fr; } .entry .actions { padding: 8px 0 0; } }
+  .recipe { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; padding: 10px 0; border-top: 1px solid var(--line, #d5d9e2); }
+  .recipe p { margin: 2px 0 0; }
+  .recipe button { flex: none; }
   .caution { border-left: 4px solid var(--warn); background: #fdf6ea; padding: 10px 14px; margin: 0 0 12px; border-radius: 0 6px 6px 0; }
   .caution p { margin: 0 0 8px; }
   #profileList td:last-child { white-space: nowrap; }
@@ -905,6 +908,12 @@
       <p class="result bad" id="customError" hidden></p>
       <div class="row" style="margin-top:10px"><button type="button" id="customCheck">Check settings</button><button type="button" id="customExample">Start with an example</button></div>
     </div>
+    <div class="card">
+      <h3>Recipes</h3>
+      <p>Tested lines for things that few people need. <strong>Add</strong> puts them in the field above, where you can change them. NixOS accepts each one; most were not tried on a real computer.</p>
+      <label>Search<input type="search" id="recipeSearch" autocomplete="off" placeholder="kernel, AirPlay, Steam ..."></label>
+      <div id="recipes"></div>
+    </div>
   </section>
 
   <section id="p-maintain" hidden>
@@ -1136,6 +1145,7 @@ function touched() {
   $("bufferTime").textContent = frames > 0 ? `One buffer lasts ${(frames / rate * 1000).toFixed(1)} ms. Smaller answers faster; larger is safer against dropouts.` : "";
   $("saved").textContent = dirty() ? "Changes not saved" : "Saved";
   customRules();
+  if (!$("recipes").children.length) drawRecipes();
   desktopRules();
   drawBundles();
   overview();
@@ -1847,6 +1857,39 @@ const EXAMPLE = `{ pkgs, lib, ... }:
   # hardware.bluetooth.enable = lib.mkForce false;
 }
 `;
+/* The recipes go in a list, "lib.mkMerge", so that two of them can use the same option. */
+const NEW_LIST = "{ config, pkgs, lib, ... }:\nlib.mkMerge [\n]\n";
+const inList = (text) => /\blib\.mkMerge \[[\s\S]*\]\s*$/.test(text);
+function asList(text) {
+  if (!text.trim()) return NEW_LIST;
+  if (inList(text)) return text;
+  const found = text.match(/^((?:\s*#.*\n)*)\s*\{[^{}]*\}\s*:\s*(\{[\s\S]*\})\s*$/);
+  // These words cannot be inside a list, and "let" and the like need a person.
+  if (!found || /^\s*(imports|options|config|disabledModules)\b/m.test(found[2])) return null;
+  return `${found[1]}{ config, pkgs, lib, ... }:\nlib.mkMerge [\n${indent(found[2])}\n]\n`;
+}
+const indent = (text) => text.split("\n").map((line) => line ? `  ${line}` : line).join("\n");
+const recipeMark = (recipe) => `# Recipe: ${recipe.title}`;
+function addRecipe(recipe) {
+  const list = asList($("custom").value);
+  if (!list) { customWrong(`These settings have a form that the builder cannot add to. Add this yourself:\n\n${recipe.lines.join("\n")}`); $("customError").scrollIntoView({ block: "center" }); return; }
+  const block = `  ${recipeMark(recipe)}\n  {\n${recipe.lines.map((line) => line ? `    ${line}` : line).join("\n")}\n  }\n`;
+  $("custom").value = list.replace(/\]\s*$/, () => `${block}]\n`);
+  customWrong("");
+  if (!state.custom.fromOthers) key("customModule").checked = true;
+  touched();
+}
+function drawRecipes() {
+  const wanted = $("recipeSearch").value.trim().toLowerCase(), has = $("custom").value;
+  const found = state.recipes.filter((r) => `${r.group} ${r.title} ${r.text} ${r.lines.join(" ")}`.toLowerCase().includes(wanted));
+  const groups = [...new Set(found.map((r) => r.group))];
+  $("recipes").replaceChildren(...groups.map((group) => node("details", wanted ? { open: "" } : {}, node("summary", {}, group), ...found.filter((r) => r.group === group).map((recipe) => {
+    const there = has.includes(recipeMark(recipe)), button = node("button", { type: "button", ...(there ? { disabled: "" } : {}), "aria-label": `Add ${recipe.title}` }, there ? "Added" : "Add");
+    button.onclick = () => { addRecipe(recipe); const open = [...$("recipes").children].map((el) => el.open); drawRecipes(); [...$("recipes").children].forEach((el, i) => { el.open = open[i]; }); };
+    return node("div", { class: "recipe" }, node("div", {}, node("strong", {}, recipe.title), node("p", {}, recipe.text), ...(recipe.care ? [node("p", { class: "hint" }, recipe.care)] : [])), button);
+  }))), ...(found.length ? [] : [node("p", {}, "No recipe has that word.")]));
+}
+$("recipeSearch").addEventListener("input", drawRecipes);
 function customWrong(text) { $("customError").textContent = text; $("customError").hidden = !text; }
 function customRules() {
   const empty = !$("custom").value.trim();
@@ -1855,7 +1898,7 @@ function customRules() {
   key("customModule").disabled = empty || state.custom.fromOthers;
   $("customExample").hidden = !empty;
 }
-$("custom").addEventListener("input", () => customWrong(""));
+$("custom").addEventListener("input", () => { customWrong(""); drawRecipes(); });
 $("customExample").onclick = () => { $("custom").value = EXAMPLE; key("customModule").checked = true; touched(); $("custom").focus(); };
 $("customAllow").onclick = async () => {
   if (!await ask("Allow the settings of someone else?", "They can do anything on DAW-OS. Allow them only when you understand every line. You still have to turn them on.", "Allow")) return;

@@ -457,6 +457,11 @@ Most settings of priority 3 are useful to few people. A page full of them makes 
 | Image | No BIOS start, everything offline, text sharpness, small savings, temporary files in memory |
 | Installing | Number of older versions in the menu, `repart` |
 
+**Found while building it** (27 December 2026)
+
+- The recipes are in `lib/recipes.json`, 35 of them. The page puts them in a list (`lib.mkMerge`), so that two recipes can use the same option.
+- Left out: CachyOS, because it needs a source and a cache of someone else, and `repart`, because the installer does that work.
+
 Not planned, because the gain is small for the work: Calamares, network start, `image.repart`, building on another PC, and comparing two builds byte by byte. They can come back when someone needs them.
 
 **Requirements:** phase 2. Each recipe says what it does, for whom, and what can go wrong.

@@ -578,6 +578,7 @@ class Handler(BaseHTTPRequestHandler):
             "icons": project.icons(),
             "looks": rules.LOOKS,
             "bundles": rules.BUNDLES,
+            "recipes": rules.RECIPES,
             "desktopPrograms": rules.DESKTOP_PROGRAMS,
             "release": {**packages.locked(project.root)},
             "warnings": project.warnings(),

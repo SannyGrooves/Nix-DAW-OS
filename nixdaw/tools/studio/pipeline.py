@@ -33,6 +33,8 @@ NIX = ["nix", "--extra-experimental-features", "nix-command flakes", "--no-warn-
 GIB = 1024 ** 3
 STORE_NEEDS = 22 * GIB  # first build: 4.8 GiB of downloads, 17 GiB unpacked, an ISO of 4.5
 OUT_NEEDS = 5 * GIB
+IMAGE_NEEDS = 45 * GIB  # the system, and twice the disk with it
+IMAGES = {"raw-efi": ("img", 25 * GIB), "hyperv": ("vhdx", 25 * GIB), "virtualbox": ("ova", 12 * GIB)}  # file ending, room for a copy
 BLOCKED = 3  # exit code: the boot test failed, so nothing was exported
 EXISTS = 4  # exit code: there is an ISO with that name, and nobody said to replace it
 
@@ -180,15 +182,16 @@ def own_cache(project):
               "/etc/nix/nix.conf and start nix-daemon again. Until then everything is compiled here.", flush=True)
 
 
-def preflight(out=None, store=Path("/nix/store"), extra=0):
+def preflight(out=None, store=Path("/nix/store"), extra=0, build_needs=None, out_needs=None):
     step("preflight", "running")
     if not shutil.which("nix"):
         raise Failed("Nix is not installed. See docs/01-setup-windows11.md.")
     print(output([*NIX, "--version"]), flush=True)
     room = free(store)
-    needs = OUT_NEEDS + extra
-    if room < needs + extra:  # the installers themselves, and the ISO they are in
-        raise Failed(f"Only {room / GIB:.0f} GiB free for building. This ISO needs {(needs + extra) / GIB:.0f}. Use Clean up under Maintain.")
+    needs = (out_needs or OUT_NEEDS) + extra
+    here = (build_needs or OUT_NEEDS) + 2 * extra  # the installers themselves, and the ISO they are in
+    if room < here:
+        raise Failed(f"Only {room / GIB:.0f} GiB free for building. This needs {here / GIB:.0f}. Use Clean up under Maintain.")
     note = "" if room > STORE_NEEDS else f"{room / GIB:.0f} GiB free; a first build uses about 22"
     if out is not None:
         try:
@@ -199,7 +202,7 @@ def preflight(out=None, store=Path("/nix/store"), extra=0):
         except OSError as error:
             raise Failed(f"Cannot write to {out}: {error.strerror}.")
         if free(out) < needs:
-            raise Failed(f"Only {free(out) / GIB:.1f} GiB free in {out}. The ISO needs about {needs / GIB:.0f}.")
+            raise Failed(f"Only {free(out) / GIB:.1f} GiB free in {out}. This needs about {needs / GIB:.0f}.")
     step("preflight", "done", note)
 
 
@@ -242,7 +245,7 @@ def preview(project):
     tell(result=result)
 
 
-def build(project, target="iso", link="result-iso", options=None):
+def build(project, target="iso", link="result-iso", options=None, wanted="iso/*.iso"):
     options = building.options(project) if options is None else options
     step("build", "running")
     process = subprocess.Popen([*NIX, "build", f".#{target}", "-o", link, "--log-format", "internal-json", *options],
@@ -257,9 +260,9 @@ def build(project, target="iso", link="result-iso", options=None):
             tell(progress={"step": "build", **now})
     if process.wait() != 0:
         raise failed("".join(tail))
-    found = sorted((project / link / "iso").glob("*.iso"))
+    found = sorted((project / link).glob(wanted))
     if len(found) != 1:
-        raise Failed("The build ended, but there is no ISO in it.")
+        raise Failed("The build ended, but there is no image in it.")
     step("build", "done")
     return found[0].resolve()
 
@@ -274,6 +277,18 @@ def largest(project, count=20):
         print("The largest parts could not be listed.", flush=True)  # the ISO itself is fine
         return []
     return read_sizes(listed.stdout, count)
+
+
+def software(project, target):
+    """The list of all software beside the ISO, in the format CycloneDX. The ISO is fine without it."""
+    system = subprocess.run([*NIX, "eval", "--raw", ".#nixosConfigurations.iso.config.system.build.toplevel.outPath"],
+                            cwd=project, capture_output=True, text=True).stdout.strip()
+    done = subprocess.run([sys.executable, str(project / "scripts/software_list.py"), system, "--format", "cyclonedx"],
+                          cwd=project, capture_output=True, text=True)
+    if done.returncode != 0 or not done.stdout.startswith("{"):
+        print("The list of all software could not be made.", flush=True)
+        return
+    write(target.with_name(target.name + ".cdx.json"), done.stdout)
 
 
 def read_sizes(text, count):
@@ -394,7 +409,7 @@ def copy_checked(source, target):
             raise Failed("The copy differs from the built image. Check the disk, then try again.")
         os.replace(part, target)
     except OSError as error:
-        raise Failed(f"The ISO could not be copied: {error.strerror}.")
+        raise Failed(f"The image could not be copied: {error.strerror}.")
     finally:
         part.unlink(missing_ok=True)
     return digest.hexdigest(), target.stat().st_size
@@ -468,10 +483,43 @@ def export_steps(project, out, test, override, replace):
     }
     write(out / f"{target.name}.sha256", f"{sha256}  {target.name}\n")
     write(out / f"{target.name}.json", json.dumps(record, indent=2, ensure_ascii=False) + "\n")
+    software(project, target)
     history.add(project, "export", record, folder=str(out))
     step("record", "done")
     print(f"ISO:      {target}\nChecksum: {target}.sha256\nRecord:   {target}.json", flush=True)
     tell(result={"iso": str(target), "sha256": sha256, "bytes": size, "test": outcome, "largest": record["largest"]})
+
+
+def image_name(project, kind):
+    """The name a disk image will get, as in hosts/image.nix."""
+    return iso_name(project).removesuffix("x86_64.iso") + f"{kind}.{IMAGES[kind][0]}"
+
+
+def disk_image(project, kind, out, replace):
+    """A disk that starts right away, without an installation. NixOS makes it inside a virtual computer."""
+    ending, room = IMAGES[kind]
+    target = out / image_name(project, kind)
+    refuse_existing(target, replace)
+    if not os.access("/dev/kvm", os.R_OK | os.W_OK):
+        raise Failed("A disk image is made inside a virtual computer, and this computer does not allow one here (/dev/kvm). "
+                     "In Windows 11, WSL allows it when virtualization is on in the BIOS. In Linux, your user must be in the group kvm.")
+    own_cache(project)
+    preflight(out, extra=sum(file.stat().st_size for file, _ in plugin_files(project) if file.is_file()), build_needs=IMAGE_NEEDS, out_needs=room)
+    step("save", "running")
+    track(project)
+    step("save", "done")
+    step("check", "running")
+    output([*NIX, "eval", "--raw", f".#packages.x86_64-linux.image-{kind}.drvPath"], cwd=project)
+    step("check", "done")
+    store_plugins(project)
+    made = build(project, target=f"image-{kind}", link="result-image", wanted=f"*.{ending}")
+    refuse_existing(target, replace)
+    step("publish", "running")
+    sha256, size = copy_checked(made, target)
+    write(out / f"{target.name}.sha256", f"{sha256}  {target.name}\n")
+    step("publish", "done")
+    print(f"Image:    {target}\nChecksum: {target}.sha256", flush=True)
+    tell(result={"image": str(target), "kind": kind, "sha256": sha256, "bytes": size})
 
 
 def candidate_folder(project):
@@ -539,7 +587,7 @@ def clean(project, keep_isos, yes):
     before = free("/nix/store")
     step("clean", "running")
     for file in old:
-        for path in (file, file.with_name(file.name + ".sha256"), file.with_name(file.name + ".json")):
+        for path in (file, file.with_name(file.name + ".sha256"), file.with_name(file.name + ".json"), file.with_name(file.name + ".cdx.json")):
             path.unlink(missing_ok=True)
     for link in project.glob("result*"):
         if link.is_symlink():
@@ -565,6 +613,10 @@ def main():
     sub.add_argument("--test", choices=("full", "quick", "none"), default="full")
     sub.add_argument("--override", action="store_true", help="export even when the boot test fails")
     sub.add_argument("--replace", action="store_true", help="replace an ISO with the same name")
+    sub = commands.add_parser("image", help="build a disk that starts without an installation")
+    sub.add_argument("--kind", choices=IMAGES, required=True)
+    sub.add_argument("--out", type=Path, default=Path("dist"))
+    sub.add_argument("--replace", action="store_true", help="replace an image with the same name")
     sub = commands.add_parser("update", help="try newer packages without changing the project")
     sub.add_argument("--test", choices=("full", "quick", "none"), default="full")
     commands.add_parser("keep", help="keep the update that was tried")
@@ -584,6 +636,8 @@ def main():
             preview(project)
         elif args.command == "export":
             export(project, (project / args.out).resolve(), args.test, args.override, args.replace)
+        elif args.command == "image":
+            disk_image(project, args.kind, (project / args.out).resolve(), args.replace)
         elif args.command == "update":
             track(project)
             update(project, args.test)

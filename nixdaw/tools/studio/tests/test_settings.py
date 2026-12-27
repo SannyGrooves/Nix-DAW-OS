@@ -562,6 +562,8 @@ class Tool(unittest.TestCase):
     def test_options_of_the_jobs_are_checked(self):
         for path, body in [("/api/export", {"out": "/x", "test": "maybe"}), ("/api/update", {"test": 1}), ("/api/clean", {"keep": -1}), ("/api/clean", {"keep": "3; x"})]:
             self.assertEqual(self.ask("POST", path, body)[0], 400, path)
+        for wrong in ({"out": "/x", "kind": "vmware"}, {"out": "x", "kind": "hyperv"}, {"out": "/x"}):
+            self.assertEqual(self.ask("POST", "/api/image", wrong)[0], 400)
         self.assertEqual(self.ask("POST", "/api/export", {"out": "/x", "test": "quick", "override": True, "replace": "yes"})[0], 202)
         time.sleep(0.3)
         self.assertEqual(self.ask("GET", "/api/job")[1]["log"], "--test quick --override")

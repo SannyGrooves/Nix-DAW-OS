@@ -270,6 +270,20 @@ if wanted entries; then
   echo "ok      entries: $got"
 fi
 
+# A stick that keeps files, and the disks that start without an installation.
+try keep iso "p['live'] = dict(persistence=True); p['iso'] = dict(vmTools=False)"
+images() { # name, changes to profile.json as Python
+  wanted "$1" || return 0
+  try "$1" image "$2"
+  local kind
+  for kind in raw-efi hyperv virtualbox; do
+    "${nix[@]}" eval --raw "path:$work/$1#packages.x86_64-linux.image-$kind.drvPath" >/dev/null 2>"$work/log" || { echo "FAILED  $1 $kind"; tail -20 "$work/log"; return 1; }
+    echo "ok      $1 $kind"
+  done
+}
+images image "$disk"
+images image-xfce "$light"
+
 # Every recipe for custom.nix on its own.
 if wanted recipes; then
   try recipes installed "p['unfree'] = True"

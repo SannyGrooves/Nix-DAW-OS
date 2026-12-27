@@ -103,12 +103,12 @@ in
     # through BIOS has no /boot partition, and waiting for one would stop the start.
     fileSystems = lib.mkIf (!builtins.pathExists ./hardware-configuration.nix) {
       "/" = {
-        device = "/dev/disk/by-label/nixos";
-        fsType = install.layout;
+        device = lib.mkDefault "/dev/disk/by-label/nixos";
+        fsType = lib.mkDefault install.layout;
       };
       "/boot" = {
-        device = "/dev/disk/by-label/BOOT";
-        fsType = "vfat";
+        device = lib.mkDefault "/dev/disk/by-label/BOOT";
+        fsType = lib.mkDefault "vfat";
       };
     };
 

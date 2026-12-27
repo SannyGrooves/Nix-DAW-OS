@@ -152,6 +152,7 @@ def install(args, work, check):
             answers["encryptPassword"] = SECRET
         sh(f"umask 022; printf '%s\\n' '{json.dumps(answers)}' > /tmp/answers.json")
         status, out = sh("sudo daw-os-install --answers /tmp/answers.json --confirm vda")
+        check("an answers file that others can read is refused", status == 1 and "chmod 600" in out, " ".join(out.split())[-120:])
         if args.kind == "beside":
             sh(f"echo {base64.b64encode(WINDOWS.encode()).decode()} | base64 -d > /tmp/windows.sh")
             status, out = sh("sudo bash /tmp/windows.sh", 300)
@@ -161,7 +162,6 @@ def install(args, work, check):
             args.windows = before.split()
             if not check("a disk as Windows leaves it", status == 0 and len(args.windows) == 10, " ".join(out.split())[-300:]):
                 raise RuntimeError("the disk could not be prepared")
-        check("an answers file that others can read is refused", status == 1 and "chmod 600" in out, " ".join(out.split())[-120:])
         sh("chmod 600 /tmp/answers.json")
         _, out = sh("getent passwd | cut -d: -f1 | grep -xE 'gdm|lightdm|sddm|plasmalogin|pipewire|polkituser' | head -1")
         own = out.split()[-1]

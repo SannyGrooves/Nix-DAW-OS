@@ -975,6 +975,15 @@
       </div>
     </div>
     <div class="card">
+      <h3>Without an installation</h3>
+      <p>A disk with DAW-OS on it, ready to start. It keeps everything you do, and the first start asks for a password. The file is large: about 20 GB, and making it needs 45 GB of free space.</p>
+      <div class="grid">
+        <label>For<select id="imageKind"><option value="raw-efi">A USB stick or SSD</option><option value="hyperv">Hyper-V in Windows</option><option value="virtualbox">VirtualBox</option></select></label>
+      </div>
+      <p class="hint" id="imageHint"></p>
+      <div class="row" style="margin-top:12px"><button type="button" id="makeImage">Make the disk</button></div>
+    </div>
+    <div class="card">
       <h3>What goes on the ISO</h3>
       <p>Without the manuals, the repair tools and all disks but NTFS, the ISO is only about 85 MB smaller. Fewer programs and plug-ins save far more: after an export, open "What takes the most space".</p>
       <label class="tick"><input type="checkbox" data-key="iso.manuals"><span><strong>Manuals</strong> The manuals of NixOS and of the programs. They are also on the internet.</span></label>
@@ -2018,13 +2027,19 @@ function buildPictureRows() {
 const STEPS = {
   export: [["preflight", "Look at disk space"], ["save", "Save settings"], ["check", "Check settings"], ["plugins", "Add the plug-in installers"], ["build", "Build the system"], ["test", "Start it in an emulator"], ["publish", "Copy and compare"], ["record", "Write checksum and record"]],
   update: [["preflight", "Look at disk space"], ["plugins", "Add the plug-in installers"], ["lock", "Look for newer packages"], ["compare", "Compare versions"], ["build", "Build the system"], ["test", "Start it in an emulator"]],
+  image: [["preflight", "Look at disk space"], ["save", "Save settings"], ["check", "Check settings"], ["plugins", "Add the plug-in installers"], ["build", "Build the system and the disk"], ["publish", "Copy and compare"]],
   preview: [["check", "Check settings"], ["preview", "Work out the downloads"]],
   check: [["check", "Check settings"]], clean: [["clean", "Clean up"]],
 };
-const TITLES = { export: "Export", update: "Update", preview: "Preview", check: "Check", clean: "Clean up", keep: "Keep the update", discard: "Discard the update" };
+const TITLES = { export: "Export", image: "Make the disk", update: "Update", preview: "Preview", check: "Check", clean: "Clean up", keep: "Keep the update", discard: "Discard the update" };
+const IMAGE_HINTS = {
+  "raw-efi": "Write it with balenaEtcher or Rufus to a stick or SSD of 32 GB or more. Everything on it is erased. It starts on computers with UEFI, with Secure Boot off. A slow stick makes a slow system: an SSD on USB 3 is much better.",
+  hyperv: "In Hyper-V, make a virtual machine of generation 2 with this file as its disk, and turn off Secure Boot in its settings. To look around, not to record.",
+  virtualbox: "In VirtualBox, choose File, Import Appliance, and this file. To look around, not to record.",
+};
 let polling = 0, last = {}, job = null;
 function placeJob() {
-  const mine = { export: ["export"], check: ["export", "expert"], preview: ["export"], update: ["maintain"], clean: ["maintain"], keep: ["maintain"], discard: ["maintain"] };
+  const mine = { export: ["export"], image: ["export"], check: ["export", "expert"], preview: ["export"], update: ["maintain"], clean: ["maintain"], keep: ["maintain"], discard: ["maintain"] };
   $("jobCard").hidden = !job?.kind || !(mine[job.kind].includes(page()) || (job.running && page() === "overview"));
 }
 function showProgress(now) {
@@ -2038,7 +2053,7 @@ function showProgress(now) {
 }
 function showJob() {
   const running = job.running;
-  for (const id of ["check", "export", "previewBuild", "update", "clean", "keepUpdate", "discardUpdate"]) $(id).disabled = running;
+  for (const id of ["check", "export", "makeImage", "previewBuild", "update", "clean", "keepUpdate", "discardUpdate"]) $(id).disabled = running;
   $("cancel").hidden = !running;
   $("toExport").textContent = running && job.kind === "export" ? "Export is running" : "Export bootable ISO";
   placeJob();
@@ -2070,7 +2085,8 @@ function showJob() {
   } else if (job.kind === "export") {
     text = `Exported ${r.iso} (${size(r.bytes)}).\n` + (!r.test.run ? "This image was not tested." : `${r.test.kind === "full" ? "Full" : "Quick"} boot test: ${r.test.passed} passed, ${r.test.failed} failed${r.test.overridden ? ". You chose to export it anyway" : ""}.`) + (r.test.notStarted?.length ? `\nNot started, because this needs a PC with an NVIDIA card: ${r.test.notStarted.join(", ")}.` : "") + `\nSHA-256: ${r.sha256}`;
     tone = r.test.failed ? "bad" : "good";
-  } else if (job.kind === "update") { text = r.newer ? "An update is ready. Keep or discard it above." : "You have the newest packages of this release."; tone = "good"; }
+  } else if (job.kind === "image") { text = `Made ${r.image} (${size(r.bytes)}). The builder does not test this kind of file.\n${IMAGE_HINTS[r.kind]}\nSHA-256: ${r.sha256}`; tone = "good"; }
+  else if (job.kind === "update") { text = r.newer ? "An update is ready. Keep or discard it above." : "You have the newest packages of this release."; tone = "good"; }
   else if (job.kind === "clean") { text = `${size(r.freed)} freed, ${r.isos.length} old ISO file${r.isos.length === 1 ? "" : "s"} removed.`; tone = "good"; }
   else if (job.kind === "keep") { text = "The update is part of your project now. The earlier versions are in the history."; tone = "good"; }
   else if (job.kind === "discard") { text = "The update is gone. Your project did not change."; }
@@ -2102,7 +2118,7 @@ async function start(path, body = {}, saveFirst = true) {
   if (saveFirst && !await save()) return false;
   clearErrors();
   const { ok, data } = await call("POST", path, JSON.stringify(body));
-  if (data.exists && await ask("Replace the earlier ISO?", `${data.errors.out.split(". Replace it")[0]}.\nTo keep it, press Cancel and change the version under Name and look.`, "Replace")) {
+  if (data.exists && await ask("Replace the earlier file?", `${data.errors.out.split(". Replace it")[0]}.\nTo keep it, press Cancel and change the version under Name and look.`, "Replace")) {
     last = { ...body, replace: true };
     return start(path, last, false);
   }
@@ -2118,8 +2134,12 @@ $("toExport").onclick = () => { show("export"); scrollTo(0, 0); };
 $("check").onclick = () => start("/api/check");
 $("previewBuild").onclick = () => start("/api/preview");
 $("export").onclick = () => exporting();
+const imageHint = () => { $("imageHint").textContent = IMAGE_HINTS[$("imageKind").value] + " The disk is not encrypted: who finds it can read your files."; };
+$("imageKind").onchange = imageHint;
+imageHint();
+$("makeImage").onclick = () => { last = { out: $("out").value.trim(), kind: $("imageKind").value }; return start("/api/image", last); };
 $("override").onclick = async () => { if (await ask("Export an image that failed its test?", `Failed: ${job.outcome.blocked.join("; ")}.\nThe record beside the ISO will say so.`, "Export anyway")) exporting({ ...last, override: true }); };
-$("replace").onclick = async () => { if (await ask("Replace this file?", job.outcome.exists, "Replace")) exporting({ ...last, replace: true }); };
+$("replace").onclick = async () => { if (await ask("Replace this file?", job.outcome.exists, "Replace")) { if (job.kind === "image") start("/api/image", { ...last, replace: true }); else exporting({ ...last, replace: true }); } };
 $("cancel").onclick = async () => { if (await ask("Stop this job?", "What was downloaded is kept, so the next time goes faster.", "Stop")) { await call("POST", "/api/job/cancel", ""); poll(); } };
 $("update").onclick = () => start("/api/update", { test: $("test").value });
 $("keepUpdate").onclick = async () => {

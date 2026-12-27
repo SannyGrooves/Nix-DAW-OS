@@ -3,6 +3,9 @@
 let
   installer = pkgs.callPackage ../pkgs/daw-os-install { inherit (config.system.build) nixos-install nixos-generate-config; };
   keep = pkgs.callPackage ../pkgs/daw-os-keep { };
+  onePart = ''
+    SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", KERNEL!="sr*", ENV{ID_FS_TYPE}=="iso9660", ENV{ID_PART_TABLE_TYPE}=="dos", SYMLINK-="disk/by-label/$env{ID_FS_LABEL_ENC}"
+  '';
   inputs =
     lib.optional (profile.fileManager == "rustyfiles") "rustyfiles"
     ++ lib.optional profile.twinDesk "twindesk"
@@ -177,6 +180,11 @@ in
     source = ../payload/files + "/${file}";
     target = "/Files/${file}";
   }) profile.iso.files;
+
+  # Linux sees the ISO twice on a stick: as the whole stick, and as its first part. When it uses
+  # the whole stick, it refuses the part for your files. So only the first part gets the name.
+  services.udev.extraRules = lib.mkIf profile.live.persistence onePart;
+  boot.initrd.services.udev.rules = lib.mkIf profile.live.persistence onePart;
 
   # The part of the stick behind the ISO. Without it, the start goes on after a few seconds.
   fileSystems."/home" = lib.mkIf profile.live.persistence {

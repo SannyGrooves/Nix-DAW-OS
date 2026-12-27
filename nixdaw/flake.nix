@@ -49,8 +49,9 @@
         file = ./profile.json;
       };
 
-      mkSystem =
-        modules:
+      mkSystem = mkSystemWith profile;
+      mkSystemWith =
+        profile: modules:
         lib.nixosSystem {
           inherit system;
           specialArgs = {
@@ -62,6 +63,7 @@
 
       iso = self.nixosConfigurations.iso.config;
       installed = self.nixosConfigurations.installed.config;
+      inherit (self.nixosConfigurations.image.config.system.build) images;
       kernel = installed.boot.kernelPackages.kernel;
     in
     {
@@ -72,12 +74,20 @@
           ./hosts/test.nix
         ];
         installed = mkSystem [ ./hosts/installed.nix ];
+        # A disk that starts right away. Its builds are the packages image-* below.
+        image = mkSystemWith (profile // { install = profile.install // import ./lib/image-install.nix; }) [
+          ./hosts/installed.nix
+          ./hosts/image.nix
+        ];
       };
 
       packages.${system} = {
         default = self.packages.${system}.iso;
         iso = iso.system.build.isoImageWithProgress;
         iso-test = self.nixosConfigurations.iso-test.config.system.build.isoImageWithProgress;
+        image-raw-efi = images.raw-efi;
+        image-hyperv = images.hyperv;
+        image-virtualbox = images.virtualbox;
         # The finished .config of the selected kernel, without compiling the kernel.
         kernel-config = kernel.configfile;
         kmod-nixdaw = installed.boot.kernelPackages.callPackage ./pkgs/kmod-nixdaw { };

@@ -752,6 +752,18 @@ class Handler(BaseHTTPRequestHandler):
                     # Ask now, and not when the build is done and nobody looks any more.
                     return self.answer(409, {"exists": str(there), "errors": {"out": f"{pipeline.earlier(there)}. Replace it, or give a new version number"}})
                 return self.begin("export", self.server.export_command(out, *self.export_options(wanted)), out)
+            if method == "POST" and path == "/api/image":
+                wanted = json.loads(data)
+                out, kind = str(wanted.get("out", "")), wanted.get("kind")
+                if not os.path.isabs(out):
+                    raise Refused({"out": "give a full folder path, such as /home/you/isos"})
+                if kind not in pipeline.IMAGES:
+                    raise Refused({"kind": "choose " + ", ".join(pipeline.IMAGES)})
+                there = Path(out) / pipeline.image_name(project.root, kind)
+                if not job.running() and wanted.get("replace") is not True and there.exists():
+                    return self.answer(409, {"exists": str(there), "errors": {"out": f"{pipeline.earlier(there)}. Replace it, or give a new version number"}})
+                more = ["--replace"] if wanted.get("replace") is True else []
+                return self.begin("image", self.server.job_command("image", "--kind", kind, "--out", out, *more), out)
             if method == "POST" and path == "/api/update":
                 return self.begin("update", self.server.job_command("update", *self.test_option(json.loads(data))), None)
             if method == "POST" and path in ("/api/update/keep", "/api/update/discard"):

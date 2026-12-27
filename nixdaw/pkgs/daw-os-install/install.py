@@ -12,6 +12,7 @@ only for the passwords, and the rest gets what this ISO has as standard:
 Typing the disk's name to erase it is always asked, unless --confirm gives it.
 """
 import argparse
+import contextlib
 import getpass
 import glob
 import json
@@ -41,6 +42,7 @@ NAMES = {
 CHOICES = {"encrypt": "ask", "layout": "btrfs", "swap": 0, "snapshots": False, "bootLoader": "auto", "secureBoot": False, "autoLogin": False, "autoUpdate": "off", "besideWindows": "ask"}
 ANSWERS = {"disk", "user", "host", "password", "timeZone", "keyboard", "windowsClock", "encryptPassword", "space", "bitlockerKey", *CHOICES}
 SETUP_MODE = Path("/sys/firmware/efi/efivars/SetupMode-8be4df61-93ca-11d2-aa0d-00e098032b8c")
+HANDS_OFF = Path("/run/udev/rules.d/99-daw-os-install.rules")
 RESERVED = {"root", "nixos", "daemon", "nobody", "messagebus", "polkituser"}
 
 
@@ -530,6 +532,20 @@ def room_and_swap(choices):
     file.parent.chmod(0o700)
 
 
+@contextlib.contextmanager
+def hands_off(disk):
+    """Keep the file manager from opening the partitions while this program changes them."""
+    HANDS_OFF.parent.mkdir(parents=True, exist_ok=True)
+    HANDS_OFF.write_text(f'SUBSYSTEM=="block", KERNEL=="{disk}*", ENV{{UDISKS_IGNORE}}="1"\n')
+    subprocess.run(["udevadm", "control", "--reload"])
+    try:
+        yield
+    finally:
+        subprocess.run(["udevadm", "settle"])
+        HANDS_OFF.unlink(missing_ok=True)
+        subprocess.run(["udevadm", "control", "--reload"])
+
+
 def install(args):
     source = Path(args.source)
     profile = json.loads((source / "profile.json").read_text())
@@ -538,6 +554,11 @@ def install(args):
     uefi = Path("/sys/firmware/efi").is_dir()
     plan = choose(args, profile, uefi)
     check_internet(args.nix_option)
+    with hands_off(plan["disk"]["name"]):
+        carry_out(args, source, profile, uefi, plan)
+
+
+def carry_out(args, source, profile, uefi, plan):
     disk, user, choices, secret = plan["disk"], plan["user"], plan["choices"], plan["secret"]
     extra = secret is not None and not uefi  # a partition for the kernels
     device, boot, root = f"/dev/{disk['name']}", partition(disk["name"], 2 if extra else 1), partition(disk["name"], 3 if extra else 2)

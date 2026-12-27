@@ -440,6 +440,8 @@ Last updated on 24 December 2026.
 
 ### Known problems
 
+The whole list, with what would fix each: [not possible or not compatible](todo/incompatible-need-fix.md).
+
 - On BIOS computers a failed update does not go back by itself. Choose the older version in the start menu.
 - Secure Boot has to be off.
 - While Windows programs install by themselves, a part of Wine (`winedevice.exe` or `services.exe`) can crash. In the tests everything was installed all the same.
@@ -466,6 +468,10 @@ What changed is in the [change list](CHANGELOG.md), and what comes next is in th
 
 ## Licence and trademarks
 
-This repository has no licence yet, so no permission to reuse the code has been given. The software inside an ISO keeps its own licences.
+DAW-OS is free software: you may use, change and share it under the [GNU General Public License](LICENSE), version 3 or any later version. It comes without any warranty. Exceptions:
 
-DAW-OS is not affiliated with or endorsed by Microsoft, Apple, Image-Line, Ableton, Steinberg, Cockos or the NixOS Foundation. Product names belong to their owners. The theme SDK is a copy of [Stylix](https://github.com/nix-community/stylix), and most colour schemes come from [tinted-theming](https://github.com/tinted-theming/schemes). Both have the MIT licence. RustyFiles is a changed copy of [gelenmedya/rustyfiles](https://github.com/gelenmedya/rustyfiles) by Özer Güzel (MIT). The glass effect comes from [Liquid Glass](https://github.com/ryohsuke1231/liquid-glass) by Ryosuke Watanabe (MIT) and KWin's blur effect (GPL-2.0-or-later). No commercial DAW and no Microsoft artwork or fonts are included.
+- The kernel module in `nixdaw/pkgs/kmod-nixdaw/` is GPL-2.0-only, like Linux.
+- A change to somebody else's program, such as those in `nixdaw/patches/`, has the licence of that program.
+- Fonts, icons, themes and programs of others, in this repository and inside an ISO, keep their own licences.
+
+DAW-OS is not affiliated with or endorsed by Microsoft, Apple, Image-Line, Ableton, Steinberg, Cockos or the NixOS Foundation. Product names belong to their owners. The theme SDK is a copy of [Stylix](https://github.com/nix-community/stylix), and most colour schemes come from [tinted-theming](https://github.com/tinted-theming/schemes). Both have the MIT licence. The Wines for Ableton Live and Cubase come from [ableton-linux](https://github.com/shibco/ableton-linux) (LGPL-2.1) and the Wine changes of [vstenv](https://github.com/dguedry/vstenv/tree/main/patches/wine) (LGPL-2.1-or-later). RustyFiles is a changed copy of [gelenmedya/rustyfiles](https://github.com/gelenmedya/rustyfiles) by Özer Güzel (MIT). The glass effect comes from [Liquid Glass](https://github.com/ryohsuke1231/liquid-glass) by Ryosuke Watanabe (MIT) and KWin's blur effect (GPL-2.0-or-later). No commercial DAW and no Microsoft artwork or fonts are included.

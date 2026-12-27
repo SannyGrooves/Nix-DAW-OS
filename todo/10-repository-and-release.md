@@ -15,8 +15,8 @@ The web page is one HTML file with its pictures in `site/img/` and its font (Arc
 
 Licence:
 
-- [ ] Add a `LICENSE` file. The repository is public and has none, so others have no permission to reuse it.
-- [ ] Keep the kernel module GPL-2.0. Check what applies to anything taken from Impossible OS (GPL-3.0-only).
+- [x] Add a `LICENSE` file: GPL 3 or later, with the kernel module as GPL-2.0-only.
+- [ ] Check what applies to anything taken from Impossible OS (GPL-3.0-only).
 - [ ] Before sharing an ISO, check the licence of everything on it and include the source offer.
 
 Publishing:

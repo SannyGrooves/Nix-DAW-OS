@@ -153,7 +153,7 @@ let
       vstBridge = true;
       parts = [ ]; # winetricks names, such as "vcrun2022"; fetched from their makers at the first start
       scale = 100; # percent: 100, 125, 150, 175 or 200. Larger Windows programs on a sharp screen
-      wine = "stable"; # stable | staging (newer, more fixes, more risk)
+      wine = "stable"; # stable | staging (newer, more fixes, more risk) | ableton | cubase (changed for that program, compiled here)
       asio = true; # an ASIO driver for Windows music programs
       manager = ""; # bottles | lutris | heroic: a separate Wine for each program
       installLive = true; # do the first-start installations on the live system too
@@ -332,7 +332,7 @@ assert check (each [ "cs" "da" "de" "el" "es-ES" "fi" "fr" "hu" "it" "ja" "ko" "
 assert check (bool [ "browser" "noTelemetry" ] && bool [ "extras" "printing" ]) "browser.noTelemetry and extras.printing must be true or false";
 assert check (builtins.isList p.network.openPorts && lib.allUnique p.network.openPorts && builtins.length p.network.openPorts <= 40 && lib.all port p.network.openPorts) "network.openPorts: such as udp:9000 or tcp:8000-8010, each once, at most 40";
 assert check (lib.elem p.windows.scale [ 100 125 150 175 200 ]) "windows.scale must be 100, 125, 150, 175 or 200";
-assert check (lib.elem p.windows.wine [ "stable" "staging" ]) "windows.wine must be stable or staging";
+assert check (lib.elem p.windows.wine [ "stable" "staging" "ableton" "cubase" ]) "windows.wine must be stable, staging, ableton or cubase";
 assert check (bool [ "windows" "asio" ]) "windows.asio must be true or false";
 assert check (lib.elem p.windows.manager [ "" "bottles" "lutris" "heroic" ]) "windows.manager must be empty, bottles, lutris or heroic";
 assert check (lib.elem p.fileManager [ "rustyfiles" "dolphin" "nautilus" "thunar" ]) "fileManager must be rustyfiles, dolphin, nautilus or thunar";

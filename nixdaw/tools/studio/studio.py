@@ -654,6 +654,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if method == "GET" and path == "/":
                 return self.answer(200, (HERE / "static" / "index.html").read_bytes(), "text/html; charset=utf-8")
+            if method == "GET" and path == "/api/words/nl":
+                return self.answer(200, json.loads((HERE / "static" / "nl.json").read_text(encoding="utf-8")))
             if method == "GET" and path == "/api/state":
                 return self.answer(200, self.state())
             if method == "GET" and path == "/api/newer":

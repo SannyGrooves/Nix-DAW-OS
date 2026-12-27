@@ -142,8 +142,8 @@ Spread the work over tracks and buses. One very heavy serial chain cannot be spl
 |---|---|---|
 | REAPER | Linux version: add `"reaper"` to `audio.daws`, set `"unfree": true`. The image links it to PipeWire | best supported choice |
 | FL Studio | install the Windows version with `nixdaw-wine` | not supported by Image-Line |
-| Ableton Live 12 | needs patched Wine ([ableton-linux](https://github.com/shibco/ableton-linux)), not included | community project |
-| Cubase 14 to 16 | needs patched Wine ([vstenv](https://forums.steinberg.net/t/cubase-14-16-on-linux-with-wine-vstenv/1047574)), not included | not supported by Steinberg; Nuendo untested |
+| Ableton Live 12 | choose the [Wine for Ableton Live](05-windows-and-sdk.md#wine-for-ableton-live-or-cubase) in the builder | community project, not supported by Ableton |
+| Cubase 14 to 16 | choose the [Wine for Cubase](05-windows-and-sdk.md#wine-for-ableton-live-or-cubase) in the builder | not supported by Steinberg; Nuendo untested |
 
 None of these four was installed or run while preparing this. For REAPER, the image's package setting was only checked to evaluate.
 

@@ -457,7 +457,7 @@ These are suggestions, drawn from gaps in the code and in the project’s test l
 
 ### Before others use it
 
-- **The repository has no licence**, so others have no permission to reuse the code. There is also no release yet.
+- There is no release yet. The licence is GPL 3 or later.
 - `todo/` and two guides are partly out of date: `docs/02` still says the builder is not built, and `docs/06` still mentions the NixOS snowflake. Both are in `nixdaw/docs/`.
 - The names differ: folder `nixdaw`, system DAW-OS, repository Nix-DAW-OS.
 - The repository’s brief notes that NixOS 26.11 support ends on 30 June 2027; the builder warns about it.

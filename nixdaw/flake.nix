@@ -30,6 +30,16 @@
     flake = false;
   };
 
+  # Wine with changes for Ableton Live, and changes to Wine for Cubase. Fetched only when profile.json chooses them.
+  inputs.ableton-linux = {
+    url = "https://github.com/shibco/ableton-linux/archive/1b1f596d17bb86675117f2ec315acd21b143e88c.tar.gz";
+    flake = false;
+  };
+  inputs.vstenv = {
+    url = "https://github.com/dguedry/vstenv/archive/e1b82d31b1f18caa215cf191c99d28031fa3a17b.tar.gz";
+    flake = false;
+  };
+
   # TwinDesk. Fetched only when profile.json chooses it.
   inputs.twindesk = {
     url = "https://github.com/SannyGrooves/NixOS-TwinDesk/archive/1de467398501cd4cb78d555647232281733c7720.tar.gz";

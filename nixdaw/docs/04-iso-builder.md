@@ -139,7 +139,7 @@ A flake inside a git repository **only sees files that git tracks**. After addin
 | `windows.enable` | `true` | Wine, `.exe` handling, app launchers |
 | `windows.vstBridge` | `true` | yabridge for Windows VST plugins |
 | `windows.scale` | `100` | size of Windows programs in percent: 100, 125, 150, 175 or 200. Set once in each Wine folder; to change it on a running system, use `winecfg`, under Graphics. Not for Windows plug-ins in Linux programs |
-| `windows.wine` | `"stable"` | `staging` is a newer Wine, with more fixes and more risk |
+| `windows.wine` | `"stable"` | `staging` is a newer Wine, with more fixes and more risk. `ableton` and `cubase` are [changed for that program](05-windows-and-sdk.md#wine-for-ableton-live-or-cubase) |
 | `windows.asio` | `true` | the ASIO driver for Windows music programs |
 | `windows.manager` | `""` | `bottles`, `lutris` or `heroic`: a separate Wine for each program |
 | `windows.parts` | `[]` | Windows parts to fetch at the first start: `vcrun2022`, `vcrun2013`, `vcrun2010`, `corefonts`, `d3dcompiler_47`, `dxvk` |

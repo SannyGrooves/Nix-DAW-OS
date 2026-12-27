@@ -103,8 +103,9 @@ def make():
     part = f"{device}{'p' if disk[-1].isdigit() else ''}3"
     run(["wipefs", "--all", "--quiet", part])
     run(["mkfs.ext4", "-q", "-L", LABEL, part])
+    run(["udevadm", "settle"])
     with tempfile.TemporaryDirectory() as folder:
-        run(["mount", part, folder])
+        run(["mount", "-t", "ext4", part, folder])
         try:
             run(["cp", "--archive", "/home/.", folder])
             run(["sync"])

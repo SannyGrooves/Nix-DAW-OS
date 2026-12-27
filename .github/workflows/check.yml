@@ -20,6 +20,9 @@ on:
         description: Make the disks that start without an installation, and a stick that keeps files
         type: boolean
         default: true
+      images:
+        description: Which of them
+        default: '["raw-efi", "hyperv", "virtualbox", "stick"]'
   schedule:
     - cron: "0 3 * * 1" # Monday night: the boot and installation tests
 
@@ -150,7 +153,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        kind: [raw-efi, hyperv, virtualbox, stick]
+        kind: ${{ fromJSON(inputs.images || '["raw-efi", "hyperv", "virtualbox", "stick"]') }}
     steps:
       - uses: actions/checkout@v7
       - name: Choose a small system

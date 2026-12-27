@@ -41,6 +41,7 @@ The accent colour and dark or light come from `theme`, the computer name from `n
 | `scripts/studio.sh` | The ISO DAW Builder, with **Export bootable ISO** |
 | `python3 tools/studio/pipeline.py preview` | What a build would download and compile |
 | `python3 tools/studio/pipeline.py export --out FOLDER --test quick` | The builder's export without the page: build, start the ISO, copy it with a record |
+| `python3 tools/studio/pipeline.py image --kind raw-efi --out FOLDER` | A disk that starts [without an installation](#without-an-installation); also `hyperv` and `virtualbox` |
 | `python3 tools/studio/pipeline.py update` | Try newer packages; then `keep` or `discard` |
 | `scripts/package-builder.sh` | The builder with its Windows and Linux installers, in `../build` |
 | `scripts/check-systems.sh` | Evaluate all systems with nine sets of settings |
@@ -150,6 +151,9 @@ A flake inside a git repository **only sees files that git tracks**. After addin
 | `iso.compression` | `"release"` | `release` (smallest, slow to build), `balanced` (a little larger, much quicker), `fast`, `none` (very large, only for tests) |
 | `iso.manuals` | `true` | the manuals of NixOS and of the programs |
 | `iso.rescueTools` | `true` | GParted, Vim, Nano and graphics tests |
+| `iso.vmTools` | `true` | parts for a better picture and mouse in VMware, Hyper-V and QEMU |
+| `iso.files` | `[]` | files from `payload/files/`, in the folder `Files` of the stick, which Windows can read |
+| `live.persistence` | `false` | "Keep files on this stick" in the Start menu ([more](#a-stick-that-keeps-files)) |
 | `storage.filesystems` | `["cifs","f2fs","ntfs","xfs","zfs"]` | disks the live system has tools for, next to ext4, Btrfs and FAT. Also possible: `exfat`. ZFS only works with the `default` kernel |
 | `extras.flatpak` | `false` | Flatpak, with Flathub as its shop. DAW-OS adds Flathub at the first start with internet |
 | `extras.appimage` | `false` | AppImage files start with a double click |
@@ -303,6 +307,33 @@ sudo daw-os-install --answers answers.json
 ```
 
 `"space": "free"` uses the free space of the disk; add `"bitlockerKey": true` when you have that key. With `disk` in the file it asks only for missing passwords and for the disk's name; `--confirm nvme0n1` answers that too. The other keys are `host`, `timeZone`, `windowsClock` (`true` when Windows is on another disk of the computer) and those of `install`. A file with a password in it is refused when others can read it. Never put it on the ISO.
+
+## A stick that keeps files
+
+A stick with the ISO forgets everything when it stops. With `live.persistence` there is a program **Keep files on this stick** in the Start menu (`sudo daw-os-keep`). It asks for the name of the stick, and makes one partition of the empty room behind the ISO. From the next start on, `/home` is there: your files, the settings of programs, and passwords of websites. Programs you install with Nix, and settings of the system, are not kept.
+
+- The part is **not encrypted**. Who finds the stick can read it.
+- Write the ISO byte by byte: balenaEtcher does, and Rufus in its "DD" mode. Ventoy does not work with this.
+- Writing a new ISO to the stick erases the files. Copy them first.
+- It needs at least 1 GB behind the ISO.
+
+Files you want on the stick from the start, such as a manual, go in **Your own files on the stick** on the page Export.
+
+## Without an installation
+
+The page Export can also make a disk with DAW-OS on it, ready to start (`hosts/image.nix`). It is the installed system, with your settings. The first start asks for a password for the user `studio`, before anyone can sign in; there is no standard password.
+
+| For | File | How |
+|---|---|---|
+| A USB stick or SSD, 32 GB or more | `.img` | Write it with balenaEtcher or Rufus. It starts on computers with UEFI, with Secure Boot off, and grows to the size of the disk |
+| Hyper-V in Windows | `.vhdx` | A machine of generation 2 with this file as its disk. Turn off Secure Boot in its settings |
+| VirtualBox | `.ova` | File, Import Appliance |
+
+- NixOS makes it inside a virtual computer, so the builder needs `/dev/kvm`. In Windows 11, WSL has it when virtualization is on in the BIOS.
+- It takes 45 GB of free space, and up to 25 GB for the file.
+- The disk is ext4, not encrypted, and starts with the standard start menu, whatever you chose under Installing.
+- The settings are in `/etc/nixos`, as after an installation, so updates work in the same way.
+- A virtual computer is for looking around. Sound has too much delay there to record.
 
 ## Your own NixOS settings
 

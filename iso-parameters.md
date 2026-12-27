@@ -50,8 +50,8 @@ The builder already covers branding, desktop, theme, audio basics, Windows progr
 | `isoImage.makeEfiBootable` | true, false | Starts on UEFI computers | fixed: on | – |
 | `isoImage.makeBiosBootable` | **true** on x86 | Starts on old BIOS computers | fixed: on | **3** `iso.bios` |
 | `isoImage.makeUsbBootable` | true, false | The same file works on a stick and on a disc | fixed: on | – |
-| `isoImage.contents` | list of files | Plain files on the stick, readable in Windows: a read-me, licences, a manual | no | **2** `iso.files` |
-| `isoImage.storeContents` | list of packages | Packages carried along but not installed, for installing without internet | no | **2** `iso.offlinePackages` |
+| `isoImage.contents` | list of files | Plain files on the stick, readable in Windows: a read-me, licences, a manual | yes (1.17.0) | – ; `iso.files` |
+| `isoImage.storeContents` | list of packages | Packages carried along but not installed, for installing without internet | no | **3** `iso.offlinePackages` |
 | `isoImage.includeSystemBuildDependencies` | true, **false** | All sources and build tools, to rebuild everything offline. Makes the image very much larger | no | **3** `iso.fullOffline` |
 | `system.nixos.variantName`, `system.nixos.variant_id` | text | Edition name in the system information, such as "Studio" | yes (1.8.0) | – ; `branding.edition` |
 | `system.nixos.distroName`, `system.nixos.label` | text | Name and version in the menu and system files | yes | – |
@@ -447,9 +447,9 @@ The same settings can give more than an ISO. NixOS makes these through `system.b
 | Name | Result | Use for DAW-OS |
 |---|---|---|
 | `iso`, `iso-installer` | Disc or stick | Now |
-| `raw-efi`, `raw` | Disk image, written to a stick or SSD | **2**: a stick that keeps your work |
+| `raw-efi`, `raw` | Disk image, written to a stick or SSD | yes, `raw-efi` (1.17.0): a stick that keeps your work |
 | `qemu-efi`, `qemu` | QCOW2 for QEMU and Proxmox | **3**: trying it out |
-| `virtualbox`, `vagrant-virtualbox`, `vmware`, `hyperv` | Ready-made virtual machine. `hyperv` works with Windows 11 Pro | **2**: try DAW-OS inside Windows |
+| `virtualbox`, `vagrant-virtualbox`, `vmware`, `hyperv` | Ready-made virtual machine. `hyperv` works with Windows 11 Pro | yes, `hyperv` and `virtualbox` (1.17.0): try DAW-OS inside Windows |
 | `kexec` | Starts from a running Linux without a stick | – |
 | `sd-card` | Card for ARM boards | – ; DAW-OS is x86 only |
 | `proxmox`, `lxc`, `amazon`, `azure`, `google-compute`, `oci` and other cloud formats | Servers | – |
@@ -464,8 +464,8 @@ These build from a normal system, not from the live one: `hosts/iso.nix` cannot 
 |---|---|---|---|
 | Start test in a virtual machine | `tests/smoke.py` | yes | **2** also test each extra menu entry |
 | The same result twice | `flake.lock`; compare with `diffoscope` | lock yes, compare no | **3** |
-| List of all software | `software_list.py`; `sbomnix` writes the standard formats CycloneDX and SPDX | in releases | **2** `CycloneDX` in the export |
-| Known security problems | `vulnix` | no | **2** report after an update |
+| List of all software | `software_list.py`; `sbomnix` writes the standard formats CycloneDX and SPDX | in releases, and `CycloneDX` beside each ISO (1.17.0) | – |
+| Known security problems | `vulnix` | no | **3** report after an update: it downloads a large list, and also names problems that do not matter here |
 | What changed since the last ISO | `nix store diff-closures`, `nvd` | on update | – |
 | Signature | SSH key; `minisign` or `cosign` are others | in releases | – |
 | Forced checks | `assertions`, as in `lib/profile.nix` | yes | – |

@@ -4,7 +4,7 @@
 let
   nvidia = config.daw.graphics != "auto";
   drivers = lib.importJSON ../lib/drivers.json;
-  inherit (profile.hardware) devices extraDrivers videoAcceleration bluetooth;
+  inherit (profile.hardware) mesa devices extraDrivers videoAcceleration bluetooth;
 in
 {
   # An entry of the ISO's start menu can have other graphics than the profile: hosts/iso.nix.
@@ -31,6 +31,20 @@ in
         # The oldest one's settings window needs GTK 2, which NixOS no longer builds.
         nvidiaSettings = config.daw.graphics != "nvidia-470";
       };
+    })
+    # Mesa itself, with its drivers for OpenGL and Vulkan, comes with hardware.graphics.enable.
+    (lib.mkIf (lib.elem "opencl" mesa) {
+      hardware.graphics.extraPackages = [ pkgs.mesa.opencl ];
+      # Mesa turns OpenCL on for some cards only. llvmpipe is the processor, for computers without such a card.
+      environment.sessionVariables.RUSTICL_ENABLE = "radeonsi,iris,nouveau,llvmpipe";
+      environment.systemPackages = [ pkgs.clinfo ];
+    })
+    (lib.mkIf (lib.elem "tools" mesa) {
+      environment.systemPackages = [
+        pkgs.mesa-demos # glxinfo, eglinfo
+        pkgs.vulkan-tools # vulkaninfo, vkcube
+        pkgs.nvtopPackages.full # how busy the card is
+      ];
     })
     (lib.mkIf videoAcceleration {
       # AMD's part is always there. Intel has two: for computers from about 2015, and for older ones.

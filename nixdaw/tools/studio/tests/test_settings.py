@@ -91,7 +91,7 @@ class Rules(unittest.TestCase):
             ("network.openPorts", ["tcp:1; reboot"]), ("network.openPorts", ["udp:1", "udp:1"]), ("network.openPorts", [9000]), ("extras.printing", None),
             ("windows.scale", 110), ("windows.scale", "200"), ("windows.wine", "devel"), ("windows.asio", 1), ("windows.manager", "steam"),
             ("customModule", "../x.nix"), ("customModule", True),
-            ("hardware.graphics", "amd"), ("hardware.videoAcceleration", 1), ("hardware.bluetooth", "off"), ("hardware.devices", ["webcam"]), ("hardware.devices", ["tablet", "tablet"]),
+            ("hardware.graphics", "amd"), ("hardware.videoAcceleration", 1), ("hardware.mesa", ["zink"]), ("hardware.bluetooth", "off"), ("hardware.devices", ["webcam"]), ("hardware.devices", ["tablet", "tablet"]),
             ("hardware.extraDrivers", ["broadcom_sta"]), ("hardware.cooling", True), ("kernelSettings.blockModules", ["a b"]), ("kernelSettings.blockModules", "pcspkr"), ("memory.zram", 1),
             ("tuning.smt", 0), ("tuning.laptop", "yes"), ("tuning.wifiAwake", None), ("storage.scheduler", "none"),
             ("boot.entries", [{"name": "x", "graphics": "amd"}]),

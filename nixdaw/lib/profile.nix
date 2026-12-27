@@ -135,6 +135,9 @@ let
       # auto | nvidia (GTX 16, RTX and newer) | nvidia-580 (GTX 750 to GTX 10) | nvidia-470 (GTX 600 and 700):
       # NVIDIA's own driver, which is compiled on the building PC and needs unfree.
       graphics = "auto";
+      # Mesa has the graphics drivers for AMD, Intel and NVIDIA, and is always there. Extra parts of it:
+      # opencl: programs may calculate on the graphics card | tools: programs that show what the card can do
+      mesa = [ ];
       videoAcceleration = false; # the graphics card plays video, not the processor
       bluetooth = true;
       devices = [ ]; # streamdeck | tablet (OpenTabletDriver)
@@ -354,6 +357,7 @@ assert check (!p.tuning.laptop || !p.tuning.idlePolling) "tuning.laptop saves po
 assert check (lib.elem p.hardware.graphics graphics) "hardware.graphics must be auto, nvidia, nvidia-580 or nvidia-470";
 assert check (p.unfree || lib.all (choice: choice == "auto") ([ p.hardware.graphics ] ++ map (e: e.graphics or "auto") p.boot.entries)) "NVIDIA's driver is proprietary: set unfree to true, or graphics to auto";
 assert check (bool [ "hardware" "videoAcceleration" ] && bool [ "hardware" "bluetooth" ]) "hardware.videoAcceleration and hardware.bluetooth must be true or false";
+assert check (each [ "opencl" "tools" ] p.hardware.mesa) "hardware.mesa: opencl or tools, each once";
 assert check (each [ "streamdeck" "tablet" ] p.hardware.devices) "hardware.devices: streamdeck or tablet, each once";
 assert check (each (lib.attrNames drivers) p.hardware.extraDrivers) "hardware.extraDrivers: only names from lib/drivers.json, each once";
 assert check (builtins.isList p.kernelSettings.blockModules && lib.allUnique p.kernelSettings.blockModules && builtins.length p.kernelSettings.blockModules <= 40

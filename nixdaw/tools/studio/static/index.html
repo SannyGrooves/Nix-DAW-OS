@@ -530,18 +530,22 @@
     <div class="card">
       <h3>Graphics</h3>
       <label>Graphics driver<select data-key="hardware.graphics" id="graphics">
-        <option value="auto">Standard: for every card</option>
+        <option value="auto">Mesa: AMD, Intel and NVIDIA (standard)</option>
         <option value="nvidia">NVIDIA's own: GTX 16, RTX and newer</option>
         <option value="nvidia-580">NVIDIA's own, older: GTX 750, GTX 900, GTX 10</option>
         <option value="nvidia-470">NVIDIA's own, oldest: GTX 600 and GTX 700</option>
       </select></label>
-      <p class="hint" data-when="hardware.graphics=auto">AMD and Intel cards work best with this. An NVIDIA card gives a picture too, but its fan or speed may be wrong. To try NVIDIA's own driver, add an entry for it to the start menu first, on the page Kernel and power. Then one stick works on all your computers.</p>
+      <p class="hint" data-when="hardware.graphics=auto">Mesa is always on the ISO, with OpenGL and Vulkan, also for 32-bit and Windows programs. It is the best choice for AMD and Intel. NVIDIA cards work with it too; how fast depends on their age. To try NVIDIA's own driver, add an entry for it to the start menu first, on the page Kernel and power. Then one stick works on all your computers.</p>
       <div data-when="hardware.graphics=nvidia|nvidia-580|nvidia-470">
         <p class="hint">Only for computers with such a card: others get no picture. The start menu therefore gets an entry <strong>Safe graphics</strong> as well.</p>
         <p class="hint">Do not give this ISO to other people: read <a href="https://www.nvidia.com/content/DriverDownloads/licence.php?lang=us" target="_blank" rel="noreferrer">NVIDIA's licence</a> first. A laptop with two graphics chips needs settings of its own, on the page Expert.</p>
       </div>
       <p class="hint" data-when="hardware.graphics=nvidia-580|nvidia-470">Part of this driver is compiled on this computer, which takes some minutes.</p>
       <p class="hint" data-when="hardware.graphics=nvidia-470">NVIDIA no longer repairs this one. It can stop working with a newer kernel, and has no settings window.</p>
+      <div data-set="hardware.mesa">
+        <label class="tick"><input type="checkbox" value="opencl"><span><strong>Calculate on the graphics card</strong> OpenCL through Mesa, for programs such as darktable. Makes the installed system about 1 GB larger.</span></label>
+        <label class="tick"><input type="checkbox" value="tools"><span><strong>Tools for graphics</strong> Show which driver is in use, what the card can do, and how busy it is.</span></label>
+      </div>
       <label class="tick"><input type="checkbox" data-key="hardware.videoAcceleration"><span><strong>The graphics card plays video</strong> Less work for the processor when you watch video or score a film.</span></label>
     </div>
     <div class="card">

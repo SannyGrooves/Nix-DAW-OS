@@ -224,7 +224,8 @@ Good material for a "safe mode" entry:
 | `hardware.nvidia.open` | true, false | NVIDIA's open kernel module, for RTX and GTX 16 cards or newer | yes (1.13.0) | – ; with the above |
 | `hardware.nvidia.branch`, `hardware.nvidia.package` | production (620.73), `legacy_580`, `legacy_470` and older | Which driver fits which card | yes (1.13.0) | – ; with the above |
 | `hardware.nvidia.prime.offload.enable` | true, **false** | Laptops with two graphics chips. Needs the bus numbers of that one laptop, so it belongs in the installer, not in the ISO | no | **3** |
-| `hardware.graphics.extraPackages` | packages | Video acceleration and OpenCL, such as `intel-media-driver` | yes (1.13.0) | – ; `hardware.videoAcceleration` |
+| `hardware.graphics.extraPackages` | packages | Video acceleration and OpenCL, such as `intel-media-driver` | yes (1.13.0) | – ; `hardware.videoAcceleration`, `hardware.mesa` |
+| `hardware.graphics.package` | **`mesa`** 26.3.2 | The free drivers for AMD, Intel and NVIDIA, 64-bit and 32-bit, with OpenGL and Vulkan | fixed: on | – |
 | `hardware.amdgpu.legacySupport.enable` | true, **false** | The newer driver for AMD cards of the HD 7000 and R9 200 time | no | **3** |
 | `hardware.amdgpu.opencl.enable` | true, **false** | OpenCL on AMD, for video editors. Large | no | **3** |
 | `hardware.bluetooth.enable`, `hardware.bluetooth.powerOnBoot` | **false**, **true** | Bluetooth | yes (1.13.0) | – ; `hardware.bluetooth` |

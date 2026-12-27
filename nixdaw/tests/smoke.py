@@ -652,6 +652,14 @@ def check_more(sh, check, qmp, out_dir, slow, profile):
 def check_devices(sh, check, holds, profile):
     """Graphics, devices, drivers and power. An emulator has no such cards, so this looks at what is set up."""
     hardware, tuning = profile["hardware"], profile["tuning"]
+    if not rules.nvidia(profile):
+        # What Mesa draws with, not only whether it is there. The emulator has no card, so it is the processor.
+        _, out = sh("for i in 64 32; do ls -d /run/opengl-driver$([ $i = 64 ] || echo -32)/lib/libvulkan_{radeon,intel,nouveau}.so /run/opengl-driver$([ $i = 64 ] || echo -32)/lib/dri/{radeonsi,iris,nouveau}_dri.so; done | wc -l")
+        check("Mesa has the drivers for AMD, Intel and NVIDIA, also for 32-bit programs", out.split()[-1:] == ["12"], out.strip())
+    if "opencl" in hardware["mesa"]:
+        holds("programs may calculate through Mesa", "clinfo -l; echo \"kind: $RUSTICL_ENABLE\"", "rusticl", "Device #0", "radeonsi", seconds=120)
+    if "tools" in hardware["mesa"]:
+        holds("Mesa draws with OpenGL and Vulkan", "eglinfo -B 2>/dev/null | grep -m 3 'version string'; vulkaninfo --summary 2>/dev/null | grep -E 'driverName|driverInfo'; command -v nvtop", "Mesa", "driverName", "nvtop", seconds=120)
     if hardware["videoAcceleration"]:
         holds("the programs that let the graphics card play video are there", "ls /run/opengl-driver/lib/dri; command -v vainfo", "iHD_drv_video.so", "i965_drv_video.so", "radeonsi_drv_video.so", "vainfo")
     if not hardware["bluetooth"]:

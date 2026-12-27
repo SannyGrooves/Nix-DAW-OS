@@ -17,7 +17,7 @@ Change this table in the same commit as the work.
 | [4](#phase-4-sound-card-and-music-software) | Settings for your sound card, music software in bundles | 1.11.0 | L | 1 | **done** in an emulator, not yet with a real card |
 | [5](#phase-5-windows-programs-and-desktop) | Larger Windows programs, more desktop and language choices | 1.12.0 | L | 1 | **done** in an emulator, XFCE moved to 5b |
 | [5b](#phase-5b-xfce) | XFCE, a light desktop for older computers | 1.12.1 | M | 5 | **done** in an emulator |
-| [6](#phase-6-graphics-and-devices) | NVIDIA, laptops, extra devices, a cache of your own | 1.13.0 | L | 3 | **built**, all but the NVIDIA image: see below |
+| [6](#phase-6-graphics-and-devices) | NVIDIA, laptops, extra devices, a cache of your own | 1.13.0 | L | 3 | **built**; only a start on a real NVIDIA card is left |
 | [7](#phase-7-installer) | Installer: encryption, swap, snapshots, answers in a file, Secure Boot | 1.14.0 | L | 1 | open |
 | [8](#phase-8-next-to-windows) | Installing next to Windows | 1.15.0 | L | 7 | open |
 | [9](#phase-9-other-images-and-trust) | A stick that keeps your work, virtual machines, security report | 1.16.0 | L | 2, 7 | open |
@@ -302,6 +302,7 @@ Also: the system check `rtcqs`, and access for the group `audio` to the processo
 
 | Key | Values (default first) | What it gives you |
 |---|---|---|
+| `hardware.mesa` | `[]`; `opencl`, `tools` | Mesa is always there; this adds OpenCL and test programs |
 | `hardware.graphics` | `auto`, `nvidia`, `nvidia-580`, `nvidia-470` | NVIDIA's own driver. Which one depends on the age of the card |
 | `graphics` in an entry of `boot.entries` | `auto`, `nvidia` | One ISO for computers with and without NVIDIA |
 | `hardware.videoAcceleration` | `false` | Less processor load for video |
@@ -337,7 +338,10 @@ Also: Wi-Fi without power saving with `tuning.power: maximum`; and the address a
 - `hardware.extraDrivers` has four names. Many Realtek drivers in NixOS are marked as broken. `r8168` and `rtl8852bu` compile but have no signature file, and the image then cannot be built. The kernel has its own drivers for both.
 - The start test cannot start an entry with NVIDIA's driver. It skips it, names it in the record, and tests **Safe graphics** when the first entry has that driver.
 
-**Still open:** an ISO with NVIDIA's driver has not been built, only worked out by NixOS: NVIDIA's download website could not be reached where this was made. And the start on a real card.
+- One ISO with the standard entry and two entries with NVIDIA's driver (`nvidia` and `nvidia-580`) is 6.3 GB; its standard entry passed the start test. With `nvidia` for the whole ISO, the entry **Safe graphics** passed.
+- Mesa 26.3.2 was on every ISO already, with the drivers for AMD, Intel and NVIDIA. `hardware.mesa` adds OpenCL and test programs. In the emulator, where the processor draws, OpenGL, Vulkan and OpenCL all answered.
+
+**Still open:** someone has to start an NVIDIA entry on a real card.
 
 ## Phase 7: installer
 

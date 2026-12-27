@@ -198,7 +198,7 @@ fi
 try sound-jack2 installed "p['audio'].update(server='jack2', jackPeriods=3, jackDesktopSound=True, modules=['equalizer', 'network']); p['soundCard'] = dict(headroom=64, implicitFeedback=True)"
 # Graphics and devices: NVIDIA's driver in one entry or in the first one, and all the rest at once.
 if wanted devices; then
-  everything="p['hardware'] = dict(videoAcceleration=True, bluetooth=False, devices=['streamdeck', 'tablet'], extraDrivers=list(json.load(open(path.replace('profile.json', 'lib/drivers.json'))))); p['tuning'].update(power='automatic', laptop=True, smt=False, wifiAwake=True); p['kernelSettings'] = dict(blockModules=['pcspkr']); p['memory'] = dict(zram=True); p.setdefault('storage', {})['scheduler'] = 'bfq'"
+  everything="p['hardware'] = dict(mesa=['opencl', 'tools'], videoAcceleration=True, bluetooth=False, devices=['streamdeck', 'tablet'], extraDrivers=list(json.load(open(path.replace('profile.json', 'lib/drivers.json'))))); p['tuning'].update(power='automatic', laptop=True, smt=False, wifiAwake=True); p['kernelSettings'] = dict(blockModules=['pcspkr']); p['memory'] = dict(zram=True); p.setdefault('storage', {})['scheduler'] = 'bfq'"
   try devices iso "$everything"
   try devices-installed installed "$everything"
   try devices-xfce iso "$light $everything"

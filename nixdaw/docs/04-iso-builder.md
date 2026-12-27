@@ -119,6 +119,7 @@ A flake inside a git repository **only sees files that git tracks**. After addin
 | `tuning.laptop` | `false` | TLP saves power while no music program runs. Needs `tuning.power` = `automatic` |
 | `tuning.wifiAwake` | `false` | Wi-Fi without power saving |
 | `hardware.graphics` | `"auto"` | `nvidia`, `nvidia-580` or `nvidia-470`: [NVIDIA's own driver](#nvidias-own-driver) |
+| `hardware.mesa` | `[]` | extra parts of [Mesa](#mesa): `opencl` (programs calculate on the graphics card), `tools` (`glxinfo`, `vulkaninfo`, `nvtop`) |
 | `hardware.videoAcceleration` | `false` | the graphics card plays video, not the processor. `vainfo` shows what the card can do |
 | `hardware.bluetooth` | `true` | `false` also keeps its drivers from loading |
 | `hardware.devices` | `[]` | `streamdeck` (Elgato Stream Deck), `tablet` (OpenTabletDriver, in place of the standard driver for drawing tablets) |
@@ -211,6 +212,24 @@ Each entry has a `name`, and one or more of `kernel`, `graphics` and `parameters
 - The entries are for the live system. The installer always installs the main settings.
 - An entry with the kernel `realtime` compiles that kernel, which takes an hour or more.
 - The full start test before an export starts every entry. By hand: `python3 tests/smoke.py ... --quick --entry 1`.
+
+## Mesa
+
+Mesa has the free graphics drivers, and is on every ISO. You do not have to turn it on:
+
+| Card | OpenGL | Vulkan |
+|---|---|---|
+| AMD | `radeonsi`, and `r600` and `r300` for old cards | `radeon` (RADV) |
+| Intel | `iris`, and `crocus` and `i915` for old ones | `intel` (ANV) |
+| NVIDIA | `nouveau`, or `zink` on top of Vulkan | `nouveau` (NVK), from about GTX 600 on |
+| none, or a virtual machine | `llvmpipe`: the processor draws | `lavapipe` |
+
+Windows programs use the same drivers through Wine, also those of 32 bits. `hardware.mesa` adds what most people do not need:
+
+- `opencl`: OpenCL through Mesa's Rusticl, on by default here for AMD, Intel and NVIDIA. `clinfo -l` lists the cards. The system becomes about 1 GB larger.
+- `tools`: which driver is in use (`glxinfo -B`, `vulkaninfo --summary`), and how busy the card is (`nvtop`).
+
+Mesa has the version of the NixOS release; **Update packages** under **Maintain** gets a newer one of that release. For an NVIDIA card that is too slow with Mesa, use NVIDIA's own driver:
 
 ## NVIDIA's own driver
 

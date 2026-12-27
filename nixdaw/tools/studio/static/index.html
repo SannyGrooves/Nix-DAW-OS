@@ -28,6 +28,7 @@
     position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px;
     padding: 10px 24px; background: var(--panel); border-bottom: 1px solid var(--line);
   }
+  header select { width: auto; margin: 0; }
   header h1 { font-size: 17px; margin: 0; font-weight: 650; }
   header .state { margin-left: auto; color: var(--quiet); }
   .shell { display: grid; grid-template-columns: 196px minmax(0, 1fr); gap: 24px; max-width: 1360px; margin: 0 auto; padding: 20px 24px 48px; }
@@ -260,6 +261,7 @@
   <svg width="28" height="28" viewBox="0 0 256 256" aria-hidden="true"><rect x="8" y="8" width="240" height="240" rx="56" fill="var(--accent)"/><g stroke="#fff" stroke-width="18" stroke-linecap="round"><path d="M52 112v32M90 84v88M128 52v152M166 96v64M204 116v24"/></g></svg>
   <h1>DAW-OS Studio <small id="version"></small></h1>
   <span class="state" id="saved" role="status"></span>
+  <select id="language" aria-label="Language of this page"><option value="en">English</option><option value="nl" lang="nl">Nederlands</option></select>
   <button type="button" id="save">Save</button>
   <button type="button" id="toExport" class="primary">Export bootable ISO</button>
 </header>
@@ -1071,6 +1073,88 @@ function node(tag, attributes = {}, ...children) {
 const get = (object, path) => path.split(".").reduce((part, name) => part?.[name], object);
 const size = (bytes) => bytes == null ? "" : bytes >= 2 ** 30 ? `${(bytes / 2 ** 30).toFixed(1)} GiB` : bytes >= 2 ** 20 ? `${(bytes / 2 ** 20).toFixed(1)} MiB` : `${Math.max(1, Math.round(bytes / 1024))} KiB`;
 const when = (text) => text ? new Date(text).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "";
+
+/* ---- the language of this page ----
+   The page is written in English. static/nl.json has the Dutch: whole texts, and patterns where {1} stands for a name or a number.
+   A text that is not in it stays English. What the user typed, package descriptions and logs are never translated. */
+const ATTRIBUTES = ["placeholder", "aria-label", "title", "alt"];
+let dutch = null;             // the texts, once they are here
+let words = null;             // the texts in use: `dutch`, or null for English
+const shown = new WeakMap();  // node -> { name of the attribute, or "" for its text: [English, what the page shows] }
+function whole(text) {
+  if (words.texts.has(text)) return words.texts.get(text);
+  if (words.texts.has(`${text}.`)) return words.texts.get(`${text}.`).slice(0, -1);
+  for (const [pattern, result] of words.patterns) {
+    const found = pattern.exec(text);
+    if (found) return result.replace(/\{(\d)\}/g, (_, i) => words.texts.get(found[i]) ?? found[i]);
+  }
+  return null;
+}
+function inDutch(text) {
+  const plain = text.trim().replace(/\s+/g, " ");
+  if (!/[A-Za-z]{2}/.test(plain)) return text;
+  let found = whole(plain);
+  if (found === null) {
+    // Sentence by sentence, as many at once as the list has.
+    const parts = plain.split(/(?<=[.:?!;])\s/), done = [];
+    for (let i = 0, end; i < parts.length; i = end) {
+      let text = null;
+      for (end = parts.length; end > i && (text = whole(parts.slice(i, end).join(" "))) === null;) end--;
+      if (text === null) break;
+      done.push(text);
+      if (end === parts.length) found = done.join(" ");
+    }
+  }
+  if (found === null) return text;
+  return (/^[.,]/.test(found) ? "" : /^\s*/.exec(text)[0]) + found + /\s*$/.exec(text)[0];
+}
+function translate(target, attribute = "") {
+  const now = attribute ? target.getAttribute(attribute) : target.data;
+  if (!now) return;
+  const known = shown.get(target) ?? {};
+  const english = known[attribute]?.[1] === now ? known[attribute][0] : now;
+  const text = words ? inDutch(english) : english;
+  shown.set(target, { ...known, [attribute]: [english, text] });
+  if (text === now) return;
+  if (attribute) target.setAttribute(attribute, text); else target.data = text;
+}
+function translateAll(root) {
+  if (root.nodeType === Node.TEXT_NODE) {
+    const parent = root.parentElement;
+    if (parent && !parent.closest("[translate=no], script, style, pre, code, textarea") && !parent.matches("option:not([value])")) translate(root);
+  } else if (root.nodeType === Node.ELEMENT_NODE && !root.matches("[translate=no], script, style")) {
+    for (const name of ATTRIBUTES) if (root.hasAttribute(name)) translate(root, name);
+    root.childNodes.forEach(translateAll);
+  }
+}
+const translator = new MutationObserver((all) => {
+  for (const one of all) {
+    if (one.type === "childList") one.addedNodes.forEach(translateAll);
+    else if (one.type === "attributes") { if (!one.target.closest("[translate=no]")) translate(one.target, one.attributeName); }
+    else translateAll(one.target);
+  }
+});
+async function setLanguage(name) {
+  if (name === "nl" && !dutch) {
+    const { ok, data } = await call("GET", "/api/words/nl");
+    if (!ok) { $("language").value = "en"; return; }
+    const pattern = (text) => new RegExp(`^${text.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\{\d\}/g, "(.+?)")}$`);
+    // The longest first: "{1} of {2} selected" must not take what belongs to "{1} of {2} on the image selected".
+    const patterns = Object.entries(data.patterns).sort((a, b) => b[0].length - a[0].length).map(([from, to]) => [pattern(from), to]);
+    dutch = { texts: new Map(Object.entries(data.texts)), patterns };
+  }
+  words = name === "nl" ? dutch : null;
+  $("language").value = document.documentElement.lang = name;
+  translateAll(document.body);
+  if (words) translator.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRIBUTES });
+  else translator.disconnect();
+}
+$("language").onchange = (event) => {
+  // A cookie, because the page has another port, and so other storage, every time.
+  document.cookie = `studio-language=${event.target.value}; path=/; max-age=31536000; samesite=strict`;
+  setLanguage(event.target.value);
+};
+
 function message(text, tone) { $("message").textContent = text; $("message").className = "result" + (tone ? ` ${tone}` : ""); }
 const problems = (data) => Object.values(data.errors || { x: "That did not work." }).join(". ");
 function ask(title, text, yes) {
@@ -1247,7 +1331,7 @@ function drawList(box) {
         return;
       }
       found.replaceChildren(...(data.found.length ? data.found.map((p) => node("li", {},
-        node("div", {}, node("strong", {}, p.name), ` ${p.version}`, node("small", {}, p.description), p.unfree ? node("small", { class: "paid" }, "Proprietary: needs “Allow proprietary programs”") : null),
+        node("div", {}, node("strong", {}, p.name), ` ${p.version}`, node("small", { translate: "no" }, p.description), p.unfree ? node("small", { class: "paid" }, "Proprietary: needs “Allow proprietary programs”") : null),
         list.includes(p.name) ? "Added" : node("button", { type: "button", onclick: () => add(p.name) }, "Add"))) : [node("li", {}, `Nothing found for “${text}”.`)]));
     };
     input.oninput = (event) => { event.stopPropagation(); clearTimeout(searching); searching = setTimeout(look, 200); };
@@ -2258,6 +2342,7 @@ $("settings").addEventListener("input", (event) => { if (event.target.dataset.ke
 window.addEventListener("beforeunload", (event) => { if (dirty() || sending) event.preventDefault(); });
 
 (async function () {
+  await setLanguage(/(?:^|; )studio-language=(\w+)/.exec(document.cookie)?.[1] ?? (navigator.language.startsWith("nl") ? "nl" : "en"));
   buildPictureRows();
   if (!await refresh()) { document.querySelectorAll("header button, nav button").forEach((b) => { b.disabled = true; }); return; }
   $("zones").replaceChildren(...state.zones.map((z) => node("option", { value: z })));

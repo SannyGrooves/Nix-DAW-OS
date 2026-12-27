@@ -340,6 +340,10 @@ class Project:
         with self.lock:
             self._write(profiles.use(self.root, name))
 
+    def reset(self):
+        with self.lock:
+            self._write(profiles.reset(self.root))
+
     def warnings(self):
         profile = json.loads(self.profile.read_text())
         listed = {app["file"] for app in profile.get("apps", [])}
@@ -739,6 +743,11 @@ class Handler(BaseHTTPRequestHandler):
                 if job.running():
                     return self.answer(409, busy)
                 history.restore(project.root, str(json.loads(data).get("id", "")))
+                return self.answer(200, {})
+            if method == "POST" and path == "/api/reset":
+                if job.running():
+                    return self.answer(409, busy)
+                project.reset()
                 return self.answer(200, {})
             if method == "POST" and path == "/api/check":
                 return self.begin("check", self.server.check_command, None)

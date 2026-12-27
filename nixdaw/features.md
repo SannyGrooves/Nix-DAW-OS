@@ -168,6 +168,7 @@ The record file:
 | `POST /api/update` | prepare a candidate lock |
 | `GET /api/history` | builds and commits |
 | `PUT /api/custom`, `POST /api/custom/allow` | the person's own NixOS settings |
+| `POST /api/reset` | the default settings; those of now go into the history |
 | `POST /api/profiles/save`, `open`, `rename`, `delete` | saved profiles |
 
 ## 8. Safety

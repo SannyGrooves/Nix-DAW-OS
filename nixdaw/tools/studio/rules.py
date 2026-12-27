@@ -409,6 +409,13 @@ def merge(base, changes):
     return result
 
 
+# The settings a new builder starts with: the profile.json in the download. DEFAULTS is what an older file leaves out.
+START = merge(DEFAULTS, {
+    "desktop": "gnome",
+    "taskbar": {"pinned": ["com.rustyfiles.linux", "firefox", "org.gnome.Ptyxis", "org.gnome.Settings"]},
+})
+
+
 def flatten(data, prefix=""):
     for key, value in data.items():
         if isinstance(value, dict) and prefix == "" and isinstance(DEFAULTS.get(key), dict):

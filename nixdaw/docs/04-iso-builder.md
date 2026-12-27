@@ -366,6 +366,12 @@ On the page **Overview** you save the current settings under a name, and open, r
 
 A profile holds settings only. Pictures, programs, plug-in installers and `custom.nix` are shared by all profiles; whether `custom.nix` is used is a setting, so that can differ. The profiles stay on your computer: they do not go on the ISO, in a settings zip or to GitHub. When you open one, the settings of that moment go into the history under **Maintain**.
 
+## Back to the default settings
+
+When a build fails and you do not know which setting is the reason, press **Reset to default settings and save**. The button is on the page **Maintain**, and under a build or check that failed. All settings become those of a new builder.
+
+Your pictures, programs, plug-in installers, files for the stick, saved profiles and the text of `custom.nix` stay, but `custom.nix` is turned off. An entry whose file is gone is removed. The versions of the packages do not change. The settings of that moment go into the history under **Maintain**, where **Go back to this** brings them back.
+
 ## Size and time seen while writing this
 
 Measured with 2 CPU cores and everything from the binary cache:

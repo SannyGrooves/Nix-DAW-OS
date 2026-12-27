@@ -112,6 +112,26 @@ def use(project, name):
     return done
 
 
+def reset(project):
+    """The new content of profile.json: the settings of a new builder. Those of now go into the history first.
+
+    What was added as a file stays, but not an entry without its file: that would stop the next build too."""
+    now, root = current(project), Path(project)
+    done = json.loads(json.dumps(rules.START))
+    done["apps"] = [app for app in now.get("apps", []) if (root / "payload" / app["file"]).is_file()]
+    done["plugins"] = [p for p in now.get("plugins", []) if (root / "payload/plugins" / p["file"]).is_file()]
+    done["iso"]["files"] = [name for name in now.get("iso", {}).get("files", []) if (root / "payload/files" / name).is_file()]
+    pictures = {key: now.get("branding", {}).get(key) for key in PICTURES}
+    done["branding"].update({key: name for key, name in pictures.items() if name and (root / "branding" / name).is_file()})
+    icons = now.get("icons", {})  # so that imported icons can be chosen again without the zip
+    done["icons"].update({key: icons[key] for key in ("theme", "sha256") if key in icons})
+    errors = rules.validate(done)
+    if errors:
+        raise rules.Refused(errors)
+    history.add(project, "before reset", {})
+    return done
+
+
 def rename(project, name, to):
     file = find(project, name)
     file.rename(new(project, to, but=name))

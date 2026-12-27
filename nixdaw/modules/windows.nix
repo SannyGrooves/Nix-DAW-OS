@@ -1,8 +1,18 @@
 # Windows programs through Wine. Impossible SDK programs are ordinary Windows .exe files.
-{ lib, options, pkgs, profile, ... }:
+{ flakeSelf, lib, options, pkgs, profile, ... }:
 let
-  # Wine 11, uses NTSYNC. "staging" is newer, with more fixes and more risk.
-  wine = pkgs.wineWow64Packages.${profile.windows.wine};
+  # Wine 11, uses NTSYNC. "staging" is newer, with more fixes and more risk. "ableton" and "cubase"
+  # have the changes other people made for those programs, and are compiled during the build.
+  wine =
+    {
+      ableton = pkgs.callPackage "${flakeSelf.inputs.ableton-linux}/nix/wine.nix" {
+        wineSrc = "${flakeSelf.inputs.ableton-linux}/vendor/wine-base-5c23dd1c.tar.zst";
+        patchesDir = "${flakeSelf.inputs.ableton-linux}/patches";
+        ntsyncUapi = "${flakeSelf.inputs.ableton-linux}/vendor/ntsync-uapi";
+      };
+      cubase = pkgs.callPackage ../pkgs/wine-cubase { patchesDir = "${flakeSelf.inputs.vstenv}/patches/wine"; };
+    }
+    .${profile.windows.wine} or pkgs.wineWow64Packages.${profile.windows.wine};
   inherit (profile.windows) asio;
   dpi = toString (96 * profile.windows.scale / 100);
   # yabridge is tied to its own older Wine. Keep its plugins in a separate prefix.

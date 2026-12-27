@@ -369,7 +369,7 @@ RULES = {
     "windows.vstBridge": switch,
     "windows.parts": some_of(*PARTS),
     "windows.scale": one_of(100, 125, 150, 175, 200),
-    "windows.wine": one_of("stable", "staging"),
+    "windows.wine": one_of("stable", "staging", "ableton", "cubase"),
     "windows.asio": switch,
     "windows.manager": one_of("", "bottles", "lutris", "heroic"),
     "windows.installLive": switch,

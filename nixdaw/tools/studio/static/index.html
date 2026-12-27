@@ -773,9 +773,10 @@
       <label class="tick" data-when="windows.enable=true"><input type="checkbox" data-key="windows.asio"><span><strong>ASIO driver</strong> For Windows music programs such as FL Studio. Turn it off only when you use none.</span></label>
       <div class="grid" data-when="windows.enable=true">
         <label>Size of Windows programs<select data-key="windows.scale" data-type="int"><option value="100">100 percent</option><option value="125">125 percent</option><option value="150">150 percent</option><option value="175">175 percent</option><option value="200">200 percent</option></select></label>
-        <label>Wine<select data-key="windows.wine"><option value="stable">Stable</option><option value="staging">Staging: newer, more fixes, more risk</option></select></label>
+        <label>Wine<select data-key="windows.wine"><option value="stable">Stable</option><option value="staging">Staging: newer, more fixes, more risk</option><option value="ableton">For Ableton Live 11 and 12, compiled here</option><option value="cubase">For Cubase 14 to 16, compiled here</option></select></label>
         <label>Program to manage games and other Windows programs<select data-key="windows.manager"><option value="">None</option><option value="bottles">Bottles</option><option value="lutris">Lutris</option><option value="heroic">Heroic</option></select></label>
       </div>
+      <p class="hint" data-when="windows.wine=ableton|cubase">The first build compiles this Wine, which takes an hour or more. Other people made its changes, and the makers of the music program do not support it. It has not been tried with the program itself. The Wine for one program can be worse for another.</p>
       <p class="hint" data-when="windows.enable=true">A larger size is for sharp screens, on which Windows programs are too small. It does not change Windows plug-ins inside Linux programs.</p>
     </div>
     <div class="card" data-when="windows.enable=true">

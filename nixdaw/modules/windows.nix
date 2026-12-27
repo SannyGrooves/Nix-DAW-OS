@@ -172,6 +172,14 @@ let
 in
 lib.mkIf profile.windows.enable {
   fonts.packages = [ selawik ];
+  # Live talks to Push 2 (its screen) and Push 3 over USB by itself. The number before "uaccess" has to be below 73.
+  services.udev.packages = lib.optional (profile.windows.wine == "ableton") (
+    pkgs.writeTextDir "lib/udev/rules.d/60-ableton-push.rules" ''
+      SUBSYSTEM=="usb", ATTR{idVendor}=="2982", ATTR{idProduct}=="1967", MODE="0660", TAG+="uaccess"
+      SUBSYSTEM=="usb", ATTR{idVendor}=="2982", ATTR{idProduct}=="1969", MODE="0660", TAG+="uaccess"
+    ''
+  );
+
   # Programs started from Wine's own menu entries need to find the ASIO driver too.
   environment.sessionVariables.WINEDLLPATH = lib.mkIf asio "${wineasio}/lib/wine";
 

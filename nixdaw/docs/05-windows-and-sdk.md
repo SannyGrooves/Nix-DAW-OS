@@ -108,6 +108,21 @@ The same page has helpers that some installers and plug-ins need: Visual C++ 201
 
 Later, in a terminal: `nixdaw-winetricks linux vcrun2022` for plug-ins in Linux programs, or `nixdaw-winetricks windows vcrun2022` for Windows programs. It takes every name that winetricks knows.
 
+### Wine for Ableton Live or Cubase
+
+These two need changes to Wine that Wine itself does not have yet. Choose **Windows programs → Wine**, or set `windows.wine`:
+
+| Choice | What it is | Made for |
+|---|---|---|
+| `ableton` | Wine 11.13 from [ableton-linux](https://github.com/shibco/ableton-linux) | Live 11 and 12 |
+| `cubase` | Wine 11.17 staging with the changes of [vstenv](https://github.com/dguedry/vstenv) | Cubase 14 to 16 |
+
+- The first build compiles it, which takes an hour or more. After that it is kept.
+- It takes the place of the usual Wine for all Windows programs. Windows plug-ins inside Linux programs keep the Wine of yabridge.
+- Neither program was tried with it: that needs a licence. The makers of both programs do not support Wine.
+- vstenv can also hide from a program that it runs in Wine. DAW-OS leaves that out.
+- What is known not to work is in [incompatible-need-fix.md](../../todo/incompatible-need-fix.md).
+
 ### What does not work
 
 32-bit plug-ins with yabridge, installers that need other files next to them (`setup-1.bin`, `.cab`), and some copy protection and licence managers. In a test with the same versions of Wine and yabridge as on the image, Surge XT 1.3.4, ChowMatrix 1.3.0 and two small test installers installed without questions, and yabridge set up Surge XT and ChowMatrix. Playing them in a music program was not tested.

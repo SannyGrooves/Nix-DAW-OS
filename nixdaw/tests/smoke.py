@@ -632,6 +632,8 @@ def check_more(sh, check, qmp, out_dir, slow, profile):
         return
     if windows["wine"] == "staging":
         holds("Wine is the newer one", "wine --version", "Staging")
+    if windows["wine"] in ("ableton", "cubase"):
+        holds("Wine is the one for that program", "readlink -f $(command -v wine)", {"ableton": "wine-d2d1-nspa", "cubase": "wine-cubase"}[windows["wine"]])
     if windows["manager"]:
         check(f"{windows['manager']} is installed", sh(f"command -v {windows['manager']}")[0] == 0)
     if not windows["asio"]:

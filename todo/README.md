@@ -17,6 +17,7 @@ Each file has three parts: **Done**, **How it is built** and **To do**. Tick a b
 | Testing | automated in an emulator | [09](09-testing.md) |
 | Repository and release | published; no licence, no releases | [10](10-repository-and-release.md) |
 | The design plan, phase by phase | mostly open | [11](11-design-plan.md) |
+| Not possible or not compatible | list, with what would fix it | [incompatible-need-fix.md](incompatible-need-fix.md) |
 
 ## Test form
 

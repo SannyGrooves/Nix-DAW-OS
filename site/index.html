@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DAW-OS: build your own studio system</title>
-<meta name="description" content="A Linux system for music production. Choose the sound settings, plug-ins, icons and colours on a page, and get a bootable ISO made to match.">
+<meta name="description" content="A Linux system for music production. Choose the desktop, sound settings, plug-ins and look on a page, and get a bootable ISO made to match.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230a1536'/%3E%3Cpath d='M42 14v38' stroke='%23f2463c' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M34 12h16l-8 10z' fill='%23f2463c'/%3E%3Cg fill='%23f4f6fb'%3E%3Ccircle cx='32' cy='30' r='3.4'/%3E%3Ccircle cx='32' cy='41' r='3.4'/%3E%3Ccircle cx='23' cy='35' r='2.6'/%3E%3Ccircle cx='23' cy='46' r='2.2'/%3E%3Ccircle cx='15' cy='41' r='1.8'/%3E%3C/g%3E%3C/svg%3E">
 <style>
   @font-face {
@@ -131,6 +131,9 @@
   .minimal img { background: #101116; border: 1px solid var(--line); border-radius: 14px; padding: 10px; }
 
   .choice.wrapping { flex-wrap: wrap; }
+  .split.later { margin-top: 64px; align-items: center; }
+  h3.big { margin: 0 0 12px; font-weight: 400; font-size: 26px; line-height: 1.2; }
+  .after { margin-top: 26px; }
   .walls[hidden] { display: none; }
   .walls a { display: block; }
   .walls a:hover img { border-color: var(--red); }
@@ -195,23 +198,23 @@
     <nav aria-label="Main">
       <a class="brand" href="#top" aria-label="DAW OS"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1851.8 512" aria-hidden="true"><rect x="343" y="56" width="34" height="408" rx="17" fill="#F2463C"/><path d="M298 56 L422 56 L360 140 Z" fill="#F2463C" stroke="#F2463C" stroke-width="16" stroke-linejoin="round"/><circle cx="288" cy="170" r="16.6" fill="#F4F6FB"/><circle cx="230" cy="170" r="12.9" fill="#F4F6FB"/><circle cx="172" cy="170" r="10" fill="#F4F6FB"/><circle cx="114" cy="170" r="7.8" fill="#F4F6FB"/><circle cx="259" cy="226" r="18.1" fill="#F4F6FB"/><circle cx="201" cy="226" r="14.1" fill="#F4F6FB"/><circle cx="143" cy="226" r="11" fill="#F4F6FB"/><circle cx="85" cy="226" r="8.5" fill="#F4F6FB"/><circle cx="288" cy="282" r="22.7" fill="#F4F6FB"/><circle cx="230" cy="282" r="17.6" fill="#F4F6FB"/><circle cx="172" cy="282" r="13.7" fill="#F4F6FB"/><circle cx="114" cy="282" r="10.6" fill="#F4F6FB"/><circle cx="56" cy="282" r="8.3" fill="#F4F6FB"/><circle cx="259" cy="338" r="19.6" fill="#F4F6FB"/><circle cx="201" cy="338" r="15.2" fill="#F4F6FB"/><circle cx="143" cy="338" r="11.8" fill="#F4F6FB"/><circle cx="85" cy="338" r="9.2" fill="#F4F6FB"/><circle cx="27" cy="338" r="7.1" fill="#F4F6FB"/><circle cx="288" cy="394" r="19.3" fill="#F4F6FB"/><circle cx="230" cy="394" r="15" fill="#F4F6FB"/><circle cx="172" cy="394" r="11.7" fill="#F4F6FB"/><circle cx="114" cy="394" r="9.1" fill="#F4F6FB"/><circle cx="56" cy="394" r="7" fill="#F4F6FB"/><circle cx="259" cy="450" r="13.2" fill="#F4F6FB"/><circle cx="201" cy="450" r="10.2" fill="#F4F6FB"/><circle cx="143" cy="450" r="7.9" fill="#F4F6FB"/><path d="M600 182 L644.4 182 A74 74 0 0 1 644.4 330 L600 330 Z M810.2 330 L878.2 182 L946.3 330 M830.6 285.6 L925.9 285.6 M1038.1 182 L1085.4 330 L1132.8 182 L1180.2 330 L1227.5 182 M1449.5 256 a74 74 0 1 0 148 0 a74 74 0 1 0 -148 0 Z M1790.5 207.2 C1776.7 186.4 1761.7 182 1742.6 182 C1710.6 182 1692.5 196.8 1692.5 220.5 C1692.5 244.2 1712.7 250.1 1742.6 256 C1774.5 262.7 1794.8 270.8 1794.8 293 C1794.8 315.2 1772.4 330 1742.6 330 C1721.2 330 1704.2 324.1 1691.4 304.8" fill="none" stroke="#F4F6FB" stroke-width="16.3" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
       <a href="#builder">Builder</a>
-      <a href="#screens">Screens</a>
-      <a href="#icons">Icons</a>
+      <a href="#desktops">Desktops</a>
       <a href="#theme">Theme</a>
+      <a href="#files">Files</a>
       <a href="#audio">Audio</a>
       <a href="#windows">Windows programs</a>
-      <a href="#walls">Wallpapers</a>
+      <a href="#install">Installing</a>
       <a href="#architecture">Architecture</a>
       <a href="#tested">What is tested</a>
       <a href="https://github.com/SannyGrooves/Nix-DAW-OS">GitHub</a>
     </nav>
     <header class="text">
       <h1>Build your own studio system</h1>
-      <p class="lead">DAW-OS is a Linux system for music production. Choose the sound settings, plug-ins, icons and colours on a page, and get a bootable ISO made to match.</p>
+      <p class="lead">DAW-OS is a Linux system for music production. Choose the desktop, sound settings, plug-ins and look on a page, and get a bootable ISO made to match.</p>
       <a class="button" href="#start">Make your ISO</a>
       <span class="status">Early version. Tested in virtual machines, not yet on a real PC.</span>
     </header>
-    <figure><div class="screen"><img src="img/desktop.jpg" width="1600" height="1000" alt="The DAW-OS desktop: Surge XT, the file manager with blue glass folders, and a taskbar in the middle"></div><figcaption>DAW-OS with the glass icons and the synthesizer Surge XT. The wallpaper and logo were added in the builder.</figcaption></figure>
+    <figure><div class="screen"><img src="img/desktop.jpg" width="1600" height="1000" alt="The DAW-OS desktop: Surge XT, the file manager with blue glass folders, and a taskbar in the middle"></div><figcaption>DAW-OS on KDE Plasma, with the glass icons and the synthesizer Surge XT. The wallpaper and logo were added in the builder.</figcaption></figure>
   </div>
 </div>
 
@@ -222,21 +225,52 @@
         <h2>A page of choices becomes an ISO</h2>
         <p>The ISO DAW Builder runs on your own computer, on Windows 11 or Linux, and publishes nothing.</p>
         <ol>
-          <li><strong>Choose.</strong> Sound, kernel, programs, language, name, logo and look.</li>
-          <li><strong>Export.</strong> A progress bar shows each step, and wrong values are refused before the build starts.</li>
+          <li><strong>Choose.</strong> Desktop, sound, kernel, programs, language, name, logo and look.</li>
+          <li><strong>Export.</strong> A progress bar shows each step, and choices that clash are found before the build starts.</li>
           <li><strong>Get a tested image.</strong> The builder starts the finished ISO once in a virtual machine and checks it before you get it.</li>
         </ol>
       </div>
       <figure><div class="screen"><img src="img/builder-theme.jpg" width="2040" height="1200" loading="lazy" alt="The builder in a browser: icon set, colours and a live preview of the desktop"></div><figcaption>The page Icons and theme, with its live preview.</figcaption></figure>
     </div>
+    <div class="split flip later">
+      <figure><button class="shot" type="button"><img src="img/builder-clash.jpg" width="1600" height="554" loading="lazy" alt="The builder with a panel Switched off for you: two settings, each with a reason and an Undo button"></button><figcaption>Builder 1.23.0, after it switched off two choices that could not work.</figcaption></figure>
+      <div>
+        <h3 class="big">Choices that clash get sorted out first</h3>
+        <p>When two settings cannot work together, the builder switches off only the one that cannot work, says why, and gives you an <strong>Undo</strong> button. If it is not clear which one you want, it asks.</p>
+        <p>All 145 settings were compared with each other for this. <a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/nixdaw/docs/incompatability-settings-table.md">The table</a> lists every clash that was found.</p>
+      </div>
+    </div>
+    <div class="facts">
+      <div><h3>Start over in one click</h3><p><strong>Reset to default settings and save</strong> gets you out of settings that make a build fail. Your earlier settings stay in the history.</p></div>
+      <div><h3>Several editions</h3><p>Save your settings as a profile, such as Studio and Laptop, and make an ISO of each.</p></div>
+      <div><h3>English and Dutch</h3><p>The page follows the language of your browser, and you can switch at the top.</p></div>
+      <div><h3>Updates you can undo</h3><p>Try newer packages before you keep them, or go back to an earlier state.</p></div>
+      <div><h3>Ready-made recipes</h3><p>35 pieces for your own NixOS settings, each with what can go wrong.</p></div>
+      <div><h3>A list of all software</h3><p>Next to each ISO, in the standard format CycloneDX.</p></div>
+    </div>
+  </section>
+
+  <section id="desktops">
+    <h2>Choose your desktop</h2>
+    <p>GNOME is the standard. It can look like macOS, KDE Plasma is arranged like Windows 11, and XFCE is small and quick for older computers. Smooth is an extra desktop that you choose on the sign-in screen.</p>
+    <div class="choice wrapping" role="radiogroup" aria-label="Desktop">
+      <label><input type="radio" name="desktop" value="tahoe" checked>MacOS Tahoe</label>
+      <label><input type="radio" name="desktop" value="whitesur">MacOS WhiteSur</label>
+      <label><input type="radio" name="desktop" value="plasma">KDE Plasma</label>
+      <label><input type="radio" name="desktop" value="xfce">XFCE</label>
+      <label><input type="radio" name="desktop" value="smooth">Smooth</label>
+    </div>
+    <figure data-desktop="tahoe"><button class="shot" type="button"><img src="img/macos-tahoe.jpg" width="1600" height="1000" loading="lazy" alt="A dark desktop with a file window, round window buttons on the left and a floating dock"></button><figcaption><strong>MacOS Tahoe</strong>, a theme for GNOME, here in dark. It has a dock, blur, and its own icons and mouse pointer.</figcaption></figure>
+    <figure data-desktop="whitesur" hidden><button class="shot" type="button"><img src="img/macos-whitesur.jpg" width="1600" height="1000" loading="lazy" alt="A light desktop with a file window, round window buttons on the left and a floating dock"></button><figcaption><strong>MacOS WhiteSur</strong>, the other macOS theme for GNOME, here in light. Both can be light or dark.</figcaption></figure>
+    <figure data-desktop="plasma" hidden><button class="shot" type="button"><img src="img/start-menu.jpg" width="1280" height="800" loading="lazy" alt="A dark desktop with the Start menu open above a centred taskbar"></button><figcaption><strong>KDE Plasma</strong>, with the Start menu and taskbar where Windows 11 has them. Menus and taskbar can look like glass, which needs a graphics driver.</figcaption></figure>
+    <figure data-desktop="xfce" hidden><button class="shot" type="button"><img src="img/desktop-xfce.jpg" width="1280" height="800" loading="lazy" alt="XFCE with desktop icons and a Start menu with search and categories"></button><figcaption><strong>XFCE</strong>, the lightest one. Once started it used about 780 MB of memory in an emulator.</figcaption></figure>
+    <figure data-desktop="smooth" hidden><button class="shot" type="button"><img src="img/smooth.jpg" width="1280" height="800" loading="lazy" alt="A floating bar with small pills and a Start panel with search and programs"></button><figcaption><strong>Smooth</strong>, with a floating bar, Start, and quick settings that include the audio buffer. It is a young program, so expect rough edges. It is off unless you tick it.</figcaption></figure>
   </section>
 
   <section id="screens">
     <h2>The system, screen by screen</h2>
-    <p>Select a picture to see it full size. The desktop pictures were taken in an emulator during development, some before the glass icons became the standard.</p>
+    <p>Select a picture to see it full size. The desktop pictures were taken in an emulator during development, on KDE Plasma, some before the glass icons became the standard.</p>
     <div class="shots">
-      <figure><button class="shot" type="button"><img src="img/start-menu.jpg" width="1280" height="800" loading="lazy" alt="The desktop with the Start menu open"></button><figcaption>The Start menu, opened from the middle of the taskbar.</figcaption></figure>
-      <figure><button class="shot" type="button"><img src="img/files.jpg" width="1280" height="800" loading="lazy" alt="The home folder in the file manager on a dark desktop"></button><figcaption>The file manager.</figcaption></figure>
       <figure><button class="shot" type="button"><img src="img/install-plugins.jpg" width="1280" height="800" loading="lazy" alt="A window with a list of installers, a progress bar and a log"></button><figcaption>Install Windows plug-ins, running one installer after another.</figcaption></figure>
       <figure><button class="shot" type="button"><img src="img/about.jpg" width="1280" height="800" loading="lazy" alt="The About window showing the DAW-OS logo and software versions"></button><figcaption>About this System: DAW-OS 1.0, built on NixOS 26.11.</figcaption></figure>
       <figure><button class="shot" type="button"><img src="img/tray-menu.jpg" width="640" height="360" loading="lazy" alt="A menu showing softirq and interrupt rates and the last check"></button><figcaption>The Latency Checker&#x27;s menu next to the clock.</figcaption></figure>
@@ -262,7 +296,7 @@
       </div>
       <div>
         <h2>Two icon packs, drawn for DAW-OS</h2>
-        <p>More than 3,000 icons in each theme, for folders, files, devices, toolbars and settings. Both packs are on every system, for dark and light desktops.</p>
+        <p>More than 3,000 icons in each theme, for folders, files, devices, toolbars and settings. Both packs are on every system, for dark and light desktops. The two macOS themes bring icons of their own.</p>
         <div class="choice" role="radiogroup" aria-label="Icon pack">
           <label><input type="radio" name="set" data-pack value="glass" checked>Glass</label>
           <label><input type="radio" name="set" data-pack value="dark">Dark</label>
@@ -290,7 +324,7 @@
 
   <section id="theme">
     <h2>A theme that reaches the whole desktop</h2>
-    <p>Your colours go into the windows, the taskbar, the terminal and the text console. Pick a scheme, set all 16 colours yourself, take them from a picture, or open a base16 file. Fonts, mouse pointer and the taskbar's place, height and transparency are yours too.</p>
+    <p>Your colours go into the windows, the taskbar, the terminal and the text console. Pick a scheme, set all 16 colours yourself, take them from a picture, or open a base16 file. Fonts, mouse pointer and the taskbar's place, height and transparency are yours too. The macOS themes keep their own colours.</p>
     <figure><div class="screen" style="margin-top:26px"><img src="img/theme.jpg" width="1600" height="1000" loading="lazy" alt="The file manager and terminal in dark purple tones, above a floating taskbar"></div><figcaption>DAW-OS running with the scheme Catppuccin Mocha, glass icons, and a taskbar that is large and floating.</figcaption></figure>
     <div class="schemes" aria-label="Colour schemes in the builder">
       <div><span><i style="background:#0b1120"></i><i style="background:#1d2a45"></i><i style="background:#dbe4f3"></i><i style="background:#f2667a"></i><i style="background:#f59e5b"></i><i style="background:#f2c94c"></i><i style="background:#5bd39b"></i><i style="background:#4fc6d8"></i><i style="background:#3d9bff"></i><i style="background:#b18cff"></i></span>DAW-OS Night</div>
@@ -324,13 +358,25 @@
     </div>
   </section>
 
+  <section id="files">
+    <h2>A file manager you can listen in</h2>
+    <p>Folders open in <a href="https://github.com/SannyGrooves/NixOS-rustyfiles">RustyFiles</a>, with the look of Windows Explorer. The preview plays sound and video, and the right-click menu converts a recording to MP3, FLAC, WAV or M4A. It opens Windows, FTP and SFTP servers, and finds files by name on all your drives.</p>
+    <div class="shots">
+      <figure><button class="shot" type="button"><img src="img/rustyfiles-preview.jpg" width="1440" height="900" loading="lazy" alt="RustyFiles with a sound file playing in the preview pane"></button><figcaption>Playing a sound file in the preview.</figcaption></figure>
+      <figure><button class="shot" type="button"><img src="img/rustyfiles-convert.jpg" width="1440" height="900" loading="lazy" alt="The right-click menu of a video with formats under Convert"></button><figcaption>Converting a video, or only its sound.</figcaption></figure>
+      <figure><button class="shot" type="button"><img src="img/rustyfiles-tahoe.jpg" width="1280" height="800" loading="lazy" alt="RustyFiles in dark colours above a floating dock"></button><figcaption>With MacOS Tahoe, dark.</figcaption></figure>
+      <figure><button class="shot" type="button"><img src="img/rustyfiles-whitesur.jpg" width="1280" height="800" loading="lazy" alt="RustyFiles in light colours above a floating dock"></button><figcaption>With MacOS WhiteSur, light.</figcaption></figure>
+    </div>
+    <p class="after">Prefer KDE's Dolphin, or the desktop's own file manager? Choose it in the builder. The makers of RustyFiles call its Linux version experimental, and dragging a sample into a DAW does not work yet.</p>
+  </section>
+
   <section id="audio">
     <div class="split">
       <div>
         <h2>Low latency from the first start</h2>
         <p>PipeWire serves ALSA, PulseAudio and JACK programs with a buffer of 128 frames. You can choose the JACK 2 server instead.</p>
         <p>The kernel gives way to audio quickly, sound interrupts go first, and the processor stays at full speed without deep sleep or USB suspend.</p>
-        <p><strong>DAW mode</strong> notices when REAPER, FL Studio, Ableton Live, Cubase, Nuendo or Ardour starts, tunes the computer for it, and puts everything back when you close it.</p>
+        <p><strong>DAW mode</strong> notices when REAPER, FL Studio, Ableton Live, Cubase, Nuendo or Ardour starts, tunes the computer for it, and puts everything back when you close it. It also knows Bitwig Studio, Studio One, Renoise and others.</p>
       </div>
       <div class="meter">
         <div class="row">
@@ -347,8 +393,19 @@
     </div>
     <div class="facts">
       <div><h3>Music software included</h3><p>Ardour, Surge XT, LSP, Calf, x42 and Dragonfly Reverb, with a patch bay and the usual FFmpeg codecs. Add any other package from NixOS.</p></div>
+      <div><h3>Six ready-made choices</h3><p>Recording, Electronic, Guitar, Live coding, DJ and Playing together. Each adds its programs and plug-ins, and shows how much larger the ISO gets.</p></div>
+      <div><h3>Your own sound card</h3><p>Settings against crackles, clicks and drifting, for one card or for all.</p></div>
+      <div><h3>Extra sound tools</h3><p>A microphone without noise, a virtual cable between programs, an equaliser, and sound to other computers.</p></div>
       <div><h3>Latency Checker</h3><p>Shows which driver or program holds up your sound, in a report you can read. An icon next to the clock shows the current rates.</p></div>
       <div><h3>Older hardware</h3><p>Extra firmware and processor updates, and a start through UEFI or the older BIOS.</p></div>
+    </div>
+    <div class="split flip later">
+      <figure><button class="shot" type="button"><img src="img/builder-vst-folder.jpg" width="1600" height="982" loading="lazy" alt="Upload VST folder: four plug-ins added, and two left out with the reason"></button><figcaption>Upload VST folder, with an example folder.</figcaption></figure>
+      <div>
+        <h3 class="big">Upload your VST folder</h3>
+        <p>For plug-ins that need no installer, add the whole folder, with presets and other files. The builder looks inside each plug-in to see what it was made for.</p>
+        <p><strong>Linux plug-ins</strong> go into the system's plug-in folders. <strong>Windows plug-ins</strong> of 64 bits come in through yabridge after you first sign in. What cannot work, such as macOS and 32-bit plug-ins, is left out and named.</p>
+      </div>
     </div>
   </section>
 
@@ -362,6 +419,25 @@
         <p>Wine 11, an ASIO driver and yabridge are set up, so Linux programs can load Windows VST2, VST3 and CLAP plug-ins. Commercial DAWs are not included, and some plug-ins and copy protection will not work.</p>
       </div>
     </div>
+    <div class="facts">
+      <div><h3>Wine for Ableton Live or Cubase</h3><p>Two changed versions of Wine, for Live 11 and 12 and for Cubase 14 to 16. Your computer compiles the one you choose, which takes an hour or more. The music programs themselves have not been tried with them.</p></div>
+      <div><h3>Larger on sharp screens</h3><p>Windows programs can be shown larger, so that their text stays readable.</p></div>
+      <div><h3>Other ways to run them</h3><p>Add Bottles, Lutris or Heroic, or a newer Wine.</p></div>
+    </div>
+  </section>
+
+  <section id="install">
+    <h2>On a stick, on a disk, or next to Windows</h2>
+    <p>DAW-OS runs from a USB stick without touching your disks. When you want to keep it, there are four ways.</p>
+    <div class="facts">
+      <div><h3>Install on a disk</h3><p>With encryption if you like, earlier versions of your files, and weekly updates that never restart the computer. The installer picks no disk for you, and you type the disk's name before anything changes.</p></div>
+      <div><h3>Next to Windows</h3><p>It uses the free space of the disk and puts Windows in the start menu. This was tried in an emulator with partitions like those of Windows, not with Windows itself, so make a backup first.</p></div>
+      <div><h3>Keep files on the stick</h3><p>Your files and program settings stay between starts. They are not encrypted.</p></div>
+      <div><h3>A ready-made disk</h3><p>The builder can also make a disk for a USB stick or SSD, Hyper-V or VirtualBox. It starts without an installation and asks for a new password.</p></div>
+    </div>
+    <h3>For your hardware</h3>
+    <p>AMD, Intel and NVIDIA graphics use the free Mesa drivers, which are on every ISO. You can add NVIDIA's own driver, for the whole ISO or as one entry in the start menu. Stream Deck, drawing tablets and some Realtek network cards are choices too. None of these have been tried on real devices yet.</p>
+    <p><strong><a href="https://github.com/SannyGrooves/NixOS-TwinDesk">TwinDesk</a></strong> is an option that shares one mouse, keyboard and clipboard, and files, between your computers and your phone.</p>
   </section>
 
   <section id="walls">
@@ -390,21 +466,21 @@
     <p><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/architecture/README.md">Read the architecture document</a> or <a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/architecture/DAW-OS%20System%20Architecture.pdf">open it as a PDF</a>.</p>
     <div class="flow">
       <div class="stage"><h3>You choose</h3><a class="node" href="https://github.com/SannyGrooves/Nix-DAW-OS/tree/main/nixdaw/tools/studio"><b>ISO DAW Builder</b><span>a web page on your own computer</span></a><a class="node" href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/nixdaw/profile.json"><b>profile.json</b><span>every setting in one file</span></a><a class="node" href="https://github.com/SannyGrooves/Nix-DAW-OS/tree/main/nixdaw/payload"><b>Your files</b><span>pictures in branding, Windows programs in payload</span></a></div>
-      <div class="stage"><h3>Nix builds</h3><a class="node" href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/nixdaw/flake.nix"><b>The flake</b><span>reads and checks your settings</span></a><a class="node" href="https://github.com/SannyGrooves/Nix-DAW-OS/tree/main/nixdaw/modules"><b>Modules</b><span>kernel, audio, desktop, Windows programs</span></a><a class="node" href="https://github.com/SannyGrooves/Nix-DAW-OS/tree/main/nixdaw/hosts"><b>Three hosts</b><span>live, test and installed</span></a></div>
+      <div class="stage"><h3>Nix builds</h3><a class="node" href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/nixdaw/flake.nix"><b>The flake</b><span>reads and checks your settings</span></a><a class="node" href="https://github.com/SannyGrooves/Nix-DAW-OS/tree/main/nixdaw/modules"><b>Modules</b><span>kernel, audio, desktop, Windows programs</span></a><a class="node" href="https://github.com/SannyGrooves/Nix-DAW-OS/tree/main/nixdaw/hosts"><b>Four hosts</b><span>live, test, installed and ready-made disk</span></a></div>
       <div class="stage"><h3>You get</h3><a class="node" href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/nixdaw/hosts/iso.nix"><b>Bootable ISO</b><span>with its checksum and a record of how it was made</span></a><a class="node" href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/nixdaw/hosts/test.nix"><b>Test ISO</b><span>for boot tests only, never to publish</span></a></div>
-      <div class="stage"><h3>On a PC</h3><div class="node"><b>Run from USB</b><span>your disks stay untouched</span></div><a class="node" href="https://github.com/SannyGrooves/Nix-DAW-OS/tree/main/nixdaw/pkgs/daw-os-install"><b>Install to a disk</b><span>erases the disk you choose</span></a><a class="node" href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/nixdaw/hosts/installed.nix"><b>Updates</b><span>on UEFI a failed one goes back by itself</span></a></div>
+      <div class="stage"><h3>On a PC</h3><div class="node"><b>Run from USB</b><span>your disks stay untouched</span></div><a class="node" href="https://github.com/SannyGrooves/Nix-DAW-OS/tree/main/nixdaw/pkgs/daw-os-install"><b>Install to a disk</b><span>the whole disk, or its free space</span></a><a class="node" href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/nixdaw/hosts/installed.nix"><b>Updates</b><span>on UEFI a failed one goes back by itself</span></a></div>
     </div>
 
     <h3>The running system, layer by layer</h3>
     <p>Programs are at the top, your computer at the bottom. Open a layer to see what is in it.</p>
     <div class="stack">
       <details><summary><b>Own tools</b><span>DAW mode, latency checker, tray icon, installer</span></summary><div><ul><li>nixdaw-dawmode</li><li>nixdaw-latency-check and nixdaw-latency-report</li><li>nixdaw-latency-tray, the icon next to the clock</li><li>daw-os-install, on the live ISO only</li><li>impossible-vm, a flake package that is not installed</li></ul><p><a href="https://github.com/SannyGrooves/Nix-DAW-OS/tree/main/nixdaw/pkgs">nixdaw/pkgs/</a></p></div></details>
-      <details><summary><b>Desktop</b><span>KDE Plasma 6 arranged like Windows 11</span></summary><div><ul><li>Plasma Login Manager and KDE Plasma 6</li><li>Global theme org.nixdaw.win11 with the taskbar layout</li><li>Icons, colours, fonts, pointer and terminal (theme.nix)</li><li>Name, logo, wallpaper and boot pictures (branding.nix)</li></ul><p><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/nixdaw/modules/desktop.nix">nixdaw/modules/desktop.nix</a></p></div></details>
+      <details><summary><b>Desktop</b><span>GNOME, KDE Plasma or XFCE, and Smooth as an extra</span></summary><div><ul><li>GNOME 51, with or without a macOS theme (gnome.nix, mac-style.nix)</li><li>KDE Plasma 6 arranged like Windows 11 (desktop.nix)</li><li>XFCE 4.20 (xfce.nix)</li><li>Smooth, a second desktop on the sign-in screen (smooth.nix)</li><li>RustyFiles or another file manager (file-manager.nix)</li><li>Icons, colours, fonts, pointer and terminal (theme.nix)</li><li>Name, logo, wallpaper and boot pictures (branding.nix)</li></ul><p><a href="https://github.com/SannyGrooves/Nix-DAW-OS/tree/main/nixdaw/modules">nixdaw/modules/</a></p></div></details>
       <details><summary><b>Windows programs</b><span>Wine 11, WineASIO and yabridge</span></summary><div><ul><li>Wine 11, started through nixdaw-wine; .exe files run directly</li><li>WineASIO into PipeWire JACK</li><li>yabridge with its own Wine folder, ~/.wine-vst</li><li>Install Windows plug-ins, as a window and as nixdaw-plugins</li><li>Installs that run at the first start</li></ul><p><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/nixdaw/modules/windows.nix">nixdaw/modules/windows.nix</a></p></div></details>
-      <details open><summary><b>Audio</b><span>PipeWire or JACK 2, 48 kHz, 128 frames</span></summary><div><ul><li>PipeWire for ALSA, PulseAudio and JACK programs, or a JACK 2 server</li><li>48000 Hz, 128 frames (allowed: 32 to 2048)</li><li>Carla, qpwgraph, a2jmidid, FFADO and FFmpeg</li><li>DAWs and plug-ins named in profile.json</li><li>Search paths for CLAP, LADSPA, LV2, VST and VST3</li></ul><p><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/nixdaw/modules/audio.nix">nixdaw/modules/audio.nix</a></p></div></details>
+      <details open><summary><b>Audio</b><span>PipeWire or JACK 2, 48 kHz, 128 frames</span></summary><div><ul><li>PipeWire for ALSA, PulseAudio and JACK programs, or a JACK 2 server</li><li>48000 Hz, 128 frames (allowed: 32 to 2048)</li><li>Carla, qpwgraph, a2jmidid, FFADO and FFmpeg</li><li>DAWs and plug-ins named in profile.json</li><li>Your own VST folders (plugin-folders.nix)</li><li>Search paths for CLAP, LADSPA, LV2, VST and VST3</li></ul><p><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/nixdaw/modules/audio.nix">nixdaw/modules/audio.nix</a></p></div></details>
       <details><summary><b>System services</b><span>network, DAW mode, realtime limits</span></summary><div><ul><li>NetworkManager, host name, time and keyboard (base.nix)</li><li>nixdaw-dawmode.service (performance.nix)</li><li>rtkit and realtime limits for the group audio (audio.nix)</li><li>Kept journal, watchdog and oomd (impossible.nix)</li><li>Installed system only: Nix cleanup, scrub, smartd and zram</li></ul><p><a href="https://github.com/SannyGrooves/Nix-DAW-OS/tree/main/nixdaw/modules">nixdaw/modules/</a></p></div></details>
-      <details><summary><b>Kernel</b><span>NixOS kernel, tuned at boot and while running</span></summary><div><ul><li>default, latest, or realtime (compiled on your computer)</li><li>Modules ntsync and nixdaw (/proc/nixdaw, an example)</li><li>Boot parameters (performance.nix)</li><li>Memory settings: swappiness and compaction</li></ul><p><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/nixdaw/modules/kernel.nix">nixdaw/modules/kernel.nix</a></p></div></details>
-      <details><summary><b>Boot</b><span>UEFI and BIOS</span></summary><div><ul><li>Live ISO: GRUB on UEFI, isolinux on BIOS</li><li>Installed, UEFI: systemd-boot with boot counting</li><li>Installed, BIOS: GRUB</li></ul><p><a href="https://github.com/SannyGrooves/Nix-DAW-OS/tree/main/nixdaw/hosts">nixdaw/hosts/</a></p></div></details>
+      <details><summary><b>Kernel</b><span>NixOS kernel, tuned at boot and while running</span></summary><div><ul><li>default, latest, zen, or realtime (compiled on your computer)</li><li>Modules ntsync and nixdaw (/proc/nixdaw, an example)</li><li>Boot parameters (performance.nix)</li><li>Memory settings: swappiness and compaction</li></ul><p><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/nixdaw/modules/kernel.nix">nixdaw/modules/kernel.nix</a></p></div></details>
+      <details><summary><b>Boot</b><span>UEFI and BIOS</span></summary><div><ul><li>Live ISO: GRUB on UEFI, isolinux on BIOS</li><li>Installed, UEFI: systemd-boot with boot counting, or Limine</li><li>Installed, BIOS: GRUB</li></ul><p><a href="https://github.com/SannyGrooves/Nix-DAW-OS/tree/main/nixdaw/hosts">nixdaw/hosts/</a></p></div></details>
       <details><summary><b>Hardware support</b><span>firmware, graphics, Bluetooth</span></summary><div><ul><li>Redistributable firmware, Intel and AMD microcode</li><li>Graphics with 32-bit libraries</li><li>Bluetooth, also Bluetooth MIDI</li><li>Firmware updates through fwupd</li></ul><p><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/nixdaw/modules/hardware.nix">nixdaw/modules/hardware.nix</a></p></div></details>
     </div>
     <p class="base">Below them all: your PC and audio interface.</p>
@@ -424,31 +500,31 @@
     </ul>
 
     <h3>From your settings to a tested ISO</h3>
-    <ol class="steps"><li><strong>Preflight.</strong> Nix is there, the disk has room, the folder can be written.</li><li><strong>Save.</strong> Your files are added to git, so the flake can see them.</li><li><strong>Check.</strong> Nix evaluates the whole configuration.</li><li><strong>Store plug-ins.</strong> Installers go into the Nix store by checksum.</li><li><strong>Build.</strong> Packages are fetched, then packed into the ISO.</li><li><strong>Boot test.</strong> The ISO starts in a virtual machine. A failure stops the export unless you override it.</li><li><strong>Publish.</strong> The image is copied and its checksum read again.</li><li><strong>Record.</strong> Checksum, settings and test result are kept.</li></ol>
+    <ol class="steps"><li><strong>Preflight.</strong> Nix is there, the disk has room, the folder can be written.</li><li><strong>Save.</strong> Your files are added to git, so the flake can see them.</li><li><strong>Check.</strong> Clashing choices are sorted out, then Nix evaluates the whole configuration.</li><li><strong>Store plug-ins.</strong> Installers go into the Nix store by checksum.</li><li><strong>Build.</strong> Packages are fetched, then packed into the ISO.</li><li><strong>Boot test.</strong> The ISO starts in a virtual machine. A failure stops the export unless you override it.</li><li><strong>Publish.</strong> The image is copied and its checksum read again.</li><li><strong>Record.</strong> Checksum, settings and test result are kept.</li></ol>
 
     <h3>Start, install and go back</h3>
     <div class="facts">
       <div><h4>From the stick</h4><p>GRUB or isolinux, your splash picture, then the desktop with the user nixos. The stick carries its own source.</p></div>
-      <div><h4>Install</h4><p><code>sudo daw-os-install</code> asks for disk, user, password, time zone and keyboard. You type the disk's name to confirm. It erases a whole disk of at least 32 GiB, needs internet and does not encrypt.</p></div>
-      <div><h4>A failed update</h4><p>On UEFI a new version gets three starts, then the earlier one returns. Ten versions are kept. On BIOS you choose the earlier one yourself.</p></div>
+      <div><h4>Install</h4><p><code>sudo daw-os-install</code> asks for disk, user, password, time zone and keyboard. You type the disk's name to confirm. It uses a whole disk of at least 32 GiB, or its free space, and can encrypt it. It needs internet.</p></div>
+      <div><h4>A failed update</h4><p>On UEFI, with the standard start menu, a new version gets three starts, then the earlier one returns. Ten versions are kept. On BIOS you choose the earlier one yourself.</p></div>
     </div>
 
     <h3>Kernel and tuning</h3>
-    <p>Choose <strong>default</strong> (NixOS kernel 6.18 LTS), <strong>latest</strong> (7.3, without ZFS) or <strong>realtime</strong> (PREEMPT_RT, compiled on your computer and not yet tested).</p>
+    <p>Choose <strong>default</strong> (NixOS kernel 6.18 LTS), <strong>latest</strong> (7.3, without ZFS), <strong>zen</strong> (ready-made, also meant for sound) or <strong>realtime</strong> (PREEMPT_RT, compiled on your computer and not yet tested).</p>
     <details class="tree"><summary>Every tuning setting and when it applies</summary>
       <table class="plain"><tbody><tr><th scope="row">threadirqs, rcu_nocbs=all</th><td>always</td></tr><tr><th scope="row">preempt=full</th><td>every kernel except realtime</td></tr><tr><th scope="row">intel_idle.max_cstate=1, processor.max_cstate=1</th><td>power set to maximum, the default</td></tr><tr><th scope="row">usbcore.autosuspend=-1, pcie_aspm.policy=performance</th><td>maximum</td></tr><tr><th scope="row">workqueue.power_efficient=0, nmi_watchdog=0, skew_tick=1</th><td>maximum</td></tr><tr><th scope="row">Sound chip power saving off</th><td>maximum</td></tr><tr><th scope="row">performance processor governor at boot</th><td>maximum, or DAW mode switched off</td></tr><tr><th scope="row">power-profiles-daemon off</th><td>maximum</td></tr><tr><th scope="row">nohz_full=all</th><td>tickless on (off by default)</td></tr><tr><th scope="row">idle=poll</th><td>idle polling on (off by default)</td></tr><tr><th scope="row">vm.swappiness=10, vm.compaction_proactiveness=0</th><td>always</td></tr><tr><th scope="row">drm.panic_screen=qr_code, panic=30</th><td>always</td></tr><tr><th scope="row">Realtime priority up to 95, unlimited locked memory, nice -19</th><td>members of the group audio</td></tr></tbody></table>
     </details>
 
     <h3>Inside the builder</h3>
     <ol class="chain"><li>Page in your browser<small>one file, nothing from outside</small></li><li>Local server<small>127.0.0.1:8642, random token</small></li><li>Workers<small>build, packages, history, share, icons</small></li><li>Nix<small>makes the ISO</small></li></ol>
-    <p>The builder edits <code>profile.json</code> and never your <code>.nix</code> files. A package update is built and tested on a copy before you keep it.</p>
+    <p>The builder edits <code>profile.json</code>. The only <code>.nix</code> file it writes is the one with your own NixOS settings. A package update is built and tested on a copy before you keep it.</p>
 
     <h3>The latency checker</h3>
     <ol class="chain"><li>Measure<small>interrupts, DPCs, wake-up times, dropouts</small></li><li>Judge<small>longest delay against one buffer</small></li><li>Report<small>a page with advice</small></li><li>Tray<small>rates and last result</small></li></ol>
     <p>A DPC here means a Linux softirq, so the figures cannot be compared with Windows tools.</p>
 
     <h3>Every tree in full</h3>
-    <p>As the architecture document has them, for commit 36b99ba of 23 December 2026.</p>
+    <p>As the architecture document has them, for commit 36b99ba of 23 December 2026. GNOME, XFCE, Smooth and the later choices are not in these trees.</p>
     <details class="tree"><summary>System schematic tree</summary><pre>DAW-OS (x86_64-linux, NixOS 26.11)
 │
 ├─ 1 Hardware support                               modules/hardware.nix
@@ -735,17 +811,26 @@ OTHER CHANGES
 
   <section id="tested">
     <h2>What is tested, and what is not</h2>
+    <p>Every test was in a virtual machine or an emulator. The numbers come from different days in December 2026, so not every test was repeated with the newest builder.</p>
     <table>
       <tbody>
-        <tr><th scope="row">The ISO starts to the desktop, with sound, Wine, ASIO, DAW mode and the Latency Checker, in a virtual machine</th><td class="yes">67 of 67 checks passed</td></tr>
-        <tr><th scope="row">An ISO with its own colours, font, taskbar and glass icons, in an emulator</th><td class="yes">24 of 24 checks passed</td></tr>
-        <tr><th scope="row">Export through the builder, with its start test</th><td class="yes">23 of 23 checks passed</td></tr>
+        <tr><th scope="row">Full start test on KDE Plasma: sound, Wine, ASIO, DAW mode, Latency Checker and RustyFiles</th><td class="yes">80 of 80 checks passed</td></tr>
+        <tr><th scope="row">The same test on GNOME, with MacOS WhiteSur and with MacOS Tahoe</th><td class="yes">79 of 79, 82 of 82 and 82 of 82 passed</td></tr>
+        <tr><th scope="row">Start test on XFCE, in an emulator</th><td class="yes">Passed</td></tr>
+        <tr><th scope="row">Export through the builder, with its quick start test</th><td class="yes">23 of 23 checks passed</td></tr>
         <tr><th scope="row">The ISO on a BIOS computer, emulated</th><td class="yes">23 of 23 checks passed</td></tr>
-        <tr><th scope="row">Two test installers and six Windows parts, such as Visual C++, install by themselves at the first sign-in, and only once</th><td class="yes">35 of 35 checks passed</td></tr>
-        <tr><th scope="row">Installing on a virtual disk, and going back after a failed update (UEFI)</th><td class="yes">Passed</td></tr>
-        <tr><th scope="row">Real plug-in installers: Surge XT and ChowMatrix</th><td class="yes">Installed, not played in a music program</td></tr>
+        <tr><th scope="row">Windows programs that install by themselves at the first sign-in</th><td class="yes">35 of 35 checks passed on KDE Plasma. On GNOME all were installed, but a part of Wine crashed in three of four runs</td></tr>
+        <tr><th scope="row">Installing on a virtual disk in seven ways, such as encrypted, with Secure Boot and next to partitions like those of Windows</th><td class="yes">All passed</td></tr>
+        <tr><th scope="row">An update that cannot start (UEFI)</th><td class="yes">The old version was back after three attempts</td></tr>
+        <tr><th scope="row">Ready-made disks for USB, Hyper-V and VirtualBox</th><td class="yes">Started in an emulator, not in Hyper-V or VirtualBox itself</td></tr>
+        <tr><th scope="row">Wine for Ableton Live and for Cubase</th><td class="yes">Compiled, and played sound with a small ASIO test program</td></tr>
+        <tr><th scope="row">Plug-ins from an uploaded folder, with Surge XT for Linux and Windows</th><td class="yes">Recognised by the plug-in host Carla, not played</td></tr>
+        <tr><th scope="row">Signing in to Smooth, in a virtual machine</th><td class="yes">Worked, with an earlier form of its settings</td></tr>
+        <tr><th scope="row">A complete ISO with Smooth, with an uploaded VST folder, or after the builder switched off a clash</th><td class="no">Not tested</td></tr>
         <tr><th scope="row">Real PCs, audio interfaces and measured round-trip latency</th><td class="no">Not tested</td></tr>
         <tr><th scope="row">FL Studio, Ableton Live, Cubase, REAPER themselves</th><td class="no">Not tested</td></tr>
+        <tr><th scope="row">Installing next to a real Windows 11</th><td class="no">Not tested</td></tr>
+        <tr><th scope="row">The realtime kernel and NVIDIA's own driver on a real card</th><td class="no">Not tested</td></tr>
         <tr><th scope="row">A complete installation of the builder on Windows 11</th><td class="no">Not tested</td></tr>
       </tbody>
     </table>
@@ -755,18 +840,17 @@ OTHER CHANGES
     <h2>Make your ISO</h2>
     <p>You need a 64-bit Intel or AMD PC, 30 GB of free disk space and 8 GB of memory. The first build downloads about 5 GB.</p>
     <div class="facts">
-      <div><h3>Windows 11</h3><p><a href="https://github.com/SannyGrooves/Nix-DAW-OS/archive/refs/heads/main.zip">Download the project</a>, extract it, and double-click <strong>Install.cmd</strong> in <code>nixdaw\installer\windows</code>. Then start ISO DAW Builder from the Start menu.</p></div>
-      <div><h3>Linux</h3><p>Run the three lines below. The builder opens in your browser.</p></div>
+      <div><h3>Windows 11</h3><p><a href="https://github.com/SannyGrooves/Nix-DAW-OS/raw/main/iso-daw-builder/iso-daw-builder.zip">Download the builder</a> (3 MB), extract all of it, and double-click <strong>Install ISO DAW Builder.cmd</strong>. Then start ISO DAW Builder from the Start menu.</p></div>
+      <div><h3>Linux, or Ubuntu in Windows</h3><p>Run the two lines below. You need Git, curl, Python 3.10 and xz. The builder opens in your browser.</p></div>
     </div>
-<pre>git clone https://github.com/SannyGrooves/Nix-DAW-OS
-Nix-DAW-OS/nixdaw/installer/linux/install.sh
+<pre>curl -fsSL https://raw.githubusercontent.com/SannyGrooves/Nix-DAW-OS/main/nixdaw/installer/linux/get.sh | bash
 ~/.local/bin/iso-daw-builder --open</pre>
     <p>Then write the ISO to a USB stick and turn Secure Boot off. The <a href="https://github.com/SannyGrooves/Nix-DAW-OS#readme">README</a> explains each step. DAW-OS runs from the stick and leaves your disks alone until you install it.</p>
   </section>
 
   <footer>
-    <p>DAW-OS is not affiliated with or endorsed by Microsoft, Image-Line, Ableton, Steinberg, Cockos or the NixOS Foundation. Product names belong to their owners. No commercial DAW and no Microsoft artwork or fonts are included.</p>
-    <p>Desktop screenshots come from DAW-OS running in an emulator. Colour schemes are from tinted-theming (MIT), except the two by DAW-OS. Page set in Archivo, under the SIL Open Font License.</p>
+    <p>DAW-OS is not affiliated with or endorsed by Microsoft, Apple, NVIDIA, Image-Line, Ableton, Steinberg, Cockos or the NixOS Foundation. Product names belong to their owners. No commercial DAW and no Microsoft artwork or fonts are included.</p>
+    <p>Desktop screenshots come from DAW-OS running in an emulator. Colour schemes are from tinted-theming (MIT), except the two by DAW-OS. The macOS themes are WhiteSur and MacTahoe by vinceliuice. RustyFiles is a changed copy of the program by Özer Güzel (MIT). Page set in Archivo, under the SIL Open Font License.</p>
   </footer>
 </main>
 
@@ -811,6 +895,9 @@ Nix-DAW-OS/nixdaw/installer/linux/install.sh
 
   for (const input of document.querySelectorAll("input[name=family]"))
     input.onchange = () => { for (const grid of document.querySelectorAll("[data-family]")) grid.hidden = grid.dataset.family !== input.value; };
+
+  for (const input of document.querySelectorAll("input[name=desktop]"))
+    input.onchange = () => { for (const figure of document.querySelectorAll("[data-desktop]")) figure.hidden = figure.dataset.desktop !== input.value; };
 
   const zoom = document.getElementById("zoom");
   for (const button of document.querySelectorAll(".shot"))

@@ -27,8 +27,8 @@
     color-scheme: dark;
   }
   * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; background: var(--night); }
-  body { margin: 0; color: var(--white); background: var(--night); font: 400 17px/1.6 "Archivo", "Segoe UI", system-ui, sans-serif; overflow-x: hidden; }
+  html { scroll-behavior: smooth; scroll-padding-top: 40px; background: var(--night); -webkit-text-size-adjust: 100%; }
+  body { margin: 0; color: var(--white); background: var(--night); font: 400 17px/1.6 "Archivo", "Segoe UI", system-ui, sans-serif; overflow-x: clip; }
   img, svg { display: block; max-width: 100%; }
   img { height: auto; }
   a { color: var(--white); text-underline-offset: 3px; text-decoration-color: var(--red); }
@@ -41,21 +41,52 @@
   p { margin: 0 0 14px; max-width: 62ch; color: var(--quiet); }
   p strong, li strong { color: var(--white); font-weight: 650; }
 
-  nav { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 22px 0; position: relative; z-index: 2; }
-  nav .brand { margin-right: auto; }
-  nav .brand svg { height: 34px; width: auto; }
-  nav a { font-size: 15px; color: var(--quiet); text-decoration: none; }
-  nav a:hover { color: var(--white); text-decoration: underline; text-decoration-color: var(--red); }
+  .skip { position: absolute; left: -999px; z-index: 20; padding: 10px 16px; background: var(--white); color: #0a1536; }
+  .skip:focus { left: 8px; top: 8px; }
+  .bar { position: sticky; top: 0; z-index: 10; background: rgb(6 13 38 / .72); backdrop-filter: blur(18px) saturate(1.5); border-bottom: 1px solid rgb(120 146 220 / .16); }
+  nav { display: flex; align-items: center; gap: 22px; height: 64px; }
+  .brand svg { height: 32px; width: auto; }
+  .links { display: flex; gap: 22px; margin-left: auto; }
+  .links a { font-size: 15px; white-space: nowrap; color: var(--quiet); text-decoration: none; transition: color .15s; }
+  .links a:hover, .links a[aria-current] { color: var(--white); }
+  .links a[aria-current] { box-shadow: 0 2px 0 var(--red); }
+  .links .more { display: none; }
+  .github { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; font-size: 15px; font-weight: 600; text-decoration: none; border: 1px solid #3a4f8f; border-radius: 8px; transition: background .15s, color .15s; }
+  .github svg { flex: none; }
+  .github:hover { background: var(--white); color: #0a1536; }
+  .menu { display: none; width: 44px; height: 44px; padding: 0 11px; margin-right: -11px; background: none; border: 0; cursor: pointer; }
+  .menu i { display: block; height: 2px; margin: 6px 0; background: var(--white); border-radius: 1px; transition: transform .2s; }
+  .menu[aria-expanded=true] i:first-child { transform: translateY(4px) rotate(45deg); }
+  .menu[aria-expanded=true] i:last-child { transform: translateY(-4px) rotate(-45deg); }
+  /* A playhead that runs along the bar while the page plays. */
+  @supports (animation-timeline: scroll()) {
+    .bar::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--red); transform-origin: left; animation: play linear both; animation-timeline: scroll(root); }
+    @keyframes play { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  }
+  @media (max-width: 1020px) {
+    .github { margin-left: auto; }
+    .menu { display: block; }
+    .links { display: none; position: absolute; left: 0; right: 0; top: 100%; margin: 0; padding: 8px 24px 20px; grid-template-columns: 1fr 1fr; gap: 0 24px; max-height: calc(100dvh - 64px); overflow-y: auto; background: #070f2b; border-bottom: 1px solid var(--line); box-shadow: 0 30px 60px #000a; }
+    .links.open { display: grid; }
+    .links a, .links .more { display: flex; align-items: center; min-height: 48px; font-size: 16px; color: var(--white); border-bottom: 1px solid #1c2a57; }
+    .links a[aria-current] { box-shadow: none; }
+  }
 
   /* The hero is the DAW OS wallpaper: sound to the left of the playhead, silence to the right. */
   @media (max-width: 760px) { nav { gap: 4px 14px; padding: 16px 0; } nav .brand { width: 100%; margin-bottom: 4px; } nav a { font-size: 14px; } }
-  .hero { position: relative; background: radial-gradient(1100px 620px at 66% 32%, #17306f 0, #0b1a45 45%, transparent 75%); }
+  .hero { position: relative; margin-top: -65px; padding-top: 65px; background: radial-gradient(1100px 620px at 66% 32%, #17306f 0, #0b1a45 45%, transparent 75%); }
   #dots { position: absolute; inset: 0; width: 100%; height: 100%; }
   .hero .text { position: relative; margin-left: 42%; padding: 74px 0 60px 44px; border-left: 2px solid var(--red); }
   .hero .text::before { content: ""; position: absolute; left: -13px; top: 0; border: 12px solid transparent; border-top: 16px solid var(--red); border-bottom: 0; }
   .lead { font-size: 20px; margin: 22px 0 28px; max-width: 46ch; color: #c9d3ec; }
   .button { display: inline-block; background: var(--red); color: #1a0402; font-weight: 700; text-decoration: none; padding: 13px 22px; border-radius: 8px; }
+  .button { transition: background .15s, border-color .15s; }
   .button:hover { background: #ff6a5f; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; }
+  .button.second { display: inline-flex; align-items: center; gap: 9px; color: var(--white); background: rgb(10 21 54 / .6); box-shadow: inset 0 0 0 1px #4a61a8; }
+  .button.second:hover { background: var(--panel); }
+  .where { display: flex; flex-wrap: wrap; gap: 6px 26px; font-size: 16px; }
+  .where a { padding: 8px 0; }
   .status { display: block; margin-top: 16px; font-size: 15px; color: var(--no); }
   .screen { position: relative; border: 1px solid #33477f; border-radius: 12px; overflow: hidden; background: #000; box-shadow: 0 40px 90px -40px #000; }
   @media (max-width: 760px) { .hero .text { margin-left: 8px; padding: 44px 0 44px 24px; } #dots { opacity: .28; } }
@@ -71,7 +102,7 @@
   li::marker { color: var(--red); font-weight: 700; }
 
   .choice { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; margin: 12px 0 22px; }
-  .choice label { cursor: pointer; padding: 10px 20px; color: var(--quiet); }
+  .choice label { position: relative; cursor: pointer; padding: 10px 20px; color: var(--quiet); }
   .choice input { position: absolute; opacity: 0; }
   .choice label:has(:checked) { background: var(--white); color: #0a1536; font-weight: 650; }
   .choice label:has(:focus-visible) { outline: 3px solid var(--red); outline-offset: -3px; }
@@ -158,9 +189,16 @@
   .stack details[open] summary::after { content: "\2212"; }
   .stack summary b { font-weight: 650; }
   .stack summary span { font-size: 15px; color: var(--quiet); }
-  .stack details > div { padding: 0 16px 14px; font-size: 15px; }
+  .stack details > div, .stack details > .log { padding: 0 16px 14px; font-size: 15px; }
   .stack details > div p { margin: 10px 0 0; }
   @media (max-width: 760px) { .stack { padding-left: 12px; } .stack summary { grid-template-columns: minmax(0, 1fr) 16px; } .stack summary span { grid-column: 1; } }
+  .updates { margin-top: 26px; }
+  .stack .log { list-style: none; margin: 0; }
+  .log li { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 2px 18px; margin: 0; padding: 9px 0; border-top: 1px solid #1c2a57; }
+  .log b { font-weight: 650; color: var(--white); font-variant-numeric: tabular-nums; }
+  .log .checked b { color: var(--yes); }
+  .log .sha { margin-left: 6px; font: 13px "Cascadia Code", Consolas, ui-monospace, monospace; color: var(--quiet); }
+  @media (max-width: 520px) { .log li { grid-template-columns: minmax(0, 1fr); } }
   .base { margin: 10px 0 0 22px; font-size: 15px; }
 
   .chain { display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px 32px; list-style: none; padding: 0; margin: 0 0 14px; }
@@ -187,38 +225,81 @@
   pre { background: #02040d; border: 1px solid var(--line); padding: 20px 22px; border-radius: 10px; overflow-x: auto; font: 14px/1.7 "Cascadia Code", Consolas, ui-monospace, monospace; }
   footer { margin-top: 110px; border-top: 1px solid var(--line); padding: 28px 0 56px; font-size: 14px; }
   footer p { max-width: 95ch; }
-  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+  [data-desktop], .walls { animation: appear .3s; }
+  @keyframes appear { from { opacity: 0; } }
+  @media (max-width: 760px) {
+    body { font-size: 16px; }
+    .wrap { padding: 0 18px; }
+    section { padding-top: 76px; }
+    .lead { font-size: 18px; }
+    .actions .button { flex: 1 1 100%; justify-content: center; text-align: center; }
+    .split.later { margin-top: 48px; }
+    .meter { padding: 20px; }
+    .meter select, .choice label { min-height: 46px; }
+    /* Rows of choices and pictures slide sideways, up to the edge of the screen. */
+    .choice.wrapping, .shots, .sheets { margin-left: -18px; margin-right: -18px; padding: 0 18px 6px; overflow-x: auto; scrollbar-width: none; scroll-padding: 0 18px; }
+    .choice.wrapping { display: flex; flex-wrap: nowrap; gap: 8px; border: 0; border-radius: 0; }
+    .choice.wrapping label { flex: none; display: flex; align-items: center; padding: 0 16px; border: 1px solid var(--line); border-radius: 9px; }
+    .shots, .sheets { display: flex; gap: 14px; scroll-snap-type: x mandatory; }
+    .shots figure, .sheets figure { flex: 0 0 86%; scroll-snap-align: start; }
+    .schemes { grid-template-columns: 1fr 1fr; }
+    .logos { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; padding: 18px; }
+    .logos img { width: 100%; height: auto; }
+    #tested tr, table.plain tr { display: block; padding: 12px 0; border-bottom: 1px solid #1c2a57; }
+    #tested th, #tested td, table.plain th, table.plain td { display: block; width: auto; padding: 0; border: 0; }
+    #tested td { margin-top: 3px; font-size: 15px; }
+    .steps { grid-template-columns: minmax(0, 1fr); }
+    #start pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .stack summary { min-height: 48px; }
+    .stack .sha { display: inline-block; padding: 4px 0; }
+    /* Full size on a phone: as high as the screen allows, and slide sideways. */
+    dialog { width: 100vw; max-width: 100vw; border-radius: 0; }
+    dialog .pan { overflow-x: auto; }
+    dialog .pan img { height: min(62dvh, 560px); width: auto; max-width: none; max-height: none; margin: 0; }
+    dialog button { min-height: 44px; }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body>
 
-<div class="hero" id="top">
-  <canvas id="dots" aria-hidden="true"></canvas>
-  <div class="wrap">
-    <nav aria-label="Main">
-      <a class="brand" href="#top" aria-label="DAW OS"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1851.8 512" aria-hidden="true"><rect x="343" y="56" width="34" height="408" rx="17" fill="#F2463C"/><path d="M298 56 L422 56 L360 140 Z" fill="#F2463C" stroke="#F2463C" stroke-width="16" stroke-linejoin="round"/><circle cx="288" cy="170" r="16.6" fill="#F4F6FB"/><circle cx="230" cy="170" r="12.9" fill="#F4F6FB"/><circle cx="172" cy="170" r="10" fill="#F4F6FB"/><circle cx="114" cy="170" r="7.8" fill="#F4F6FB"/><circle cx="259" cy="226" r="18.1" fill="#F4F6FB"/><circle cx="201" cy="226" r="14.1" fill="#F4F6FB"/><circle cx="143" cy="226" r="11" fill="#F4F6FB"/><circle cx="85" cy="226" r="8.5" fill="#F4F6FB"/><circle cx="288" cy="282" r="22.7" fill="#F4F6FB"/><circle cx="230" cy="282" r="17.6" fill="#F4F6FB"/><circle cx="172" cy="282" r="13.7" fill="#F4F6FB"/><circle cx="114" cy="282" r="10.6" fill="#F4F6FB"/><circle cx="56" cy="282" r="8.3" fill="#F4F6FB"/><circle cx="259" cy="338" r="19.6" fill="#F4F6FB"/><circle cx="201" cy="338" r="15.2" fill="#F4F6FB"/><circle cx="143" cy="338" r="11.8" fill="#F4F6FB"/><circle cx="85" cy="338" r="9.2" fill="#F4F6FB"/><circle cx="27" cy="338" r="7.1" fill="#F4F6FB"/><circle cx="288" cy="394" r="19.3" fill="#F4F6FB"/><circle cx="230" cy="394" r="15" fill="#F4F6FB"/><circle cx="172" cy="394" r="11.7" fill="#F4F6FB"/><circle cx="114" cy="394" r="9.1" fill="#F4F6FB"/><circle cx="56" cy="394" r="7" fill="#F4F6FB"/><circle cx="259" cy="450" r="13.2" fill="#F4F6FB"/><circle cx="201" cy="450" r="10.2" fill="#F4F6FB"/><circle cx="143" cy="450" r="7.9" fill="#F4F6FB"/><path d="M600 182 L644.4 182 A74 74 0 0 1 644.4 330 L600 330 Z M810.2 330 L878.2 182 L946.3 330 M830.6 285.6 L925.9 285.6 M1038.1 182 L1085.4 330 L1132.8 182 L1180.2 330 L1227.5 182 M1449.5 256 a74 74 0 1 0 148 0 a74 74 0 1 0 -148 0 Z M1790.5 207.2 C1776.7 186.4 1761.7 182 1742.6 182 C1710.6 182 1692.5 196.8 1692.5 220.5 C1692.5 244.2 1712.7 250.1 1742.6 256 C1774.5 262.7 1794.8 270.8 1794.8 293 C1794.8 315.2 1772.4 330 1742.6 330 C1721.2 330 1704.2 324.1 1691.4 304.8" fill="none" stroke="#F4F6FB" stroke-width="16.3" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+<a class="skip" href="#main">Skip to the content</a>
+<div class="bar">
+  <nav class="wrap" aria-label="Main">
+    <a class="brand" href="#top" aria-label="DAW OS"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1851.8 512" aria-hidden="true"><rect x="343" y="56" width="34" height="408" rx="17" fill="#F2463C"/><path d="M298 56 L422 56 L360 140 Z" fill="#F2463C" stroke="#F2463C" stroke-width="16" stroke-linejoin="round"/><circle cx="288" cy="170" r="16.6" fill="#F4F6FB"/><circle cx="230" cy="170" r="12.9" fill="#F4F6FB"/><circle cx="172" cy="170" r="10" fill="#F4F6FB"/><circle cx="114" cy="170" r="7.8" fill="#F4F6FB"/><circle cx="259" cy="226" r="18.1" fill="#F4F6FB"/><circle cx="201" cy="226" r="14.1" fill="#F4F6FB"/><circle cx="143" cy="226" r="11" fill="#F4F6FB"/><circle cx="85" cy="226" r="8.5" fill="#F4F6FB"/><circle cx="288" cy="282" r="22.7" fill="#F4F6FB"/><circle cx="230" cy="282" r="17.6" fill="#F4F6FB"/><circle cx="172" cy="282" r="13.7" fill="#F4F6FB"/><circle cx="114" cy="282" r="10.6" fill="#F4F6FB"/><circle cx="56" cy="282" r="8.3" fill="#F4F6FB"/><circle cx="259" cy="338" r="19.6" fill="#F4F6FB"/><circle cx="201" cy="338" r="15.2" fill="#F4F6FB"/><circle cx="143" cy="338" r="11.8" fill="#F4F6FB"/><circle cx="85" cy="338" r="9.2" fill="#F4F6FB"/><circle cx="27" cy="338" r="7.1" fill="#F4F6FB"/><circle cx="288" cy="394" r="19.3" fill="#F4F6FB"/><circle cx="230" cy="394" r="15" fill="#F4F6FB"/><circle cx="172" cy="394" r="11.7" fill="#F4F6FB"/><circle cx="114" cy="394" r="9.1" fill="#F4F6FB"/><circle cx="56" cy="394" r="7" fill="#F4F6FB"/><circle cx="259" cy="450" r="13.2" fill="#F4F6FB"/><circle cx="201" cy="450" r="10.2" fill="#F4F6FB"/><circle cx="143" cy="450" r="7.9" fill="#F4F6FB"/><path d="M600 182 L644.4 182 A74 74 0 0 1 644.4 330 L600 330 Z M810.2 330 L878.2 182 L946.3 330 M830.6 285.6 L925.9 285.6 M1038.1 182 L1085.4 330 L1132.8 182 L1180.2 330 L1227.5 182 M1449.5 256 a74 74 0 1 0 148 0 a74 74 0 1 0 -148 0 Z M1790.5 207.2 C1776.7 186.4 1761.7 182 1742.6 182 C1710.6 182 1692.5 196.8 1692.5 220.5 C1692.5 244.2 1712.7 250.1 1742.6 256 C1774.5 262.7 1794.8 270.8 1794.8 293 C1794.8 315.2 1772.4 330 1742.6 330 C1721.2 330 1704.2 324.1 1691.4 304.8" fill="none" stroke="#F4F6FB" stroke-width="16.3" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+    <div class="links" id="links">
       <a href="#builder">Builder</a>
       <a href="#desktops">Desktops</a>
-      <a href="#theme">Theme</a>
-      <a href="#files">Files</a>
+      <a href="#icons" class=more>Icons</a>
+      <a href="#theme" class=more>Theme</a>
+      <a href="#files" class=more>Files</a>
       <a href="#audio">Audio</a>
       <a href="#windows">Windows programs</a>
       <a href="#install">Installing</a>
-      <a href="#architecture">Architecture</a>
+      <a href="#walls" class=more>Wallpapers</a>
+      <a href="#architecture" class=more>Architecture</a>
       <a href="#tested">What is tested</a>
-      <a href="https://github.com/SannyGrooves/Nix-DAW-OS">GitHub</a>
-    </nav>
+      <a href="#updates">Updates</a>
+    </div>
+    <a class="github" href="https://github.com/SannyGrooves/Nix-DAW-OS"><svg viewBox="0 0 16 16" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>GitHub</a>
+    <button class="menu" type="button" aria-expanded="false" aria-controls="links" aria-label="Menu"><i></i><i></i></button>
+  </nav>
+</div>
+
+<div class="hero" id="top">
+  <canvas id="dots" aria-hidden="true"></canvas>
+  <div class="wrap">
     <header class="text">
       <h1>Build your own studio system</h1>
       <p class="lead">DAW-OS is a Linux system for music production. Choose the desktop, sound settings, plug-ins and look on a page, and get a bootable ISO made to match.</p>
-      <a class="button" href="#start">Make your ISO</a>
+      <div class="actions"><a class="button" href="#start">Make your ISO</a><a class="button second" href="https://github.com/SannyGrooves/Nix-DAW-OS"><svg viewBox="0 0 16 16" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>View on GitHub</a></div>
       <span class="status">Early version. Tested in virtual machines, not yet on a real PC.</span>
     </header>
     <figure><div class="screen"><img src="img/desktop.jpg" width="1600" height="1000" alt="The DAW-OS desktop: Surge XT, the file manager with blue glass folders, and a taskbar in the middle"></div><figcaption>DAW-OS on KDE Plasma, with the glass icons and the synthesizer Surge XT. The wallpaper and logo were added in the builder.</figcaption></figure>
   </div>
 </div>
 
-<main class="wrap">
+<main class="wrap" id="main">
   <section id="builder">
     <div class="split">
       <div>
@@ -836,6 +917,82 @@ OTHER CHANGES
     </table>
   </section>
 
+  <section id="updates">
+    <h2>What changed, day by day</h2>
+    <p>From the <a href="https://github.com/SannyGrooves/Nix-DAW-OS/commits/main">commits</a> and the <a href="https://github.com/SannyGrooves/Nix-DAW-OS/actions">automatic checks</a> on GitHub, newest first. The numbers are versions of the builder. Each version links to its commit, and each test to its run. Last updated on 28 December 2026.</p>
+    <div class="stack updates">
+      <details open><summary><b>28 December</b><span>10 commits so far</span></summary>
+        <ul class="log">
+        <li><b>1.23.0</b><span>Upload a whole VST folder, for Linux and Windows plug-ins without an installer <a class="sha" href="https://github.com/SannyGrooves/Nix-DAW-OS/commit/b0f13a4" aria-label="Commit b0f13a4">b0f13a4</a></span></li>
+        <li><b>1.22.0</b><span>Settings that clash are switched off, with the reason and an Undo button <a class="sha" href="https://github.com/SannyGrooves/Nix-DAW-OS/commit/a92d0e9" aria-label="Commit a92d0e9">a92d0e9</a></span></li>
+        <li><b>1.21.0</b><span>Smooth, a second desktop on the sign-in screen <a class="sha" href="https://github.com/SannyGrooves/Nix-DAW-OS/commit/2619c8c" aria-label="Commit 2619c8c">2619c8c</a></span></li>
+        <li><b>1.20.0</b><span>The builder finds settings that do not go together before a build <a class="sha" href="https://github.com/SannyGrooves/Nix-DAW-OS/commit/4f91a18" aria-label="Commit 4f91a18">4f91a18</a></span></li>
+        </ul>
+      </details>
+      <details open><summary><b>27 December</b><span>38 commits · checks on main: 7 of 7 runs passed</span></summary>
+        <ul class="log">
+        <li><b>1.19.0</b><span>Reset to default settings and save <a class="sha" href="https://github.com/SannyGrooves/Nix-DAW-OS/commit/2013002" aria-label="Commit 2013002">2013002</a></span></li>
+        <li><b>1.18.1</b><span>The ready-made disk for VirtualBox starts <a class="sha" href="https://github.com/SannyGrooves/Nix-DAW-OS/commit/42883eb" aria-label="Commit 42883eb">42883eb</a></span></li>
+        <li class=checked><b>Tested</b><span><a href="https://github.com/SannyGrooves/Nix-DAW-OS/actions/runs/52171229901">The disks for a USB stick and VirtualBox start</a> in a virtual machine. The first try of VirtualBox had failed</span></li>
+        <li class=checked><b>Tested</b><span>The system installs in seven ways, the last one <a href="https://github.com/SannyGrooves/Nix-DAW-OS/actions/runs/52145848478">next to partitions like those of Windows</a>, after repairs</span></li>
+        <li><b>Licence</b><span>DAW-OS becomes free software: GPL 3 or later <a class="sha" href="https://github.com/SannyGrooves/Nix-DAW-OS/commit/e7c2c58" aria-label="Commit e7c2c58">e7c2c58</a></span></li>
+        <li><b>1.18.0</b><span>The builder in Dutch, and Wine for Ableton Live and for Cubase <a class="sha" href="https://github.com/SannyGrooves/Nix-DAW-OS/commit/672359e" aria-label="Commit 672359e">672359e</a></span></li>
+        <li><b>1.17.0</b><span>A stick that keeps your files, and ready-made disks for USB, Hyper-V and VirtualBox <a class="sha" href="https://github.com/SannyGrooves/Nix-DAW-OS/commit/cb1e96b" aria-label="Commit cb1e96b">cb1e96b</a></span></li>
+        <li><b>1.16.0</b><span>35 recipes for your own NixOS settings <a class="sha" href="https://github.com/SannyGrooves/Nix-DAW-OS/commit/5e00bb3" aria-label="Commit 5e00bb3">5e00bb3</a></span></li>
+        <li><b>1.15.0</b><span>Installing next to Windows <a class="sha" href="https://github.com/SannyGrooves/Nix-DAW-OS/commit/71aad2d" aria-label="Commit 71aad2d">71aad2d</a></span></li>
+        <li><b>1.14.0</b><span>Encrypted disks, earlier versions of files, Secure Boot and weekly updates in the installer <a class="sha" href="https://github.com/SannyGrooves/Nix-DAW-OS/commit/0e0f05e" aria-label="Commit 0e0f05e">0e0f05e</a></span></li>
+        <li><b>1.13.0</b><span>NVIDIA's own driver, Stream Deck, drawing tablets and network cards <a class="sha" href="https://github.com/SannyGrooves/Nix-DAW-OS/commit/fad281d" aria-label="Commit fad281d">fad281d</a></span></li>
+        <li><b>1.12.1</b><span>XFCE, a light desktop for older computers <a class="sha" href="https://github.com/SannyGrooves/Nix-DAW-OS/commit/fb73a46" aria-label="Commit fb73a46">fb73a46</a></span></li>
+        <li><b>1.12.0</b><span>Larger Windows programs, and more choices for desktop and languages <a class="sha" href="https://github.com/SannyGrooves/Nix-DAW-OS/commit/f5081ec" aria-label="Commit f5081ec">f5081ec</a></span></li>
+        </ul>
+      </details>
+      <details><summary><b>26 December</b><span>10 commits · checks on main: 3 of 3 runs passed</span></summary>
+        <ul class="log">
+        <li><b>1.11.0</b><span>Settings for your own sound card, and music software in six ready-made choices <a class="sha" href="https://github.com/SannyGrooves/Nix-DAW-OS/commit/597621d" aria-label="Commit 597621d">597621d</a></span></li>
+        <li><b>1.10.0</b><span>Several entries in the start menu of one ISO <a class="sha" href="https://github.com/SannyGrooves/Nix-DAW-OS/commit/56e2ea4" aria-label="Commit 56e2ea4">56e2ea4</a></span></li>
+        <li><b>1.9.0</b><span>Your own NixOS settings, and profiles <a class="sha" href="https://github.com/SannyGrooves/Nix-DAW-OS/commit/4294c38" aria-label="Commit 4294c38">4294c38</a></span></li>
+        <li><b>1.8.0</b><span>Quick settings, such as the Zen kernel, Flatpak and the size of the ISO <a class="sha" href="https://github.com/SannyGrooves/Nix-DAW-OS/commit/edc875e" aria-label="Commit edc875e">edc875e</a></span></li>
+        </ul>
+      </details>
+      <details><summary><b>25 December</b><span>13 commits · checks on main: 8 of 10 runs passed, 2 replaced by a newer run</span></summary>
+        <ul class="log">
+        <li class=checked><b>Tested</b><span><a href="https://github.com/SannyGrooves/Nix-DAW-OS/actions/runs/51789193492">GNOME with TwinDesk and both macOS themes start</a> in a virtual machine</span></li>
+        <li><b>1.7.0</b><span>TwinDesk: one mouse and keyboard for all your computers <a class="sha" href="https://github.com/SannyGrooves/Nix-DAW-OS/commit/00a527f" aria-label="Commit 00a527f">00a527f</a></span></li>
+        <li><b>1.6.6</b><span>A copy of your settings is kept outside the builder <a class="sha" href="https://github.com/SannyGrooves/Nix-DAW-OS/commit/8e25c20" aria-label="Commit 8e25c20">8e25c20</a></span></li>
+        <li><b>1.6.5</b><span>A page to choose the file manager <a class="sha" href="https://github.com/SannyGrooves/Nix-DAW-OS/commit/f68c8b8" aria-label="Commit f68c8b8">f68c8b8</a></span></li>
+        <li><b>1.6.4</b><span>A maintenance menu: repair, update and clean up <a class="sha" href="https://github.com/SannyGrooves/Nix-DAW-OS/commit/2fe4cf4" aria-label="Commit 2fe4cf4">2fe4cf4</a></span></li>
+        </ul>
+      </details>
+      <details><summary><b>24 December</b><span>14 commits · checks on main: 7 of 7 runs passed</span></summary>
+        <ul class="log">
+        <li class=checked><b>Tested</b><span><a href="https://github.com/SannyGrooves/Nix-DAW-OS/actions/runs/51485095470">GNOME, MacOS WhiteSur and MacOS Tahoe start</a>. In the same run Windows programs installed, but a part of Wine crashed</span></li>
+        <li><b>RustyFiles</b><span>Video in the preview, FTP, an index of your drives, and the colours of your theme <a class="sha" href="https://github.com/SannyGrooves/Nix-DAW-OS/commit/ae66129" aria-label="Commit ae66129">ae66129</a></span></li>
+        <li><b>1.6.0</b><span>GNOME, and the two macOS themes <a class="sha" href="https://github.com/SannyGrooves/Nix-DAW-OS/commit/2426c85" aria-label="Commit 2426c85">2426c85</a></span></li>
+        <li><b>1.5.1</b><span>A half-finished installation of the builder is recovered <a class="sha" href="https://github.com/SannyGrooves/Nix-DAW-OS/commit/72597a4" aria-label="Commit 72597a4">72597a4</a></span></li>
+        </ul>
+      </details>
+      <details><summary><b>23 December</b><span>27 commits · checks on main: 22 of 22 runs passed</span></summary>
+        <ul class="log">
+        <li><b>1.5.0</b><span>An installation guide, and one command to check, update and remove the builder <a class="sha" href="https://github.com/SannyGrooves/Nix-DAW-OS/commit/8e9cae6" aria-label="Commit 8e9cae6">8e9cae6</a></span></li>
+        <li><b>1.4.0</b><span>A glass effect for the taskbar and menus <a class="sha" href="https://github.com/SannyGrooves/Nix-DAW-OS/commit/e83967f" aria-label="Commit e83967f">e83967f</a></span></li>
+        <li><b>RustyFiles</b><span>RustyFiles becomes the standard file manager <a class="sha" href="https://github.com/SannyGrooves/Nix-DAW-OS/commit/5f35029" aria-label="Commit 5f35029">5f35029</a></span></li>
+        <li class=checked><b>Tested</b><span><a href="https://github.com/SannyGrooves/Nix-DAW-OS/actions/runs/51218413583">The image starts, and Windows programs install by themselves</a> in a virtual machine</span></li>
+        <li><b>1.3.0</b><span>The icons and theme editor, with the glass icons <a class="sha" href="https://github.com/SannyGrooves/Nix-DAW-OS/commit/02f03fe" aria-label="Commit 02f03fe">02f03fe</a></span></li>
+        <li><b>1.2.0</b><span>Windows programs that install by themselves at the first sign-in <a class="sha" href="https://github.com/SannyGrooves/Nix-DAW-OS/commit/d348eec" aria-label="Commit d348eec">d348eec</a></span></li>
+        </ul>
+      </details>
+      <details><summary><b>22 December</b><span>15 commits · checks on main: 2 of 2 runs passed</span></summary>
+        <ul class="log">
+        <li><b>1.1.0</b><span>Many Windows plug-in installers at once <a class="sha" href="https://github.com/SannyGrooves/Nix-DAW-OS/commit/5e2d754" aria-label="Commit 5e2d754">5e2d754</a></span></li>
+        <li><b>Installer</b><span>DAW-OS can be put on a disk <a class="sha" href="https://github.com/SannyGrooves/Nix-DAW-OS/commit/162473e" aria-label="Commit 162473e">162473e</a></span></li>
+        <li><b>1.0.0</b><span>The complete builder, with an installer for Windows <a class="sha" href="https://github.com/SannyGrooves/Nix-DAW-OS/commit/ba20f5b" aria-label="Commit ba20f5b">ba20f5b</a></span></li>
+        <li><b>Latency</b><span>The Latency Checker, with its icon next to the clock <a class="sha" href="https://github.com/SannyGrooves/Nix-DAW-OS/commit/b727c8a" aria-label="Commit b727c8a">b727c8a</a></span></li>
+        <li><b>Start</b><span>The first version that works <a class="sha" href="https://github.com/SannyGrooves/Nix-DAW-OS/commit/41837f9" aria-label="Commit 41837f9">41837f9</a></span></li>
+        </ul>
+      </details>
+    </div>
+  </section>
+
   <section id="start">
     <h2>Make your ISO</h2>
     <p>You need a 64-bit Intel or AMD PC, 30 GB of free disk space and 8 GB of memory. The first build downloads about 5 GB.</p>
@@ -849,13 +1006,14 @@ OTHER CHANGES
   </section>
 
   <footer>
+    <p class="where"><a href="https://github.com/SannyGrooves/Nix-DAW-OS">Source code</a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/issues">Report a problem</a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/blob/main/CHANGELOG.md">Change list</a><a href="https://github.com/SannyGrooves/Nix-DAW-OS/actions">Automatic checks</a></p>
     <p>DAW-OS is not affiliated with or endorsed by Microsoft, Apple, NVIDIA, Image-Line, Ableton, Steinberg, Cockos or the NixOS Foundation. Product names belong to their owners. No commercial DAW and no Microsoft artwork or fonts are included.</p>
     <p>Desktop screenshots come from DAW-OS running in an emulator. Colour schemes are from tinted-theming (MIT), except the two by DAW-OS. The macOS themes are WhiteSur and MacTahoe by vinceliuice. RustyFiles is a changed copy of the program by Özer Güzel (MIT). Page set in Archivo, under the SIL Open Font License.</p>
   </footer>
 </main>
 
 <dialog id="zoom" aria-label="Screenshot at full size">
-  <img alt="">
+  <div class="pan"><img alt=""></div>
   <form method="dialog"><p></p><button>Close</button></form>
 </dialog>
 
@@ -898,6 +1056,22 @@ OTHER CHANGES
 
   for (const input of document.querySelectorAll("input[name=desktop]"))
     input.onchange = () => { for (const figure of document.querySelectorAll("[data-desktop]")) figure.hidden = figure.dataset.desktop !== input.value; };
+
+  const menu = document.querySelector(".menu"), links = document.getElementById("links");
+  const openMenu = (open) => { links.classList.toggle("open", open); menu.setAttribute("aria-expanded", open); };
+  menu.onclick = () => openMenu(!links.classList.contains("open"));
+  links.onclick = (event) => { if (event.target.closest("a")) openMenu(false); };
+  addEventListener("keydown", (event) => { if (event.key === "Escape" && links.classList.contains("open")) { openMenu(false); menu.focus(); } });
+  document.addEventListener("click", (event) => { if (!event.target.closest(".bar")) openMenu(false); });
+
+  // The bar shows which part of the page is on the screen.
+  const watch = new IntersectionObserver((seen) => {
+    for (const { target, isIntersecting } of seen) {
+      const link = links.querySelector(`a[href="#${target.id}"]`);
+      if (isIntersecting) link?.setAttribute("aria-current", "true"); else link?.removeAttribute("aria-current");
+    }
+  }, { rootMargin: "-40% 0px -60% 0px" });
+  for (const part of document.querySelectorAll("section[id]")) watch.observe(part);
 
   const zoom = document.getElementById("zoom");
   for (const button of document.querySelectorAll(".shot"))

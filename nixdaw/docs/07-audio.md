@@ -76,6 +76,31 @@ pw-metadata -n settings 0 clock.force-quantum 64     # 0 returns to automatic
 
 Start with `default`. Move to `realtime` only if you still get dropouts after trying a larger buffer, another USB port and closing other programs. `realtime` costs a long local compile and drops the Intel `i915` graphics driver (`03-kernel.md`).
 
+## Your own VST folder
+
+**Audio → Upload VST folder** in the builder takes a whole folder with plug-ins that need no installer. The name of a file does not say which system it is for, so the builder looks inside.
+
+| In the folder | On DAW-OS | When |
+|---|---|---|
+| Linux VST3 (`.vst3`) | `/run/current-system/sw/lib/vst3/<folder>/` | during the build |
+| Linux VST2 (`.so`) | `/run/current-system/sw/lib/vst/<folder>/` | during the build |
+| Linux CLAP (`.clap`) | `/run/current-system/sw/lib/clap/<folder>/` | during the build |
+| LV2 (`.lv2`) and LADSPA (`.so`) | `/run/current-system/sw/lib/lv2/` and `ladspa/` | during the build |
+| Windows VST3, VST2 (`.dll`), CLAP, 64-bit | `~/.wine-vst/drive_c/Program Files/`, and through yabridge in `~/.vst3/yabridge`, `~/.vst/yabridge` and `~/.clap/yabridge` | first sign-in of each user |
+| Presets, banks, other libraries | next to the plug-in, as they were | with the plug-in |
+| Installers (`.exe`, `.msi`) | offered in the list on the page **Windows programs** | |
+| macOS, 32-bit, other processors, AAX, Windows LV2 | left out, and named | |
+
+- NixOS has no `/usr/lib/vst`. The folders above are in `VST3_PATH`, `VST_PATH`, `CLAP_PATH`, `LV2_PATH` and `LADSPA_PATH`, next to `~/.vst3` and the others. A program that does not read those needs `/run/current-system/sw/lib/vst3` in its own list.
+- **Libraries.** Linux plug-ins expect libraries in `/usr/lib`. The build points them to the ones of NixOS. After an export the builder names each plug-in that asks for one DAW-OS does not have; that plug-in may not load.
+- **The Linux ones are read-only.** A plug-in that writes next to itself, or looks for its data in `/usr/share`, needs its own way of installing.
+- **For Windows music programs,** such as FL Studio, choose that in the list: then the plug-ins go in `~/.wine`, or in both.
+- **A licence or registry settings** that an installer makes are not there when files are only copied. Use the installer for such a plug-in.
+- On the live ISO, the copy for Windows plug-ins is made at every start, into memory, unless **Also when DAW-OS runs from the USB stick** is off. By hand: `nixdaw-plugins folders`.
+- Linux plug-ins take about twice their size, because the untouched folder stays on the system for later updates.
+
+Tried with Surge XT 1.3.4: the Linux VST3 and LV2 and, through yabridge, the Windows VST3 were recognised by the plug-in host Carla. They were not played.
+
 ## Windows VST plugins
 
 yabridge needs its own older Wine (9.21), so it has a separate folder, `~/.wine-vst`, and the command `wine-vst`. This older Wine does not use `ntsync`.

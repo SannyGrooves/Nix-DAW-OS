@@ -180,6 +180,10 @@ let
     # Also possible: "firstStart": true (install by itself, without questions), "target":
     # "linux" | "windows" | "both", and "switches": "/S" in place of the usual silent ones.
     plugins = [ ];
+    # Folders with plug-ins that need no installer, also in payload/plugins/: { "name", "file" (the
+    # folder), "sha256", "linux" and "windows" (how many of each) }. Also possible: "target", for the
+    # Windows ones, as above. modules/plugin-folders.nix has the Linux ones.
+    pluginFolders = [ ];
     iso = {
       compression = "release"; # release (small, slow) | balanced | fast (bigger, quick) | none (only for tests)
       manuals = true; # the manuals of NixOS and of the programs
@@ -427,4 +431,14 @@ assert check (builtins.isList p.plugins && lib.all (
     && matches "[0-9a-f]{64}" a.sha256
 ) p.plugins) "each plug-in installer needs a name, an .exe or .msi file without spaces, and its sha256";
 assert check (lib.allUnique (map (a: lib.toLower a.file) p.plugins)) "two plug-in installers use the same file";
+assert check (builtins.isList p.pluginFolders && lib.all (
+  a: builtins.isAttrs a && lib.attrNames (removeAttrs a [ "target" ]) == [ "file" "linux" "name" "sha256" "windows" ]
+    && lib.elem (a.target or "linux") [ "linux" "windows" "both" ]
+    && matches "[A-Za-z0-9][A-Za-z0-9 ._+()-]{0,79}" a.name
+    && matches "[A-Za-z0-9][A-Za-z0-9._-]{0,79}" a.file
+    && !matches ".*\\.([eE][xX][eE]|[mM][sS][iI]|[jJ][sS][oO][nN])" a.file
+    && matches "[0-9a-f]{64}" a.sha256
+    && builtins.isInt a.linux && builtins.isInt a.windows && a.linux >= 0 && a.windows >= 0 && a.linux + a.windows > 0
+) p.pluginFolders) "each VST folder needs a name, a folder without spaces, its sha256 and how many plug-ins it has";
+assert check (lib.allUnique (map (a: lib.toLower a.file) p.pluginFolders)) "two VST folders have the same name";
 p

@@ -149,6 +149,7 @@ A flake inside a git repository **only sees files that git tracks**. After addin
 | `unfree` | `false` | must be `true` for proprietary packages |
 | `apps` | `[]` | `{ "name": "...", "file": "x.exe" }`, the file taken from `payload/` |
 | `plugins` | `[]` | `{ "name": "...", "file": "x.msi", "sha256": "..." }`, an installer in `payload/plugins/`. Let the builder fill this in. Optional: `"firstStart": true`, `"target"`: `linux`, `windows` or `both`, and `"switches": "/S"` |
+| `pluginFolders` | `[]` | `{ "name": "...", "file": "My-VST", "sha256": "...", "linux": 3, "windows": 5 }`, a folder in `payload/plugins/` and how many plug-ins it has for each system. Let the builder fill this in. Optional: `"target"`, for the Windows ones: `linux`, `windows` or `both` |
 | `iso.compression` | `"release"` | `release` (smallest, slow to build), `balanced` (a little larger, much quicker), `fast`, `none` (very large, only for tests) |
 | `iso.manuals` | `true` | the manuals of NixOS and of the programs |
 | `iso.rescueTools` | `true` | GParted, Vim, Nano and graphics tests |
@@ -171,6 +172,8 @@ A misspelled key stops the build with a message naming it.
 ```
 
 It appears in the Start menu and lives in `/etc/nixdaw/apps/` (read-only). The launcher runs `.exe` files. Installers are not run at build time; run them after boot.
+
+**Upload a VST folder.** For plug-ins that work without an installer: in the builder, open **Audio**, then **Upload VST folder**, or drop a folder there. Everything in it goes along. [Where each kind goes](07-audio.md#your-own-vst-folder)
 
 **Add Windows plug-ins in bulk.** In the builder, open **Windows programs** and use **Choose files** (Ctrl+A takes all), **Choose a folder** or drag and drop. Untick what you do not want, then **Add selected**. On DAW-OS, **Install Windows plug-ins** in the Start menu runs the `.exe` and `.msi` installers one after another: [guide 05](05-windows-and-sdk.md#windows-plug-ins-in-bulk).
 

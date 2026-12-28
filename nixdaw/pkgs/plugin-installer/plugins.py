@@ -7,8 +7,10 @@
         --for windows    for Windows music programs that run in Wine
         --ask            show every installer's own windows instead of its standard choices
     nixdaw-plugins sync                        only make installed plug-ins known to yabridge
+    nixdaw-plugins folders                     copy the plug-ins of a VST folder on this image to
+                                               their place, and make them known to yabridge
     nixdaw-plugins first-start                 what the ISO builder marked for the first start:
-                                               Windows parts and installers, without questions
+                                               Windows parts, installers and VST folders, without questions
 """
 import argparse
 import datetime
@@ -23,7 +25,8 @@ import tempfile
 import time
 from pathlib import Path
 
-from kinds import WORDS, kind, silent  # next to this file
+import ready
+from kinds import WORDS, kind, silent  # these are next to this file
 
 IMAGE = Path(os.environ.get("NIXDAW_PLUGINS", "/etc/nixdaw/plugins"))
 # Where Windows installers put plug-ins, below drive_c.
@@ -31,6 +34,7 @@ PLACES = [
     "Program Files/Common Files/VST3", "Program Files/Common Files/CLAP", "Program Files/Common Files/VST2", "Program Files/Common Files/VST",
     "Program Files/VstPlugins", "Program Files/VSTPlugins", "Program Files/Steinberg/VstPlugins", "Program Files/Steinberg/VSTPlugins",
 ]
+HOMES = {"vst3": "Program Files/Common Files/VST3", "clap": "Program Files/Common Files/CLAP", "vst": "Program Files/VstPlugins"}
 TARGETS = ("linux", "windows")
 TRIES = 3  # sign-ins, before the first start gives up on something
 LIMIT = int(os.environ.get("NIXDAW_INSTALL_LIMIT", 20 * 60))  # seconds for one installer that nobody watches
@@ -104,9 +108,9 @@ def image():
         found = json.loads((IMAGE / "names.json").read_text())
     except (OSError, ValueError):
         found = {}
-    for entry in found.get("installers", []):
+    for entry in [*found.get("installers", []), *found.get("folders", [])]:
         entry["path"] = str(IMAGE / entry["file"])
-    return {"installers": [], "parts": [], **found}
+    return {"installers": [], "folders": [], "parts": [], **found}
 
 
 def one_at_a_time():
@@ -201,6 +205,40 @@ def install(path, target, quiet, limit=None):
     return ok
 
 
+def native(path, bridged):
+    """A plug-in with a Linux part is on the system already. Through the bridge it would be there twice."""
+    return bridged and path.suffix.lower() == ".vst3" and "linux" in ready.inside(path)
+
+
+def place(entry, target):
+    """Copy the Windows plug-ins of a VST folder. They may write next to themselves, and the image is read-only."""
+    source, new = Path(entry["path"]), set()
+    key = f"{target}:{entry['file']}"
+    ok, code = False, "the folder is not there"
+    if source.is_dir():
+        prepare(target)
+        say(f"{entry['name']}: copying the plug-ins.")
+        try:
+            for form, top, behind in ready.layout(source, "windows"):
+                bundles = {p["path"] for p in ready.look(source)["plugins"] if p["format"] == "vst3"} if form == "vst3" else set()
+                behind = [*behind, *(Path(p) for p in bundles if (source / p).is_dir() and native(source / p, target == "linux"))]
+                if top in behind:
+                    continue
+                for path in ready.files(source, top, behind):
+                    to = prefix(target) / "drive_c" / HOMES[form] / entry["file"] / path
+                    to.parent.mkdir(parents=True, exist_ok=True)
+                    part = to.with_name(".nixdaw-part")
+                    shutil.copyfile(source / path, part)
+                    part.replace(to)
+                    new.add(to)
+            ok = True
+        except OSError as error:
+            code = error.strerror
+    say(f"{entry['name']}: {len(new)} files copied." if ok else f"{entry['name']}: not copied, {code}.")
+    note(key, ok=ok, sha256=entry.get("sha256"), tries=tries(key, entry) + 1)
+    return ok
+
+
 def tries(key, entry):
     """How often this very file was tried. Another file under the same name starts at 0."""
     known = notes().get(key, {})
@@ -250,10 +288,11 @@ def first_start():
     global log
     found = image()
     marked = [e for e in found["installers"] if e.get("firstStart")]
-    used = [t for t in TARGETS if any(t in wanted(e) for e in marked)] or wanted({})
+    used = [t for t in TARGETS if any(t in wanted(e) for e in marked + found["folders"])] or wanted({})
     parts = [(t, p) for t in used for p in found["parts"] if waiting(f"{t}:part:{p}", {})]
     files = [(t, e) for e in marked for t in wanted(e) if waiting(f"{t}:{e['file']}", e)]
-    if not parts and not files:
+    ready_made = [(t, e) for e in found["folders"] for t in wanted(e) if waiting(f"{t}:{e['file']}", e)]
+    if not parts and not files and not ready_made:
         return 0
     time.sleep(float(os.environ.get("NIXDAW_SETTLE", 15)))  # let the desktop come up first
     notes_file().parent.mkdir(parents=True, exist_ok=True)
@@ -261,12 +300,13 @@ def first_start():
     with open(notes_file().with_name("first-start.log"), "a") as log, one_at_a_time():
         say(f"-- {datetime.datetime.now().isoformat(' ', 'minutes')}")
         need = 3 * sum(os.stat(e["path"]).st_size for _, e in files if os.path.exists(e["path"])) + (2 << 30)
+        need += sum(path.stat().st_size for _, e in ready_made for path in Path(e["path"]).rglob("*") if path.is_file())
         free = shutil.disk_usage(Path.home()).free
         if free < need:
             say(f"Not started: this needs about {need / 2**30:.0f} GB of free space, and there is {free / 2**30:.0f} GB.")
             notice.show("Windows programs not installed", f"There is too little free space. They need about {need / 2**30:.0f} GB.", stays=True)
             return 1
-        total, done, failed, later = len(parts) + len(files), 0, [], False
+        total, done, failed, later = len(parts) + len(ready_made) + len(files), 0, [], False
         if parts:
             notice.show("Installing your Windows programs", "Waiting for the internet connection", 0)
             end = time.time() + float(os.environ.get("NIXDAW_ONLINE", 120))
@@ -275,7 +315,7 @@ def first_start():
             if not online():
                 say("No internet connection. The Windows parts come at the next sign-in.")
                 total, parts, later = total - len(parts), [], True
-        for number, (target, what) in enumerate([*parts, *files]):
+        for number, (target, what) in enumerate([*parts, *ready_made, *files]):
             name = PARTS.get(what, what) if isinstance(what, str) else what["name"]
             notice.show("Installing your Windows programs", f"{number + 1} of {total}: {name}", number * 100 // total)
             if isinstance(what, str):
@@ -285,6 +325,8 @@ def first_start():
                 ok = run(["nixdaw-winetricks", target, what], None, log, LIMIT) == 0
                 say(f"{name}: {'installed' if ok else 'not installed'}.")
                 note(key, ok=ok, sha256=None, tries=tries(key, {}) + 1)
+            elif what in found["folders"]:
+                ok = place(what, target)
             else:
                 key = f"{target}:{what['file']}"
                 ok = install(what["path"], target, True, LIMIT)
@@ -293,7 +335,7 @@ def first_start():
             done += ok
             if not ok and name not in failed:
                 failed.append(name)
-        if any(target == "linux" for target, _ in files) and not sync("linux"):
+        if any(target == "linux" for target, _ in files + ready_made) and not sync("linux"):
             failed.append("yabridge")
         say(f"{done} of {total} installed." + (f" Not installed: {', '.join(failed)}." if failed else ""))
         after = " The Windows parts follow when there is internet." if later else ""
@@ -327,6 +369,7 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("list")
     commands.add_parser("first-start")
+    commands.add_parser("folders")
     for name in ("install", "sync"):
         sub = commands.add_parser(name)
         sub.add_argument("--for", dest="target", choices=TARGETS, default="linux" if has_yabridge() else "windows")
@@ -338,6 +381,10 @@ def main():
     args = parser.parse_args()
     if args.command == "first-start":
         return first_start()
+    if args.command == "folders":
+        with one_at_a_time():
+            done = [place(entry, target) for entry in image()["folders"] for target in wanted(entry)]
+            return 0 if sync("linux") and all(done) else 1
     if args.command == "list":
         known = notes()
         for entry in (found := image()["installers"]):

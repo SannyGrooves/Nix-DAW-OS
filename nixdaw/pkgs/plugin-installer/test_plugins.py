@@ -11,6 +11,7 @@ import unittest
 from pathlib import Path
 
 import kinds
+from test_ready import SO, dll
 
 HERE = Path(__file__).resolve().parent
 MSI = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\0" * 64
@@ -175,6 +176,49 @@ class Plugins(unittest.TestCase):
         synth["sha256"] = "0" * 64  # another version under the same name
         self.describe([synth, delay, odd, later], ["vcrun2022"])
         self.assertIn("2 of 2 installed.", self.ask("first-start")[1])
+
+    def folder_on_the_image(self, **more):
+        files = {"Maker/Synth.dll": dll("VSTPluginMain"), "Maker/bank.fxb": b"1", "Verb.vst3/Contents/x86_64-win/Verb.vst3": dll("GetPluginFactory"),
+                 "Both.vst3/Contents/x86_64-win/Both.vst3": dll("GetPluginFactory"), "Both.vst3/Contents/x86_64-linux/Both.so": SO}
+        for name, content in files.items():
+            path = self.image / "Mine" / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.unlink(missing_ok=True)
+            path.write_bytes(content)
+            path.chmod(0o444)  # as in the Nix store
+        entry = {"name": "My folder", "file": "Mine", "sha256": "1" * 64, "linux": 1, "windows": 3, **more}
+        (self.image / "names.json").write_text(json.dumps({"installers": [], "folders": [entry], "parts": []}))
+        return entry
+
+    def copied(self, prefix):
+        base = self.home / prefix / "drive_c/Program Files"
+        return {p.relative_to(base).as_posix() for p in base.rglob("*") if p.is_file()}
+
+    def test_a_vst_folder_is_copied_once_and_shown_to_linux_programs(self):
+        self.folder_on_the_image()
+        code, out = self.ask("first-start")
+        self.assertEqual(code, 0)
+        self.assertIn("My folder: 3 files copied.", out)
+        self.assertEqual(self.copied(".wine-vst"), {"VstPlugins/Mine/Maker/Synth.dll", "VstPlugins/Mine/Maker/bank.fxb", "Common Files/VST3/Mine/Verb.vst3/Contents/x86_64-win/Verb.vst3"},
+                         "the one with a Linux part is on the system already")
+        self.assertTrue(os.access(self.home / ".wine-vst/drive_c/Program Files/VstPlugins/Mine/Maker/bank.fxb", os.W_OK))
+        self.assertIn("yabridgectl sync", (self.home / "yabridge").read_text())
+        self.assertFalse((self.home / ".wine").exists())
+        self.assertEqual(self.ask("first-start"), (0, ""))
+        self.folder_on_the_image(sha256="2" * 64)  # another folder under the same name
+        self.assertIn("1 of 1 installed.", self.ask("first-start")[1])
+
+    def test_a_vst_folder_for_windows_programs_or_both(self):
+        self.folder_on_the_image(target="both")
+        self.assertEqual(self.ask("folders")[0], 0)
+        self.assertEqual(self.copied(".wine") - self.copied(".wine-vst"), {f"Common Files/VST3/Mine/Both.vst3/Contents/{p}" for p in ("x86_64-win/Both.vst3", "x86_64-linux/Both.so")})
+
+    def test_a_vst_folder_that_is_missing_is_said(self):
+        entry = self.folder_on_the_image()
+        entry["file"] = "Gone"
+        (self.image / "names.json").write_text(json.dumps({"folders": [entry]}))
+        self.assertEqual(self.ask("folders")[0], 1)
+        self.assertIn("Not installed: My folder.", self.ask("first-start")[1])
 
     def test_the_first_start_gives_up_after_three_sign_ins(self):
         broken, = self.put(broken_exe=NSIS)

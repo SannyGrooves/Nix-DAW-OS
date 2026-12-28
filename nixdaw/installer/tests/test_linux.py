@@ -565,6 +565,15 @@ class Cleaner(Installer):
         self.assertFalse((self.target / "payload/old-program.msi").exists())
         self.assertTrue((self.target / "payload/README.md").exists())
 
+    def test_a_vst_folder_that_is_in_the_settings_stays(self):
+        for name in ("Mine", "Old", ".studio-abc"):
+            (self.plugins / name / "Maker").mkdir(parents=True)
+            (self.plugins / name / "Maker/a.dll").write_bytes(b"MZ")
+        self.settings(["reverb.exe"], pluginFolders=[{"name": "Mine", "file": "Mine", "sha256": "0" * 64, "linux": 0, "windows": 1}])
+        self.assertIn("folder that was not finished", self.clean("--list"))
+        self.clean("--yes", "--unused")
+        self.assertEqual({p.name for p in self.plugins.iterdir()}, {"reverb.exe", "Mine"})
+
     def test_lost_settings_do_not_make_every_plug_in_unused(self):
         self.settings([])
         self.assertIn("settings were lost", self.clean("--yes", "--unused"))

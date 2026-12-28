@@ -25,6 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import builder  # noqa: E402
 import building  # noqa: E402
 import compat  # noqa: E402
+import folders  # noqa: E402
 import history  # noqa: E402
 import packages  # noqa: E402
 import progress  # noqa: E402
@@ -130,13 +131,18 @@ def track(project):
 
 
 def plugin_files(project):
-    """The files outside git that go on the image: plug-in installers and imported icons."""
+    """What is outside git and goes on the image: imported icons, VST folders and plug-in installers."""
     profile = json.loads((project / "profile.json").read_text())
     icons = profile.get("icons", {})
     found = [(project / "payload" / "icons" / "icons.zip", icons["sha256"])] if icons.get("set") == "import" else []
+    found += [(project / "payload" / "plugins" / p["file"], p["sha256"]) for p in folders.used(profile)]
     if profile.get("windows", {}).get("enable") is False:
         return found
     return found + [(project / "payload" / "plugins" / p["file"], p["sha256"]) for p in profile.get("plugins", [])]
+
+
+def plugin_bytes(project):
+    return sum(folders.size(path) if path.is_dir() else path.stat().st_size for path, _ in plugin_files(project) if path.exists())
 
 
 def store_plugins(project):
@@ -145,15 +151,18 @@ def store_plugins(project):
     if not files:
         return
     step("plugins", "running")
+    named = {p["file"] for p in json.loads((project / "profile.json").read_text()).get("pluginFolders", [])}
     for number, (file, sha256) in enumerate(files):
         tell(progress={"step": "plugins", "percent": number * 100 // len(files), "text": file.name})
-        path = output(["nix-store", "--print-fixed-path", "sha256", sha256, file.name])
+        whole = ["--recursive"] if file.is_dir() or file.name in named else []
+        path = output(["nix-store", "--print-fixed-path", *whole, "sha256", sha256, file.name])
         if run(["nix-store", "--check-validity", path], stderr=subprocess.DEVNULL) == 0:
             continue
-        if not file.is_file():
-            raise Failed(f"The file {file.name} is in the settings, but it is missing. Add it again.")
-        if output(["nix-store", "--add-fixed", "sha256", str(file)]) != path:
-            raise Failed(f"The file {file.name} changed after you added it. Add it again.")
+        what = "folder" if whole else "file"
+        if not file.exists():
+            raise Failed(f"The {what} {file.name} is in the settings, but it is missing. Add it again.")
+        if output(["nix-store", "--add-fixed", *whole, "sha256", str(file)]) != path:
+            raise Failed(f"The {what} {file.name} changed after you added it. Add it again.")
     step("plugins", "done", f"{len(files)} files")
 
 
@@ -312,6 +321,21 @@ def build(project, target="iso", link="result-iso", options=None, wanted="iso/*.
         raise Failed("The build ended, but there is no image in it.")
     step("build", "done")
     return found[0].resolve()
+
+
+def lost_libraries(project):
+    """Say which Linux plug-ins of the VST folders ask for a library that DAW-OS does not have. The ISO is made anyway."""
+    if not any(entry["linux"] for entry in json.loads((project / "profile.json").read_text()).get("pluginFolders", [])):
+        return {}
+    done = subprocess.run([*NIX, "build", ".#plugin-libraries", "--no-link", "--print-out-paths", *building.options(project)], cwd=project, capture_output=True, text=True)
+    try:
+        lost = json.loads(Path(done.stdout.strip()).read_text())
+    except (OSError, ValueError):
+        print("The libraries of the plug-ins could not be checked.", flush=True)
+        return {}
+    for plugin, names in lost.items():
+        print(f"{plugin} may not load: DAW-OS does not have {', '.join(names)}.", flush=True)
+    return lost
 
 
 def largest(project, count=20):
@@ -504,7 +528,7 @@ def export_steps(project, out, test, override, replace, anyway, ask):
     # Before the build, which can take an hour.
     refuse_existing(out / iso_name(project), replace)
     own_cache(project)
-    preflight(out, extra=sum(file.stat().st_size for file, _ in plugin_files(project) if file.is_file()))
+    preflight(out, extra=plugin_bytes(project))
     step("save", "running")
     track(project)
     step("save", "done")
@@ -512,6 +536,7 @@ def export_steps(project, out, test, override, replace, anyway, ask):
     check(project)
     store_plugins(project)
     iso = build(project)
+    lost = lost_libraries(project)
     target = out / iso.name
     refuse_existing(target, replace)
     # The profile as it was built, in case someone saves during the test.
@@ -535,7 +560,7 @@ def export_steps(project, out, test, override, replace, anyway, ask):
     history.add(project, "export", record, folder=str(out))
     step("record", "done")
     print(f"ISO:      {target}\nChecksum: {target}.sha256\nRecord:   {target}.json", flush=True)
-    tell(result={"iso": str(target), "sha256": sha256, "bytes": size, "test": outcome, "largest": record["largest"]})
+    tell(result={"iso": str(target), "sha256": sha256, "bytes": size, "test": outcome, "largest": record["largest"], "libraries": lost})
 
 
 def image_name(project, kind):
@@ -552,7 +577,7 @@ def disk_image(project, kind, out, replace, anyway=False, ask=False):
         raise Failed("A disk image is made inside a virtual computer, and this computer does not allow one here (/dev/kvm). "
                      "In Windows 11, WSL allows it when virtualization is on in the BIOS. In Linux, your user must be in the group kvm.")
     own_cache(project)
-    preflight(out, extra=sum(file.stat().st_size for file, _ in plugin_files(project) if file.is_file()), build_needs=IMAGE_NEEDS, out_needs=room)
+    preflight(out, extra=plugin_bytes(project), build_needs=IMAGE_NEEDS, out_needs=room)
     step("save", "running")
     track(project)
     step("save", "done")
@@ -562,13 +587,14 @@ def disk_image(project, kind, out, replace, anyway=False, ask=False):
     step("check", "done")
     store_plugins(project)
     made = build(project, target=f"image-{kind}", link="result-image", wanted=f"*.{ending}")
+    lost = lost_libraries(project)
     refuse_existing(target, replace)
     step("publish", "running")
     sha256, size = copy_checked(made, target)
     write(out / f"{target.name}.sha256", f"{sha256}  {target.name}\n")
     step("publish", "done")
     print(f"Image:    {target}\nChecksum: {target}.sha256", flush=True)
-    tell(result={"image": str(target), "kind": kind, "sha256": sha256, "bytes": size})
+    tell(result={"image": str(target), "kind": kind, "sha256": sha256, "bytes": size, "libraries": lost})
 
 
 def candidate_folder(project):

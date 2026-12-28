@@ -69,6 +69,7 @@ DEFAULTS = {
     "unfree": False,
     "apps": [],
     "plugins": [],
+    "pluginFolders": [],
     "iso": {"compression": "release", "manuals": True, "rescueTools": True, "vmTools": True, "files": []},
     "storage": {"filesystems": ["cifs", "f2fs", "ntfs", "xfs", "zfs"], "scheduler": "auto"},
     "live": {"persistence": False},
@@ -224,6 +225,30 @@ def plugins(value):
             return "that is not a SHA-256"
     files = [item["file"].lower() for item in value]
     return "two installers use the same file" if len(set(files)) != len(files) else None
+
+
+PLUGIN_FOLDER = r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}"
+
+
+def plugin_folders(value):
+    """Whole folders with plug-ins that need no installer. linux and windows say how many are in it."""
+    if not isinstance(value, list) or len(value) > 50:
+        return "a list of at most 50 folders"
+    for item in value:
+        if not isinstance(item, dict) or set(item) - {"target"} != {"name", "file", "sha256", "linux", "windows"}:
+            return "each folder needs a name, a folder, its SHA-256 and how many plug-ins it has"
+        if not isinstance(item["name"], str) or not re.fullmatch(PLUGIN_NAME, item["name"]):
+            return "name: letters, digits, space . _ + ( ) - only, at most 80"
+        if not isinstance(item["file"], str) or not re.fullmatch(PLUGIN_FOLDER, item["file"]) or re.search(r"\.(exe|msi|json)$", item["file"], re.I):
+            return "folder name: letters, digits . _ - only"
+        if not isinstance(item["sha256"], str) or not re.fullmatch(r"[0-9a-f]{64}", item["sha256"]):
+            return "that is not a SHA-256"
+        if any(type(item[key]) is not int or item[key] < 0 for key in ("linux", "windows")) or not item["linux"] + item["windows"]:
+            return "a folder needs at least one plug-in"
+        if item.get("target", "linux") not in PLUGIN_TARGETS:
+            return "Windows plug-ins are for: " + ", ".join(PLUGIN_TARGETS)
+    folders = [item["file"].lower() for item in value]
+    return "two folders have the same name" if len(set(folders)) != len(folders) else None
 
 
 ISO_FILE = r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}"
@@ -404,6 +429,7 @@ RULES = {
     "unfree": switch,
     "apps": apps,
     "plugins": plugins,
+    "pluginFolders": plugin_folders,
     "iso.compression": one_of("release", "balanced", "fast", "none"),
     "iso.manuals": switch,
     "iso.rescueTools": switch,

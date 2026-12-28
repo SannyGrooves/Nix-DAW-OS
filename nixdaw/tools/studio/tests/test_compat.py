@@ -229,6 +229,16 @@ class Compat(unittest.TestCase):
                     self.assertEqual(rules.values(after), {}, able["label"])
                     self.assertNotIn(id, [other["id"] for other in compat.quick(self.root, after, target)], able["label"])
 
+    def test_vst_folders_are_in_the_check_too(self):
+        entry = {"name": "Mine", "file": "Mine", "sha256": "0" * 64, "linux": 0, "windows": 2}
+        find = lambda here=(), settings=(), **more: [one["code"] for one in self.look({"pluginFolders": [{**entry, **more}], "windows": dict(settings)}, here=[f"payload/plugins/{name}/x" for name in here])[1]]
+        self.assertEqual(find(), ["FIL-03"])
+        self.assertEqual(find(["Mine"]), [])
+        self.assertEqual(find(["Mine"], {"vstBridge": False}), ["WIN-02"])
+        self.assertEqual(find(["Mine"], {"enable": False}), ["WIN-01"])
+        for off in ({"vstBridge": False}, {"enable": False}):
+            self.assertEqual(find(["Mine"], off, linux=2, windows=0), [], "Linux plug-ins need neither")
+
     def test_advice_never_changes_a_setting(self):
         for code in CASES:
             _, level, profile, _, _ = self.case(code)

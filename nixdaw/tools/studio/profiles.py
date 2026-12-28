@@ -48,7 +48,7 @@ def current(project):
 
 def alone(profile):
     """The settings without what all profiles share."""
-    kept = {key: value for key, value in rules.complete(profile).items() if key not in ("apps", "plugins")}
+    kept = {key: value for key, value in rules.complete(profile).items() if key not in ("apps", "plugins", "pluginFolders")}
     kept["branding"] = {key: value for key, value in kept["branding"].items() if key not in PICTURES}
     return kept
 
@@ -95,7 +95,7 @@ def read(project, name):
         raise rules.Refused(errors)
     now = current(project)
     done = alone(saved)
-    done.update({key: now[key] for key in ("apps", "plugins") if key in now})
+    done.update({key: now[key] for key in ("apps", "plugins", "pluginFolders") if key in now})
     done["branding"].update({key: now["branding"][key] for key in PICTURES if key in now.get("branding", {})})
     mine = rules.complete(now)["icons"]
     if done["icons"]["set"] == "import" and done["icons"]["sha256"] != mine["sha256"]:
@@ -120,6 +120,7 @@ def reset(project):
     done = json.loads(json.dumps(rules.START))
     done["apps"] = [app for app in now.get("apps", []) if (root / "payload" / app["file"]).is_file()]
     done["plugins"] = [p for p in now.get("plugins", []) if (root / "payload/plugins" / p["file"]).is_file()]
+    done["pluginFolders"] = [p for p in now.get("pluginFolders", []) if (root / "payload/plugins" / p["file"]).is_dir()]
     done["iso"]["files"] = [name for name in now.get("iso", {}).get("files", []) if (root / "payload/files" / name).is_file()]
     pictures = {key: now.get("branding", {}).get(key) for key in PICTURES}
     done["branding"].update({key: name for key, name in pictures.items() if name and (root / "branding" / name).is_file()})

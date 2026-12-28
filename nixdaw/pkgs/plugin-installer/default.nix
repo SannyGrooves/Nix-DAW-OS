@@ -35,14 +35,14 @@ stdenv.mkDerivation {
   doCheck = true;
   checkPhase = ''
     runHook preCheck
-    python3 -m unittest test_plugins
+    python3 -m unittest test_plugins test_ready
     runHook postCheck
   '';
   installPhase = ''
     runHook preInstall
     install -Dm755 nixdaw-plugin-installer -t $out/bin
     install -Dm755 plugins.py $out/libexec/nixdaw/plugins.py
-    install -Dm644 kinds.py -t $out/libexec/nixdaw
+    install -Dm644 kinds.py ready.py -t $out/libexec/nixdaw
     substituteInPlace $out/libexec/nixdaw/plugins.py --replace-fail '"notify-send"' '"${libnotify}/bin/notify-send"'
     ln -s ../libexec/nixdaw/plugins.py $out/bin/nixdaw-plugins
     runHook postInstall

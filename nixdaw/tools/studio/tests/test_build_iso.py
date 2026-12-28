@@ -16,6 +16,7 @@ class BuildScript(unittest.TestCase):
         (root / "scripts").mkdir()
         shutil.copy(SCRIPT, root / "scripts")
         shutil.copytree(SCRIPT.parents[1] / "tools/studio", root / "tools/studio", ignore=shutil.ignore_patterns("tests", "__pycache__"))
+        shutil.copytree(SCRIPT.parents[1] / "pkgs/plugin-installer", root / "pkgs/plugin-installer", ignore=shutil.ignore_patterns("__pycache__"))
         (root / "lib").mkdir(exist_ok=True)
         for name in ("looks.json", "bundles.json", "desktop-programs.json", "drivers.json", "recipes.json", "regions.json"):
             shutil.copy(SCRIPT.parents[1] / "lib" / name, root / "lib")

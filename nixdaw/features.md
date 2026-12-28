@@ -78,6 +78,7 @@ Each control maps to one `profile.json` key. **Ready** means the image already h
 | Choose installers that run by themselves at the first start, with their own silent switches | `plugins[].firstStart`, `target`, `switches` | Ready |
 | Windows parts (Visual C++, fonts, DXVK) at the first start | `windows.parts` | Ready |
 | Add many plug-in installers (`.exe`, `.msi`) at once, select all, remove selected | `plugins`, `payload/plugins/` | Ready |
+| Upload a whole VST folder, for Linux and Windows plug-ins without an installer | `pluginFolders`, `payload/plugins/` | Ready |
 | Show size and SHA-256 of each file | – | Tool only |
 | Check an SDK program's imports against Wine | – | New (tool only) |
 
@@ -161,6 +162,9 @@ The record file:
 | `POST /api/plugins?name=&file=` | upload a plug-in installer |
 | `POST /api/plugins/remove` | remove some |
 | `POST /api/plugins/change` | set `firstStart`, `target` or `switches` for some |
+| `POST /api/folders?name=` | upload a VST folder: a line of JSON with paths and sizes, then the files |
+| `POST /api/folders/remove` | remove some |
+| `POST /api/folders/change` | set `target` for some |
 | `GET /api/packages?q=` | package search |
 | `POST /api/check` | evaluate without building |
 | `POST /api/export` | start the export |

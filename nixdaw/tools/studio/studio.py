@@ -15,6 +15,7 @@ import json
 import os
 import re
 import secrets
+import shutil
 import signal
 import subprocess
 import sys
@@ -35,6 +36,7 @@ import builder  # noqa: E402
 import building  # noqa: E402
 import compat  # noqa: E402
 import custom  # noqa: E402
+import folders  # noqa: E402
 import history  # noqa: E402
 import icons  # noqa: E402
 import packages  # noqa: E402
@@ -99,6 +101,7 @@ class Project:
         self.lock = threading.RLock()
         self.checksums = {}
         self.kinds = {}
+        self.inside = {}
         self.icon_samples = {}
 
     def read(self):
@@ -189,7 +192,7 @@ class Project:
         """Merge the changes into the profile. One wrong value and nothing is saved."""
         if not isinstance(changes, dict):
             raise Refused({"request": "a group of settings"})
-        errors = {key: "this tool does not edit that" for key in changes if key not in rules.DEFAULTS or key in ("schema", "apps", "plugins")}
+        errors = {key: "this tool does not edit that" for key in changes if key not in rules.DEFAULTS or key in ("schema", "apps", "plugins", "pluginFolders")}
         with self.lock:
             data = rules.merge(json.loads(self.profile.read_text()), changes)
             errors.update({field(path): message for path, message in rules.values(data).items()})
@@ -337,6 +340,81 @@ class Project:
             data["plugins"] = [{k: v for k, v in p.items() if k not in usual or v != usual[k]} for p in changed]
             self._write(data)
 
+    def add_folder(self, name, upload):
+        """Put an uploaded VST folder in payload/plugins/. Returns what was in it, and the name it got (None: nothing for DAW-OS in it)."""
+        with self.lock:
+            data = json.loads(self.profile.read_text())
+            known = data.get("pluginFolders", [])
+            parent = self.root / "payload" / "plugins"
+            words = " ".join(re.sub(r"[^A-Za-z0-9 ._+()-]+", " ", name).split())
+            words = re.sub(r"^[^A-Za-z0-9]+", "", words)[:70].strip() or "Plug-ins"
+            slug = re.sub(r"\.(exe|msi|json)$", "", re.sub(r"[^A-Za-z0-9._-]+", "-", words), flags=re.I).strip("-.") or "plug-ins"
+            made, found = folders.unpack(upload, parent)
+            try:
+                told = {"folder": None, "already": False, "plugins": len(found["plugins"]), "skipped": found["skipped"][:200],
+                        "skippedCount": len(found["skipped"]), "installers": found["installers"][:500]}
+                if made is None:
+                    return told
+                sha256 = folders.sha256(made)
+                same = [p for p in known if p["sha256"] == sha256]
+                if same and (parent / same[0]["file"]).is_dir():
+                    return {**told, "folder": same[0]["file"], "already": True}
+                rest = [p for p in known if p not in same]
+                taken = {p["file"].lower() for p in rest} | {p.name.lower() for p in parent.iterdir()}
+                title, file, number = words, slug, 2
+                while file.lower() in taken:
+                    title, file, number = f"{words} {number}", f"{slug}-{number}", number + 1
+                entry = {**(same[0] if same else {}), "name": title, "file": file, "sha256": sha256,
+                         "linux": folders.count(found, "linux"), "windows": folders.count(found, "windows")}
+                problem = rules.plugin_folders([*rest, entry])
+                if problem:
+                    raise Refused({"folder": problem})
+                os.replace(made, parent / file)
+                data["pluginFolders"] = [*rest, entry]
+                self._write(data)
+                return {**told, "folder": file}
+            finally:
+                if made is not None and made.exists():
+                    shutil.rmtree(made)
+
+    def named_folders(self, files):
+        data = json.loads(self.profile.read_text())
+        known = data.get("pluginFolders", [])
+        if not isinstance(files, list) or not files or not all(f in [p["file"] for p in known] for f in files):
+            raise Refused({"folder": "no such folder"})
+        return data, known
+
+    def remove_folders(self, files):
+        with self.lock:
+            data, known = self.named_folders(files)
+            data["pluginFolders"] = [p for p in known if p["file"] not in files]
+            self._write(data)
+            for file in files:
+                shutil.rmtree(self.root / "payload" / "plugins" / file, ignore_errors=True)
+
+    def change_folders(self, files, target):
+        """For which programs the Windows plug-ins of these folders are."""
+        with self.lock:
+            data, known = self.named_folders(files)
+            changed = [{**{k: v for k, v in p.items() if k != "target"}, **({} if target == "linux" else {"target": target})} if p["file"] in files else p for p in known]
+            problem = rules.plugin_folders(changed)
+            if problem:
+                raise Refused({"folder": problem})
+            data["pluginFolders"] = changed
+            self._write(data)
+
+    def folders(self):
+        """The VST folders with what is in them. A folder does not change after the upload, so it is read once."""
+        found = []
+        for entry in json.loads(self.profile.read_text()).get("pluginFolders", []):
+            path = self.root / "payload" / "plugins" / entry["file"]
+            present = path.is_dir()
+            if present and entry["sha256"] not in self.inside:
+                self.inside[entry["sha256"]] = {"bytes": folders.size(path), "plugins": [
+                    {key: plugin[key] for key in ("name", "format", "systems")} for plugin in folders.ready.look(path)["plugins"]]}
+            found.append({"target": "linux", **entry, "present": present, **(self.inside[entry["sha256"]] if present else {"bytes": 0, "plugins": []})})
+        return found
+
     def plugins(self):
         found = []
         for plugin in json.loads(self.profile.read_text()).get("plugins", []):
@@ -395,9 +473,9 @@ class Project:
         """Replace the settings by those in a zip. The old ones go into the history."""
         with self.lock:
             history.add(self.root, "before import", {})
-            # A settings zip has no plug-in installers in it, so the ones here stay.
-            plugins = json.loads(self.profile.read_text()).get("plugins", [])
-            self._write({**share.unpack(self.root, source, sniff), **({"plugins": plugins} if plugins else {})}, ())
+            # A settings zip has no plug-in installers or VST folders in it, so the ones here stay.
+            now = json.loads(self.profile.read_text())
+            self._write({**share.unpack(self.root, source, sniff), **{key: now[key] for key in ("plugins", "pluginFolders") if now.get(key)}}, ())
 
     def set_custom(self, data):
         """Your own NixOS settings. Without a text they are off."""
@@ -674,7 +752,7 @@ class Handler(BaseHTTPRequestHandler):
         return name, digest.hexdigest()
 
     def upload(self, path, query):
-        most = PLUGIN if path == "/api/plugins" else BIG
+        most = PLUGIN if path in ("/api/plugins", "/api/folders") else BIG
         name, sha256 = self.big_body(most)
         if name is None:
             self.close_connection = True
@@ -685,6 +763,11 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/plugins":
                 added = self.server.project.add_plugin(query.get("name", [""])[0], query.get("file", [""])[0], name, sha256)
                 return self.answer(200, {"file": added, "already": added is None})
+            elif path == "/api/folders":
+                # The upload and the folder are both on the disk for a moment.
+                if pipeline.free(self.server.project.root) < os.path.getsize(name) + SPARE:
+                    raise Refused({"folder": "there is not enough free disk space for it"})
+                return self.answer(200, self.server.project.add_folder(query.get("name", [""])[0], name))
             elif path == "/api/files":
                 self.server.project.add_file(query.get("file", [""])[0], name)
             elif path == "/api/icons":
@@ -708,6 +791,7 @@ class Handler(BaseHTTPRequestHandler):
             "branding": profile["branding"], "theme": profile["theme"], "name": profile["name"], "tray": profile["tray"],
             "apps": project.apps(),
             "plugins": project.plugins(),
+            "pluginFolders": project.folders(),
             "icons": project.icons(),
             "looks": rules.LOOKS,
             "bundles": rules.BUNDLES,
@@ -738,7 +822,7 @@ class Handler(BaseHTTPRequestHandler):
         project, job = self.server.project, self.server.job
         data = b""
         busy = {"errors": {"job": "wait until the running job is finished, or stop it"}}
-        if method == "POST" and path in ("/api/payload", "/api/files", "/api/plugins", "/api/icons", "/api/import"):
+        if method == "POST" and path in ("/api/payload", "/api/files", "/api/plugins", "/api/folders", "/api/icons", "/api/import"):
             try:
                 if job.running():
                     self.close_connection = True
@@ -808,6 +892,15 @@ class Handler(BaseHTTPRequestHandler):
                 if job.running():
                     return self.answer(409, busy)
                 project.remove_plugins(json.loads(data).get("files"))
+                return self.answer(200, {})
+            if method == "POST" and path in ("/api/folders/remove", "/api/folders/change"):
+                if job.running():
+                    return self.answer(409, busy)
+                asked = json.loads(data)
+                if path.endswith("remove"):
+                    project.remove_folders(asked.get("files"))
+                else:
+                    project.change_folders(asked.get("files"), asked.get("target"))
                 return self.answer(200, {})
             if method == "POST" and path == "/api/plugins/change":
                 if job.running():

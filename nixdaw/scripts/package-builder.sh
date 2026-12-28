@@ -36,8 +36,9 @@ for file in files:
 
 # The settings of this project, without the files that were left out.
 profile = json.loads((folder / "source/profile.json").read_text())
-if profile.get("apps") or profile.get("plugins") or profile.get("customModule") or profile.get("icons", {}).get("set") == "import" or any(profile.get("branding", {}).get(k) for k in ("logo", "wallpaper", "bootImage")):
+if profile.get("apps") or profile.get("plugins") or profile.get("pluginFolders") or profile.get("customModule") or profile.get("icons", {}).get("set") == "import" or any(profile.get("branding", {}).get(k) for k in ("logo", "wallpaper", "bootImage")):
     profile["apps"] = []
+    profile.pop("pluginFolders", None)
     profile["plugins"] = []
     profile["customModule"] = ""
     if profile.get("icons", {}).get("set") == "import":

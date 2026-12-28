@@ -23,6 +23,7 @@ These do not go together, and the builder refuses or warns about some of them.
 | What | What happens | What would fix it |
 | --- | --- | --- |
 | 32-bit Windows plug-ins in Linux programs | yabridge on DAW-OS has no 32-bit part | A 32-bit yabridge, built and tested. Until then: the 64-bit version of the plug-in |
+| Linux plug-ins from a VST folder that look in `/usr/share` or write next to themselves | NixOS has no such folder, and the system is read-only | A package for that plug-in. Until then: copy it to `~/.vst3` or `~/.vst` by hand |
 | Plug-in installers with files next to them (`setup-1.bin`, `.cab`) | The builder takes single `.exe` and `.msi` files | Taking a whole folder or `.zip` as one installer |
 | Some copy protection: iLok drivers, USB-eLicenser | Needs a Windows driver, or closes itself in Wine | The maker's online licence instead of the USB key |
 | Sign-in windows made with WebView2 | Can stay empty in the standard Wine | Try the Wine for Cubase or for Ableton Live first |

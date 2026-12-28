@@ -300,15 +300,15 @@
   "id": "ssh",
   "title": "Sign in from another computer",
   "text": "SSH with a key only. Put your own public key in the line.",
-  "care": "The computer then listens on the network. Not for the ISO itself, where the user is called nixos.",
+  "care": "The installed computer then listens on the network. The ISO itself never does.",
   "lines": [
    "services.openssh = {",
    "  enable = true;",
    "  settings.PasswordAuthentication = false;",
    "  settings.PermitRootLogin = \"no\";",
    "};",
-   "# The user \"studio\"; the name you chose while installing goes here.",
-   "users.users.studio.openssh.authorizedKeys.keys = [ \"ssh-ed25519 AAAA... you@computer\" ];"
+   "# Your own user, and the user of the ISO on the ISO itself.",
+   "users.users.${config.daw.user or \"nixos\"}.openssh.authorizedKeys.keys = [ \"ssh-ed25519 AAAA... you@computer\" ];"
   ]
  },
  {

@@ -84,27 +84,36 @@ class Refused(Exception):
         self.errors = errors
 
 
+def known(rule, choices):
+    """What a rule lets a person choose. docs/incompatability-settings-table.md has the same, and a test compares them."""
+    rule.choices = choices
+    return rule
+
+
 def text(pattern, message):
-    return lambda value: None if isinstance(value, str) and re.fullmatch(pattern, value) else message
+    return known(lambda value: None if isinstance(value, str) and re.fullmatch(pattern, value) else message, "text")
 
 
 def one_of(*values):
     # `True == 1` in Python, so compare the type as well.
     ok = lambda value: any(type(value) is type(v) and value == v for v in values)
-    return lambda value: None if ok(value) else "one of: " + ", ".join(map(str, values))
+    return known(lambda value: None if ok(value) else "one of: " + ", ".join(map(str, values)), values)
 
 
 def switch(value):
     return None if isinstance(value, bool) else "on or off"
 
 
+switch.choices = (False, True)
+
+
 def number(low, high):
     ok = lambda value: type(value) is int and low <= value <= high
-    return lambda value: None if ok(value) else f"a whole number from {low} to {high}"
+    return known(lambda value: None if ok(value) else f"a whole number from {low} to {high}", f"{low} to {high}")
 
 
 def optional(rule):
-    return lambda value: None if value is None else rule(value)
+    return known(lambda value: None if value is None else rule(value), rule.choices)
 
 
 def names(pattern, message, most=200):
@@ -235,7 +244,7 @@ def some_of(*choices):
         if not isinstance(value, list) or not all(any(type(v) is type(c) and v == c for c in choices) for v in value) or len(set(value)) != len(value):
             return "each at most once, from: " + ", ".join(map(str, choices))
         return None
-    return rule
+    return known(rule, choices)
 
 
 def colors(value):
@@ -431,8 +440,8 @@ def flatten(data, prefix=""):
             yield prefix + key, value
 
 
-def validate(profile):
-    """Every problem in a complete profile, as {"audio.rate": "message"}."""
+def values(profile):
+    """Every value that is not allowed, whatever the other settings are, as {"audio.rate": "message"}."""
     if not isinstance(profile, dict):
         return {"profile": "not a settings file"}
     errors = {}
@@ -444,29 +453,36 @@ def validate(profile):
         problem = rule(value) if rule else "unknown setting"
         if problem:
             errors[path] = problem
-    if not errors and profile.get("theme", {}).get("macStyle", "off") != "off" and profile.get("desktop") != "gnome":
-        errors["desktop"] = "the MacOSStyle theme is made for GNOME. Choose GNOME, or turn that theme off first"
-    audio = merge(DEFAULTS["audio"], profile.get("audio", {})) if not errors else {}
-    if audio and not audio["minQuantum"] <= audio["quantum"] <= audio["maxQuantum"]:
-        errors["audio.quantum"] = f"between the smallest and the largest buffer, {audio['minQuantum']} and {audio['maxQuantum']}"
-    if audio and audio["rate"] not in audio["allowedRates"]:
-        errors["audio.allowedRates"] = f"the sample rate itself, {audio['rate']}, must be one of them"
-    card = profile.get("soundCard", {})
-    if not errors and card.get("name") and not card.get("match"):
-        errors["soundCard.match"] = "say which card gets that name, or every card gets it"
-    if not errors and not profile.get("unfree") and (nvidia(merge(DEFAULTS, profile)) or any(e.get("graphics", "auto") != "auto" for e in profile.get("boot", {}).get("entries", []))):
-        errors["unfree"] = "NVIDIA's driver is proprietary. Allow proprietary programs, or choose the standard graphics driver"
-    tuning = profile.get("tuning", {})
-    install = {**DEFAULTS["install"], **(profile.get("install") or {})}
-    if not errors and install["snapshots"] and install["layout"] != "btrfs":
-        errors["install.snapshots"] = "earlier versions of files need the file system Btrfs"
-    if not errors and install["secureBoot"] and install["bootLoader"] != "limine":
-        errors["install.secureBoot"] = "this needs the start menu Limine"
-    if not errors and tuning.get("laptop") and (tuning.get("power", "maximum") != "automatic" or tuning.get("idlePolling")):
-        errors["tuning.laptop"] = "this saves power, and maximum performance or no processor sleep does not. Choose one"
     icons = profile.get("icons", {})
     if not errors and icons.get("set") == "import" and not (icons.get("theme") and icons.get("sha256")):
         errors["icons.set"] = "import a zip with icons first"
+    return errors
+
+
+def validate(profile):
+    """Every problem in a complete profile: the values, and then the settings that lib/profile.nix refuses together.
+    compat.py has a repair for each of those."""
+    errors = values(profile)
+    if errors:
+        return errors
+    done = merge(DEFAULTS, profile)
+    audio, install, tuning = done["audio"], done["install"], done["tuning"]
+    if done["theme"]["macStyle"] != "off" and done["desktop"] != "gnome":
+        errors["desktop"] = "the MacOSStyle theme is made for GNOME. Choose GNOME, or turn that theme off first"
+    if not audio["minQuantum"] <= audio["quantum"] <= audio["maxQuantum"]:
+        errors["audio.quantum"] = f"between the smallest and the largest buffer, {audio['minQuantum']} and {audio['maxQuantum']}"
+    if audio["rate"] not in audio["allowedRates"]:
+        errors["audio.allowedRates"] = f"the sample rate itself, {audio['rate']}, must be one of them"
+    if done["soundCard"]["name"] and not done["soundCard"]["match"]:
+        errors["soundCard.match"] = "say which card gets that name, or every card gets it"
+    if not done["unfree"] and any(entry.get("graphics", "auto") != "auto" for entry in [done["hardware"], *done["boot"]["entries"]]):
+        errors["unfree"] = "NVIDIA's driver is proprietary. Allow proprietary programs, or choose the standard graphics driver"
+    if install["snapshots"] and install["layout"] != "btrfs":
+        errors["install.snapshots"] = "earlier versions of files need the file system Btrfs"
+    if install["secureBoot"] and install["bootLoader"] != "limine":
+        errors["install.secureBoot"] = "this needs the start menu Limine"
+    if tuning["laptop"] and (tuning["power"] != "automatic" or tuning["idlePolling"]):
+        errors["tuning.laptop"] = "this saves power, and maximum performance or no processor sleep does not. Choose one"
     return errors
 
 

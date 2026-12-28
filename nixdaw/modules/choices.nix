@@ -1,6 +1,6 @@
 # Choices about the desktop, language, browser and network that the desktops share.
 # Nothing here is on by default. What only one desktop knows is under its own heading.
-{ lib, pkgs, profile, ... }:
+{ config, lib, pkgs, profile, ... }:
 let
   inherit (profile) desktopSettings browser;
   gnome = profile.desktop == "gnome";
@@ -152,6 +152,10 @@ in
     allowedTCPPortRanges = ports "tcp";
     allowedUDPPortRanges = ports "udp";
   };
+
+  # niri, from your own NixOS settings, makes itself the first session. It stops the build next to Plasma,
+  # and takes the place of GNOME. The desktop of this profile stays the first one.
+  services.displayManager.defaultSession = lib.mkIf (config.programs.niri.enable && !xfce) (lib.mkOverride 900 profile.desktop);
 
   daw.dconf = lib.mkIf gnome {
     "org/gnome/settings-daemon/plugins/color" = lib.mkIf desktopSettings.nightLight { night-light-enabled = true; };

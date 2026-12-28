@@ -150,6 +150,11 @@ for style in whitesur tahoe; do
   grep -q "made for GNOME" "$work/refused" || { cat "$work/refused"; exit 1; }
   echo "ok      $style on KDE Plasma is refused"
 done
+# Combinations that stopped the build until docs/incompatability-settings-table.md was made.
+recipe() { echo "import os; p['customModule'] = 'custom.nix'; open(os.path.join(os.path.dirname(path), 'payload/custom.nix'), 'w').write('{ config, lib, pkgs, ... }:\n{\n' + '\n'.join(next(r['lines'] for r in json.load(open('lib/recipes.json')) if r['id'] == '$1')) + '\n}\n')"; }
+try empty-taskbar iso "p['taskbar']['pinned'] = []"
+try niri-plasma iso "$kde$(recipe niri)"
+try ssh-iso iso "$(recipe ssh)"
 try jack2 iso "p['audio']['server'] = 'jack2'"
 try automatic installed "p['tuning'].update(power='automatic')"
 try plain iso "p['windows']['enable'] = False; p['tuning'].update(power='automatic', dawMode=False); p['tray']['latencyChecker'] = False"

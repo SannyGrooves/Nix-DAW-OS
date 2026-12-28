@@ -369,16 +369,24 @@ A profile holds settings only. Pictures, programs, plug-in installers and `custo
 
 ## Settings that do not go together
 
-Every check, preview, export and disk image first looks for choices that do not go together. This takes a few seconds, before NixOS checks all settings and long before anything is built. The page Overview shows what can be seen without NixOS.
+The builder compares all settings each time you change one, when you open a saved profile, and again just before a check, a preview, an export or a disk image. Nothing is ever changed without saying so.
 
-| Kind | What happens | Examples |
+| Kind | What the builder does | Examples |
 |---|---|---|
-| Stops the build | The job stops here, with a button for each repair | A package that is gone, broken, insecure or proprietary; a language or keyboard that does not exist; a file that is missing; a program that has to open files but is not on the ISO |
-| Advice | An export from the page waits once, until you repair it or choose **Continue anyway**. The same advice is not asked again while the setting stays | The realtime kernel or a changed Wine, which are compiled for an hour; sound settings that do nothing with `jack2`; a blocked driver that is needed; a package that NixOS has no finished version of |
+| Stops the build, or does not work | Switches off only the part that cannot work, and leaves the rest on. If it is not clear which one to keep, it asks, and makes nothing until you choose | A driver for Ubuntu; the glass effect on GNOME; parts of PipeWire with `jack2`; a package that is gone, broken or insecure |
+| Works with limits | Only gives advice, on the page Overview. An export waits once, until you repair it or choose **Continue anyway** | The realtime kernel or a changed Wine, which are compiled for an hour; NVIDIA's old driver 470, which nobody could try |
 
-**Use the first advice for all, and continue** does all repairs and starts the job again. The first advice never allows proprietary programs: that is a choice of your own. The settings of before a repair are in the history.
+- **When you save, this is switched off** shows what will happen, before you save.
+- **Switched off for you** says what was switched off and why. **Undo** puts it back. The clash then becomes a question.
+- **Choose what to keep** has a button for each way out.
 
-From a terminal, `pipeline.py export` stops with exit code 5 at what stops the build and prints the advice. `--ask` waits for advice too, `--anyway` goes on. `nix eval --json .#compatibility` gives what NixOS says of the packages.
+The builder keeps what you chose last, or what fits your hardware. For example, with NVIDIA's driver, Mesa and a `.deb` with an Ubuntu driver, only the `.deb` goes: it is made for another kernel and other folders. The builder never allows proprietary programs by itself. The settings of before a change are in the history.
+
+All settings, the pairs that were compared, and the evidence for each clash are in [the table](incompatability-settings-table.md). Its IDs are those in `compat.py`.
+
+From a terminal, `pipeline.py export` stops with exit code 5 at what stops the build or does not work, and prints the advice. `--ask` waits for advice too. `--anyway` goes on after advice only. `nix eval --json .#compatibility` gives what NixOS says of the packages.
+
+**A new setting** has to be compared with the others: add it and its clashes to the table, and a helper with the same ID to `compat.py`. `tests/test_table.py` fails until both are there.
 
 The rules are in `tools/studio/compat.py`, the questions for NixOS in `lib/compat.nix`, and the languages and keyboards in `lib/regions.json`. The check cannot foresee everything: your own NixOS settings are only searched for a few known lines, and a package can still fail while it is compiled.
 

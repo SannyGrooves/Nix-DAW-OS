@@ -170,6 +170,8 @@ The record file:
 | `GET /api/history` | builds and commits |
 | `PUT /api/custom`, `POST /api/custom/allow` | the person's own NixOS settings |
 | `POST /api/compat/fix` | repair settings that do not go together: `{"fixes": [{"id", "fix"}]}`, from `compat` in the state or the job |
+| `POST /api/compat/look` | what saving these changes would switch off, and what it would ask; writes nothing |
+| `POST /api/compat/undo`, `seen` | put back what the builder switched off, or take the message away: `{"id"}`, from `switched` in the state |
 | `POST /api/reset` | the default settings; those of now go into the history |
 | `POST /api/profiles/save`, `open`, `rename`, `delete` | saved profiles |
 

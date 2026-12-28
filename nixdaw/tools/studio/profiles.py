@@ -59,7 +59,7 @@ def entries(project):
         file = folder(project) / f"{name}.json"
         try:
             saved = json.loads(file.read_text())
-            good = not rules.validate(saved)
+            good = not rules.values(saved)
         except (OSError, ValueError):
             saved, good = {}, False
         done = rules.complete(saved) if good else {}
@@ -90,7 +90,7 @@ def read(project, name):
         saved = json.loads(find(project, name).read_text())
     except (OSError, ValueError):
         raise rules.Refused({"profile": "this profile cannot be read"})
-    errors = rules.validate(saved)
+    errors = rules.values(saved)
     if errors:
         raise rules.Refused(errors)
     now = current(project)

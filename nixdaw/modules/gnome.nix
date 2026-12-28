@@ -181,7 +181,11 @@ in
 
       "org/gnome/shell" = {
         enabled-extensions = lib.attrValues extension ++ config.daw.gnomeExtensions;
-        favorite-apps = map (name: "${name}.desktop") config.daw.taskbarPins;
+        favorite-apps =
+          if config.daw.taskbarPins == [ ] then
+            lib.gvariant.mkEmptyArray lib.gvariant.type.string # dconf cannot guess what an empty list is for
+          else
+            map (name: "${name}.desktop") config.daw.taskbarPins;
         welcome-dialog-last-shown-version = "999"; # no tour at the first sign-in
       };
       "org/gnome/shell/extensions/dash-to-dock" = {

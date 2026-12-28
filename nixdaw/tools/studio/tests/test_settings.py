@@ -4,6 +4,7 @@ import io
 import json
 import re
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -16,9 +17,11 @@ import zipfile
 from pathlib import Path
 
 import test_studio  # noqa: F401  (puts the tool on the path)
+import compat
 import custom
 import history
 import packages
+import pipeline
 import rules
 import share
 import studio
@@ -361,6 +364,92 @@ class Tool(unittest.TestCase):
         self.assertEqual(before["kind"], "before repair")
         self.ask("POST", "/api/restore", {"id": before["id"]})
         self.assertEqual(self.saved()["windows"]["wine"], "cubase")
+
+    def test_what_cannot_work_is_switched_off_with_a_reason_and_undo(self):
+        self.ask("PUT", "/api/profile", {"desktop": "plasma", "theme": {"glassEffect": "strong"}})
+        self.assertEqual(self.ask("GET", "/api/state")[1]["switched"], [])
+        change = {"desktop": "gnome", "packages": ["htop"]}
+        soon = self.ask("POST", "/api/compat/look", change)[1]
+        self.assertEqual([one["code"] for one in soon["switched"]], ["DSK-06"])
+        self.assertEqual((self.saved()["desktop"], soon["found"]), ("plasma", []), "looking ahead writes nothing")
+        self.ask("PUT", "/api/profile", change)
+        state = self.ask("GET", "/api/state")[1]
+        self.assertEqual([(one["code"], one["done"]) for one in state["switched"]], [("DSK-06", "Turn the glass effect off")])
+        self.assertTrue(state["switched"][0]["text"])
+        self.assertEqual((self.saved()["desktop"], self.saved()["theme"]["glassEffect"], self.saved()["packages"]), ("gnome", "off", ["htop"]))
+        self.assertEqual(self.ask("POST", "/api/compat/undo", {"id": "glass"}), (200, {}))
+        state = self.ask("GET", "/api/state")[1]
+        self.assertEqual((self.saved()["theme"]["glassEffect"], state["switched"], [one["code"] for one in state["compat"]]), ("strong", [], ["DSK-06"]))
+        self.assertEqual(self.ask("POST", "/api/compat/undo", {"id": "glass"})[0], 400)
+        self.ask("PUT", "/api/profile", {"tray": {"latencyChecker": False}})
+        self.assertEqual(self.saved()["theme"]["glassEffect"], "strong", "what was put back stays")
+        self.ask("POST", "/api/compat/fix", {"fixes": [{"id": "glass", "fix": 1}]})
+        self.assertEqual((self.saved()["desktop"], self.saved()["theme"]["glassEffect"]), ("plasma", "strong"))
+        self.ask("PUT", "/api/profile", {"desktop": "gnome"})
+        self.assertEqual(self.saved()["theme"]["glassEffect"], "off", "a clash that was solved gets the help again when it comes back")
+        self.assertEqual(self.ask("POST", "/api/compat/seen", {"id": "glass"}), (200, {}))
+        self.assertEqual(self.ask("GET", "/api/state")[1]["switched"], [])
+
+    def test_undo_does_not_take_back_what_was_changed_since(self):
+        self.ask("PUT", "/api/profile", {"desktop": "plasma", "theme": {"glassEffect": "strong"}})
+        self.ask("PUT", "/api/profile", {"desktop": "gnome"})
+        self.ask("PUT", "/api/profile", {"desktop": "plasma", "theme": {"glassEffect": "subtle"}})
+        self.ask("POST", "/api/compat/undo", {"id": "glass"})
+        self.assertEqual(self.saved()["theme"]["glassEffect"], "subtle")
+
+    def test_a_driver_for_ubuntu_is_left_out_and_nvidia_and_mesa_stay_on(self):
+        self.ask("PUT", "/api/profile", {"unfree": True, "hardware": {"graphics": "nvidia", "mesa": ["opencl"]}})
+        self.assertEqual(self.ask("POST", "/api/files", b"!<arch>", file="nvidia-driver-620_amd64.deb")[0], 200)
+        self.assertEqual((self.saved()["hardware"]["graphics"], self.saved()["hardware"]["mesa"], self.saved()["iso"]["files"]), ("nvidia", ["opencl"], []))
+        self.assertEqual([one["code"] for one in self.ask("GET", "/api/state")[1]["switched"]], ["FIL-01"])
+        self.ask("POST", "/api/compat/undo", {"id": "other-linux-nvidia-driver-620_amd64.deb"})
+        self.assertEqual(self.saved()["iso"]["files"], ["nvidia-driver-620_amd64.deb"])
+        self.assertTrue(self.ask("GET", "/api/state")[1]["files"][0]["bytes"], "the file itself was not deleted")
+
+    def test_a_saved_profile_and_a_restore_get_the_same_check(self):
+        (self.root / "profiles").mkdir(exist_ok=True)
+        (self.root / "profiles/Old.json").write_text(json.dumps(rules.merge(rules.START, {"desktop": "xfce", "theme": {"macStyle": "tahoe"}})))
+        self.assertEqual(self.ask("POST", "/api/profiles/open", {"name": "Old"})[0], 200)
+        self.assertEqual((self.saved()["desktop"], self.saved()["theme"]["macStyle"]), ("xfce", "off"))
+        self.assertEqual([one["code"] for one in self.ask("GET", "/api/state")[1]["switched"]], ["DSK-01"])
+        entry = history.add(self.root, "export", {})
+        (self.root / ".studio/history" / entry / "profile.json").write_text(json.dumps(rules.merge(rules.START, {"install": {"secureBoot": True}})))
+        self.assertEqual(self.ask("POST", "/api/restore", {"id": entry})[0], 200)
+        self.assertIs(self.saved()["install"]["secureBoot"], False)
+
+    def test_the_same_check_runs_just_before_a_build(self):
+        # As when someone changes the file by hand.
+        (self.root / "profile.json").write_text(json.dumps(rules.merge(rules.START, {"theme": {"glassEffect": "strong"}})))
+        with unittest.mock.patch.object(self.server.job, "start", return_value=True) as start:
+            status, answer = self.ask("POST", "/api/check", {})
+            self.assertEqual((status, answer["switched"], start.called), (409, True, False), "the person sees it first")
+            self.assertEqual(self.saved()["theme"]["glassEffect"], "off")
+            self.assertEqual((self.ask("POST", "/api/check", {})[0], start.called), (202, True))
+
+    def test_a_question_stays_one_until_it_is_answered(self):
+        self.ask("PUT", "/api/profile", {"desktop": "xfce"})
+        self.ask("PUT", "/api/profile", {"theme": {"macStyle": "tahoe"}})
+        self.ask("PUT", "/api/profile", {"tuning": {"smt": False}})
+        self.assertEqual((self.saved()["theme"]["macStyle"], self.saved()["desktop"]), ("tahoe", "xfce"), "another setting does not answer it")
+        with unittest.mock.patch.object(self.server.job, "start", return_value=True) as start:
+            self.assertEqual((self.ask("POST", "/api/check", {})[0], start.called), (409, False))
+            self.ask("PUT", "/api/profile", {"desktop": "gnome"})
+            self.assertEqual((self.ask("POST", "/api/check", {})[0], start.called), (202, True))
+
+    def test_a_package_that_nixos_cannot_make_goes_out_after_the_check(self):
+        self.ask("PUT", "/api/profile", {"packages": ["nope", "htop"]})
+        job = self.server.job
+        found = list(compat.from_answers(rules.complete(self.saved()), {"packages": {"nope": {"state": "missing"}, "htop": {"state": "unfree"}}, "drivers": {}}, {}))
+        job.start("check", [sys.executable, "-c", f"import sys; print('::' + {json.dumps(json.dumps({'compat': found}))}); sys.exit({pipeline.CONFLICT})"])
+        for _ in range(100):
+            if not job.running():
+                break
+            time.sleep(0.05)
+        self.assertEqual(self.saved()["packages"], ["htop"])
+        self.assertEqual([one["id"] for one in job.outcome["compat"]], ["package-htop"], "allowing proprietary programs is for the person to decide")
+        self.assertEqual([one["code"] for one in self.ask("GET", "/api/state")[1]["switched"]], ["PKG-02"])
+        self.ask("POST", "/api/compat/undo", {"id": "package-nope"})
+        self.assertEqual(self.saved()["packages"], ["nope", "htop"])
 
     def test_a_repair_of_what_a_check_found(self):
         job = self.server.job

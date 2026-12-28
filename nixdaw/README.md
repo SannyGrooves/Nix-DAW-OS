@@ -32,6 +32,7 @@ To change the image, edit `profile.json` (and put `.exe` files in `payload/`), t
 | [02-architecture](docs/02-architecture.md) | Impossible OS and SDK mapped onto NixOS |
 | [03-kernel](docs/03-kernel.md) | Custom kernel development: config, modules, patches, debugging |
 | [04-iso-builder](docs/04-iso-builder.md) | How the ISO is made, `profile.json`, changing and testing it |
+| [incompatability-settings-table](docs/incompatability-settings-table.md) | Which settings do not go together, with the evidence |
 | [05-windows-and-sdk](docs/05-windows-and-sdk.md) | Wine, SDK programs, two needed SDK fixes |
 | [06-desktop](docs/06-desktop.md) | GNOME, Plasma, XFCE, the MacOSStyle theme, features and keys |
 | [07-audio](docs/07-audio.md) | Latency, Ardour, plugins, Windows VSTs |

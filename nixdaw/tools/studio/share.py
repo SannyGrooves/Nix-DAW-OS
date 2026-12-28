@@ -65,7 +65,7 @@ def unpack(project, source, sniff):
             profile = json.loads(archive.read("profile.json"))
         except (ValueError, zipfile.BadZipFile, RuntimeError):
             raise rules.Refused({"file": "its profile.json cannot be read"})
-        errors = rules.validate(profile)
+        errors = rules.values(profile)
         if errors:
             raise rules.Refused(errors)
         profile.pop("plugins", None)

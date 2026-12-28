@@ -58,11 +58,13 @@
   .recipe p { margin: 2px 0 0; }
   .recipe button { flex: none; }
   .finding { border-left: 4px solid var(--warn); padding: 4px 0 4px 14px; margin: 12px 0; }
-  .finding.stop { border-color: var(--bad); }
+  .finding.stop, .finding.broken { border-color: var(--bad); }
+  .finding.done { border-color: var(--good); }
   .finding p { margin: 2px 0 8px; }
   .finding .row { align-items: center; }
   .finding .kind { font-size: 13px; color: var(--warn); }
-  .finding.stop .kind { color: var(--bad); }
+  .finding.stop .kind, .finding.broken .kind { color: var(--bad); }
+  .finding.done .kind { color: var(--good); }
   .caution { border-left: 4px solid var(--warn); background: #fdf6ea; padding: 10px 14px; margin: 0 0 12px; border-radius: 0 6px 6px 0; }
   .caution p { margin: 0 0 8px; }
   #profileList td:last-child { white-space: nowrap; }
@@ -292,10 +294,15 @@
 </nav>
 
 <main id="settings">
+  <div id="clash" role="status">
+    <div class="card" id="switchedCard" hidden><h3>Switched off for you</h3><p class="hint">These could not work together with your other choices. Everything else stayed as it was.</p><div id="switchedList"></div></div>
+    <div class="card" id="soonCard" hidden><h3>When you save, this is switched off</h3><div id="soonList"></div></div>
+    <div class="card" id="decideCard" hidden><h3>Choose what to keep</h3><p class="hint">These settings cannot work together. No image is made until you chose.</p><div id="decideList"></div></div>
+  </div>
   <section id="p-overview">
     <h2>Overview</h2>
     <div class="card"><h3>This image</h3><dl class="facts" id="facts"></dl></div>
-    <div class="card" id="compatCard" hidden><h3>Settings that do not go together</h3><p class="hint">Repair these before you build. A build also asks NixOS about every package you chose.</p><div id="compatList"></div></div>
+    <div class="card" id="compatCard" hidden><h3>Settings that work with limits</h3><p class="hint">You can build with these. A build also asks NixOS about every package you chose.</p><div id="compatList"></div></div>
     <div class="card" id="warningCard" hidden><h3>Needs attention</h3><ul class="warnings" id="warnings"></ul></div>
     <div class="card">
       <h3>Profiles</h3>
@@ -1259,10 +1266,7 @@ function fill() {
 function touched() {
   document.querySelectorAll("[data-when]").forEach((el) => {
     const [path, wanted] = el.dataset.when.split("=");
-    el.hidden = !wanted.split("|").includes(String(read(key(path))));
-    // A tick that belongs to another choice goes with it: nobody can see it any more.
-    const tick = el.matches("label.tick") && el.querySelector("[data-key]");
-    if (el.hidden && tick) tick.checked = false;
+    el.hidden = !wanted.split("|").includes(String(read(key(path)))); // its own setting stays: compat.py says so when that cannot work
   });
   const frames = Number(key("audio.quantum").value), rate = Number(key("audio.rate").value);
   $("bufferTime").textContent = frames > 0 ? `One buffer lasts ${(frames / rate * 1000).toFixed(1)} ms. Smaller answers faster; larger is safer against dropouts.` : "";
@@ -1271,6 +1275,7 @@ function touched() {
   if (!$("recipes").children.length) drawRecipes();
   desktopRules();
   drawBundles();
+  lookAhead();
   overview();
   preview();
   drawLook();
@@ -1296,8 +1301,10 @@ function showErrors(errors) {
   first?.scrollIntoView({ block: "center" });
   return rest.join(". ");
 }
+let switchedNow = false; // did the last save switch something off?
 async function save() {
   clearErrors();
+  switchedNow = false;
   if (!$("custom").value.trim()) key("customModule").checked = false;
   const body = changes();
   if (!dirty()) return true;
@@ -1316,7 +1323,10 @@ async function save() {
     if (rest) message(rest, "bad");
     return false;
   }
+  const before = new Set(state.switched.map((one) => one.id));
   await refresh();
+  switchedNow = state.switched.some((one) => !before.has(one.id));
+  if (switchedNow) { message("Saved. What could not work together was switched off: see the top of this page.", "good"); $("clash").scrollIntoView({ block: "nearest" }); }
   return true;
 }
 async function refresh() {
@@ -1451,8 +1461,7 @@ function overview() {
     ["Settings", dirty() ? "changed, not saved" : "saved"],
   ];
   $("facts").replaceChildren(...rows.flatMap(([a, b]) => [node("dt", {}, a), node("dd", {}, b)]));
-  $("compatCard").hidden = !state.compat.length;
-  drawFindings($("compatList"), state.compat);
+  drawClashes();
   $("warningCard").hidden = !state.warnings.length;
   $("warnings").replaceChildren(...state.warnings.map((w) => node("li", {}, w)));
 }
@@ -1468,11 +1477,44 @@ async function repair(fixes) {
   message(ok ? "Changed and saved. The settings from before are in the history, under Maintain." : problems(data), ok ? "good" : "bad");
   return ok;
 }
+const LEVELS = { stop: "Stops the build", broken: "Does not work", advice: "Works with limits" };
 function drawFindings(box, found) {
-  box.replaceChildren(...found.map((one) => node("div", { class: `finding ${one.level}` },
-    node("strong", {}, one.title), node("div", { class: "kind" }, one.level === "stop" ? "Stops the build" : "Advice"), node("p", {}, one.text),
+  box.replaceChildren(...found.map((one) => node("div", { class: `finding ${one.level}`, "data-code": one.code },
+    node("strong", {}, one.title), node("div", { class: "kind" }, LEVELS[one.level]), node("p", {}, one.text),
     node("div", { class: "row" }, ...one.fixes.map((fix, i) => node("button", { type: "button", onclick: () => repair([{ one, fix: i }]) }, fix.label)),
       node("button", { type: "button", class: "plain", onclick: () => { show(one.page); scrollTo(0, 0); } }, "Open its page")))));
+}
+/* What the builder switched off, what it will switch off, and what it has to ask. On top of every page. */
+let looked = null, looking = 0; // the same for changes that are not saved yet
+async function answered(path, id, text) {
+  if (path === "undo" && dirty() && !await save()) return;
+  const { ok, data } = await call("POST", `/api/compat/${path}`, JSON.stringify({ id }));
+  await refresh();
+  message(ok ? text : problems(data), ok ? "good" : "bad");
+}
+function drawClashes() {
+  const now = dirty() && looked || { switched: [], found: state.compat };
+  const done = (one, ...buttons) => node("div", { class: "finding done", "data-code": one.code },
+    node("strong", {}, one.title), node("p", {}, one.text), node("div", { class: "kind" }, node("span", { "aria-hidden": "true" }, "✓ "), node("span", {}, one.done)), buttons.length ? node("div", { class: "row" }, ...buttons) : null);
+  $("switchedCard").hidden = !state.switched.length;
+  $("switchedList").replaceChildren(...state.switched.map((one) => done(one,
+    node("button", { type: "button", onclick: () => answered("undo", one.id, "Put back. Now choose what to keep.") }, "Undo"),
+    node("button", { type: "button", class: "plain", onclick: () => answered("seen", one.id, "") }, "OK"))));
+  $("soonCard").hidden = !now.switched.length;
+  $("soonList").replaceChildren(...now.switched.map((one) => done(one)));
+  const decide = now.found.filter((one) => one.level !== "advice"), limits = now.found.filter((one) => one.level === "advice");
+  $("decideCard").hidden = !decide.length;
+  drawFindings($("decideList"), decide);
+  $("compatCard").hidden = !limits.length;
+  drawFindings($("compatList"), limits);
+}
+function lookAhead() {
+  clearTimeout(looking);
+  if (!dirty()) { looked = null; return; }
+  looking = setTimeout(async () => {
+    const { ok, data } = await call("POST", "/api/compat/look", JSON.stringify(changes()));
+    if (ok && dirty()) { looked = data; drawClashes(); }
+  }, 300);
 }
 function drawApps() {
   const rows = state.apps.map((a) => node("tr", {}, node("td", {}, a.name), node("td", {}, a.file), node("td", {}, a.present ? size(a.bytes) : "file missing"), node("td", { class: "code" }, a.sha256 || ""),
@@ -2230,11 +2272,11 @@ function showJob() {
   drawFindings($("conflictList"), found);
   $("conflictNext").hidden = !waits;
   $("repairAll").hidden = !found.some((one) => one.fixes.length);
-  $("anyway").hidden = !found.length || !["export", "image"].includes(job.kind);
+  $("anyway").hidden = !found.length || found.some((one) => one.level !== "advice") || !["export", "image"].includes(job.kind);
   $("again").hidden = found.length > 0;
-  if (waits && !running && !found.length) { $("result").textContent = "All of them are repaired. Nothing was built yet."; $("result").className = "result good"; }
+  if (waits && !running && !found.length) { $("result").textContent = state.switched.length ? "What could not work was switched off: see the top of this page. Nothing was built yet." : "All of them are repaired. Nothing was built yet."; $("result").className = "result good"; }
   // The list names each of them, so the sentence above it is short.
-  if (waits && !running && found.some((one) => one.level === "stop")) $("result").textContent = "Some settings stop the build. Nothing was built yet.";
+  if (waits && !running && found.some((one) => one.level !== "advice")) $("result").textContent = "Some settings cannot work together. Nothing was built yet.";
   $("blocked").hidden = running || !o.blocked;
   $("existing").hidden = running || !o.exists;
   // Not for an ISO that is there already, or one that only failed its test: those have a button of their own.
@@ -2257,12 +2299,14 @@ async function poll() {
 async function start(path, body = {}, saveFirst = true) {
   message("");
   if (saveFirst && !await save()) return false;
+  if (saveFirst && switchedNow) return false; // the person sees that first, and starts again
   clearErrors();
   const { ok, data } = await call("POST", path, JSON.stringify(body));
   if (data.exists && await ask("Replace the earlier file?", `${data.errors.out.split(". Replace it")[0]}.\nTo keep it, press Cancel and change the version under Name and look.`, "Replace")) {
     last = { ...body, replace: true };
     return start(path, last, false);
   }
+  if (data.switched) { await refresh(); message(problems(data), "bad"); $("clash").scrollIntoView({ block: "nearest" }); return false; }
   if (!ok) { message(showErrors(data.errors) || "Check the marked field.", "bad"); return false; }
   job = { ...(job || {}), running: true, steps: [], outcome: {} };
   await poll();
@@ -2283,9 +2327,7 @@ $("makeImage").onclick = () => imaging();
 /* The same job again, after its settings were repaired or when the advice is not followed. */
 const goOn = (more = {}) => job.kind === "export" ? exporting({ ...last, ...more }) : job.kind === "image" ? imaging({ ...last, ...more }) : start(`/api/${job.kind}`);
 $("again").onclick = () => goOn();
-$("anyway").onclick = async () => {
-  if (!job.outcome.compat.some((one) => one.level === "stop") || await ask("Continue with settings that stop the build?", "NixOS will most likely refuse them, or stop halfway.", "Continue anyway")) goOn({ anyway: true });
-};
+$("anyway").onclick = () => goOn({ anyway: true });
 $("repairAll").onclick = async () => {
   const all = job.outcome.compat, left = all.filter((one) => !one.fixes.length);
   if (await repair(all.filter((one) => one.fixes.length).map((one) => ({ one, fix: 0 })))) goOn(left.length ? { anyway: true } : {});
@@ -2357,30 +2399,27 @@ tabs.forEach((tab, i) => {
   };
 });
 
-/* The MacOSStyle theme works on GNOME only. rules.py and lib/profile.nix refuse the same combination. */
+/* The MacOSStyle theme works on GNOME only, and has its own icons, pointer and colours. compat.py asks what to keep. */
 const MAC_OWN = ["#iconSet", "#iconTheme", "#iconChoose", "#scheme", "#schemeEdit", "#schemePicture", "#schemeImport", "#swatches input", "#cursor",
   '[data-key="theme.panelPosition"]', '[data-key="theme.panelCentred"]', '[data-key="theme.panelFloating"]'];
 function desktopRules() {
   const mac = macStyle() !== "off", name = $("macStyle").selectedOptions[0]?.text;
-  for (const other of $("desktop").options) other.disabled = mac && other.value !== "gnome";
   document.querySelectorAll(MAC_OWN.join()).forEach((el) => { el.disabled = mac; });
   document.querySelectorAll('#glassEffect, [data-glass]').forEach((el) => { el.disabled = key("desktop").value !== "plasma"; });
   drawFileManagers();
-  $("desktopNote").textContent = !mac ? "" : `${name} is made for GNOME: its dock and blur are GNOME extensions. For another desktop, first set MacOSStyle theme to Off.`;
+  $("desktopNote").textContent = !mac ? "" : `${name} is made for GNOME: its dock and blur are GNOME extensions.`;
 }
 /* Each desktop has its own terminal, settings and file manager, under other names. */
 const DESKTOPS = { gnome: "GNOME", plasma: "KDE Plasma", xfce: "XFCE" };
-const OWN_FILES = { gnome: "nautilus", plasma: "dolphin", xfce: "thunar" };
 function useDesktop(name) {
   const files = key("fileManager"), place = ["plasma", "gnome", "xfce"].indexOf(name);
   key("desktop").value = name;
-  if (files.value === "nautilus" || files.value === "thunar") files.value = OWN_FILES[name];
   const twin = Object.fromEntries(state.looks.twins.flatMap((same) => same.map((pin) => [pin, same[place]])));
   lists["taskbar.pinned"] = [...new Set(lists["taskbar.pinned"].map((pin) => pin === FOLDERS[files.value] ? pin : twin[pin] ?? pin))];
   drawList(document.querySelector('[data-list="taskbar.pinned"]'));
 }
 $("desktop").addEventListener("change", () => { useDesktop($("desktop").value); touched(); });
-$("macStyle").addEventListener("change", () => { if (macStyle() !== "off") useDesktop("gnome"); touched(); });
+$("macStyle").addEventListener("change", touched);
 
 /* The file managers to choose from. "words" is what else you can search for. */
 const FILE_MANAGERS = [

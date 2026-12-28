@@ -208,15 +208,19 @@ def preflight(out=None, store=Path("/nix/store"), extra=0, build_needs=None, out
     step("preflight", "done", note)
 
 
+WORDS = {"stop": "Stops the build", "broken": "Does not work", "advice": "Advice"}
+
+
 def accepted_file(project):
     return project / ".studio" / "accepted-advice.json"
 
 
-def conflicts(project, anyway=False, ask=False):
+def conflicts(project, anyway=False, ask=False, target="iso"):
     """Look for settings that do not go together, with advice for each. This stops the job when one of them
-    stops the build, and with `ask` also at new advice. `anyway` goes on, and does not ask the same again."""
+    stops the build or cannot work, whatever the options say, and with `ask` also at new advice. `anyway`
+    goes on after advice, and does not ask the same again."""
     step("compat", "running")
-    found = compat.quick(project)
+    found = compat.quick(project, target=target)
     try:
         found += compat.deep(project)
     except ValueError as problem:
@@ -227,23 +231,24 @@ def conflicts(project, anyway=False, ask=False):
         accepted = json.loads(accepted_file(project).read_text())
     except (OSError, ValueError):
         accepted = []
-    advice = [one["id"] for one in found if one["level"] != "stop"]
+    advice = [one["id"] for one in found if one["level"] == "advice"]
     # Advice that no longer fits is forgotten, so that it comes back when the setting does.
     known = [name for name in advice if anyway or name in accepted]
     if known != accepted:
         accepted_file(project).parent.mkdir(exist_ok=True)
         write(accepted_file(project), json.dumps(known))
-    stops = [one for one in found if one["level"] == "stop"]
-    new = [one for one in found if one["level"] != "stop" and one["id"] not in accepted]
+    stops = [one for one in found if one["level"] != "advice"]
+    new = [one for one in found if one["level"] == "advice" and one["id"] not in known]
     for one in stops + new:
-        print(f"{'Stops the build' if one['level'] == 'stop' else 'Advice'}: {one['title']}. {one['text']}"
+        print(f"{WORDS[one['level']]} ({one['code']}): {one['title']}. {one['text']}"
               + (f" What you can do: {' / '.join(fix['label'] for fix in one['fixes'])}." if one["fixes"] else ""), flush=True)
-    if not anyway:
+    if stops or ask and new:
         tell(compat=stops + new)
-        if stops or ask and new:
-            step("compat", "failed", f"{len(stops)} to repair, {len(new)} to look at")
-            raise Failed("These settings stop the build: " + "; ".join(one["title"] for one in stops) + "." if stops
-                         else "Nothing was built yet. Read the advice first.", CONFLICT)
+        step("compat", "failed", f"{len(stops)} to repair, {len(new)} to look at")
+        raise Failed("These settings do not go together: " + "; ".join(one["title"] for one in stops) + "." if stops
+                     else "Nothing was built yet. Read the advice first.", CONFLICT)
+    if new:
+        tell(compat=new)
     step("compat", "done", "" if not found else f"{len(found)} known")
 
 
@@ -551,7 +556,7 @@ def disk_image(project, kind, out, replace, anyway=False, ask=False):
     step("save", "running")
     track(project)
     step("save", "done")
-    conflicts(project, anyway, ask)
+    conflicts(project, anyway, ask, "image")
     step("check", "running")
     output([*NIX, "eval", "--raw", f".#packages.x86_64-linux.image-{kind}.drvPath"], cwd=project)
     step("check", "done")
@@ -662,7 +667,7 @@ def main():
     sub.add_argument("--out", type=Path, default=Path("dist"))
     sub.add_argument("--replace", action="store_true", help="replace an image with the same name")
     for sub in (commands.choices["export"], commands.choices["image"]):
-        sub.add_argument("--anyway", action="store_true", help="go on with settings that do not go together")
+        sub.add_argument("--anyway", action="store_true", help="go on after advice; settings that cannot work together still stop the build")
         sub.add_argument("--ask", action="store_true", help="stop at new advice too, before anything is built")
     sub = commands.add_parser("update", help="try newer packages without changing the project")
     sub.add_argument("--test", choices=("full", "quick", "none"), default="full")

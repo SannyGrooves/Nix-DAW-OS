@@ -259,10 +259,17 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(self.export(), pipeline.CONFLICT)
         found = next(m["compat"] for m in self.messages if "compat" in m)
         self.assertEqual([(one["id"], one["level"]) for one in found], [("package-nope", "stop"), ("driver-r8125", "stop"), ("package-slow", "advice")])
-        self.assertIn("Stops the build: There is no package named nope", self.text)
+        self.assertIn("Stops the build (PKG-02): There is no package named nope", self.text)
         self.assertNotIn(" build ", (self.fake / "calls").read_text())
         self.assertEqual(self.run_job("check"), pipeline.CONFLICT)
-        self.assertEqual(self.export("--anyway"), 0, self.text)
+        self.assertEqual(self.export("--anyway"), pipeline.CONFLICT, "no option builds an image with settings that cannot work")
+        self.assertNotIn(" build ", (self.fake / "calls").read_text())
+
+    def test_what_builds_but_does_not_work_stops_the_export_too(self):
+        (self.root / "profile.json").write_text(json.dumps({"schema": 1, "desktop": "xfce", "theme": {"glassEffect": "strong"}, "branding": {"fileName": "demo"}}))
+        self.assertEqual(self.export("--anyway"), pipeline.CONFLICT)
+        self.assertIn("Does not work (DSK-06): The glass effect works on KDE Plasma only", self.text)
+        self.assertNotIn(" build ", (self.fake / "calls").read_text())
 
     def test_advice_is_asked_once_and_comes_back_with_the_setting(self):
         def use(wine):

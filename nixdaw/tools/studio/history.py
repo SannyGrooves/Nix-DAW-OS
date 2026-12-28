@@ -62,7 +62,7 @@ def restore(project, name):
     if not ENTRY.fullmatch(name) or not source.is_dir():
         raise rules.Refused({"id": "no such entry"})
     profile = json.loads((source / "profile.json").read_text())
-    errors = rules.validate(profile)
+    errors = rules.values(profile)
     if errors:
         raise rules.Refused(errors)
     missing = [app["file"] for app in profile.get("apps", []) if not (Path(project) / "payload" / app["file"]).is_file()]

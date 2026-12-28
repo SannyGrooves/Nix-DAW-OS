@@ -225,7 +225,7 @@ lib.mkIf profile.windows.enable {
       Exec=${pluginInstaller}/bin/nixdaw-plugins first-start
       Icon=system-software-install
       NoDisplay=true
-      OnlyShowIn=KDE;GNOME;
+      OnlyShowIn=KDE;GNOME;XFCE;
       X-KDE-autostart-phase=2
     '';
   };

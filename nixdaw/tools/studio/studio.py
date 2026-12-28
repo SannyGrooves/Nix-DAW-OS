@@ -105,9 +105,85 @@ class Project:
         data = json.loads(self.profile.read_text())
         return rules.complete(data)
 
-    def _write(self, data):
+    def _write(self, data, chosen=None):
+        """Save the settings, after what cannot work in them is switched off. `chosen`: what the person chose last.
+        Without it, that is the difference with the settings of now."""
+        if chosen is None:
+            chosen = compat.latest(json.loads(self.profile.read_text()), data)
+        known = self.switched()
+        data, notices = compat.settle(self.root, data, chosen, known["kept"])
         write_atomically(self.profile, (json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode())
+        self._remember(known, notices)
         builder.keep_copy(self.root)
+
+    def _switched(self):
+        return self.root / ".studio" / "switched.json"
+
+    def switched(self):
+        """What the builder switched off, for the page, and what the person put back since."""
+        try:
+            known = json.loads(self._switched().read_text())
+            return {"notices": list(known["notices"]), "kept": list(known["kept"])}
+        except (OSError, ValueError, KeyError, TypeError):
+            return {"notices": [], "kept": []}
+
+    def _remember(self, known, more=()):
+        # A clash that is gone is no longer one the person wanted: when it comes back, the builder helps again.
+        # The ones about packages only NixOS can see, so those stay.
+        there = {one["id"]: one["level"] for one in compat.quick(self.root)}
+        # What is still open after this was put to the person as a question, and stays one.
+        kept = [name for name in dict.fromkeys([*known["kept"], *(name for name, level in there.items() if level != "advice")]) if name in there or name.startswith(("package-", "driver-"))]
+        new = {one["id"] for one in more}
+        now = {"notices": [one for one in known["notices"] if one["id"] not in new] + list(more), "kept": kept}
+        if now != self.switched():
+            write_atomically(self._switched(), json.dumps(now, indent=2, ensure_ascii=False).encode())
+
+    def settle(self, found=None):
+        """The same check for settings that are here already, such as just before a build. Returns the notices.
+        `found`: what NixOS said about the packages, from `compat.deep`."""
+        with self.lock:
+            known, data = self.switched(), json.loads(self.profile.read_text())
+            if rules.values(data):
+                return []
+            done, notices = compat.settle(self.root, data, (), known["kept"], found)
+            if notices:
+                write_atomically(self.profile, (json.dumps(done, indent=2, ensure_ascii=False) + "\n").encode())
+                self._remember(known, notices)
+                builder.keep_copy(self.root)
+            return notices
+
+    def asks(self, target):
+        """Is there a question on the page that has to be answered before this is made?"""
+        open_, here = ({one["id"] for one in compat.quick(self.root, target=to) if one["level"] != "advice"} for to in (target, "iso"))
+        return bool(open_ & here)
+
+    def undo(self, name):
+        """Put back what the builder switched off. From then on it asks about this clash."""
+        with self.lock:
+            known = self.switched()
+            one = next((one for one in known["notices"] if one["id"] == name), None)
+            if not one:
+                raise Refused({"undo": "this was put back already"})
+            known = {"notices": [other for other in known["notices"] if other["id"] != name], "kept": [*known["kept"], name]}
+            data = compat.apply(json.loads(self.profile.read_text()), one["undo"])
+            write_atomically(self._switched(), json.dumps(known, indent=2, ensure_ascii=False).encode())
+            self._write(data, ())
+
+    def seen(self, name):
+        with self.lock:
+            known = self.switched()
+            self._remember({**known, "notices": [one for one in known["notices"] if one["id"] != name]})
+
+    def look(self, changes):
+        """What would saving these changes switch off, and what would it ask? Nothing is written."""
+        if not isinstance(changes, dict):
+            raise Refused({"request": "a group of settings"})
+        old = json.loads(self.profile.read_text())
+        data = rules.merge(old, {key: value for key, value in changes.items() if key in rules.DEFAULTS})
+        if rules.values(data):
+            return {"switched": [], "found": compat.quick(self.root)}
+        done, notices = compat.settle(self.root, data, compat.latest(old, data), self.switched()["kept"])
+        return {"switched": notices, "found": compat.quick(self.root, done)}
 
     def save(self, changes):
         """Merge the changes into the profile. One wrong value and nothing is saved."""
@@ -116,7 +192,7 @@ class Project:
         errors = {key: "this tool does not edit that" for key in changes if key not in rules.DEFAULTS or key in ("schema", "apps", "plugins")}
         with self.lock:
             data = rules.merge(json.loads(self.profile.read_text()), changes)
-            errors.update({field(path): message for path, message in rules.validate(data).items()})
+            errors.update({field(path): message for path, message in rules.values(data).items()})
             zone = data.get("locale", {}).get("timeZone")
             if changes.get("customModule") and "customModule" not in errors and custom.problem(self.root):
                 errors["customModule"] = custom.problem(self.root)
@@ -321,7 +397,7 @@ class Project:
             history.add(self.root, "before import", {})
             # A settings zip has no plug-in installers in it, so the ones here stay.
             plugins = json.loads(self.profile.read_text()).get("plugins", [])
-            self._write({**share.unpack(self.root, source, sniff), **({"plugins": plugins} if plugins else {})})
+            self._write({**share.unpack(self.root, source, sniff), **({"plugins": plugins} if plugins else {})}, ())
 
     def set_custom(self, data):
         """Your own NixOS settings. Without a text they are off."""
@@ -339,17 +415,22 @@ class Project:
 
     def use_profile(self, name):
         with self.lock:
-            self._write(profiles.use(self.root, name))
+            self._write(profiles.use(self.root, name), ())
+
+    def restore(self, name):
+        with self.lock:
+            history.restore(self.root, name)
+            self.settle()
 
     def reset(self):
         with self.lock:
-            self._write(profiles.reset(self.root))
+            self._write(profiles.reset(self.root), ())
 
     def repair(self, changes):
         """The changes of a fix in compat.py. The settings of now go into the history first."""
         with self.lock:
             data = compat.apply(json.loads(self.profile.read_text()), changes)
-            errors = rules.validate(data)
+            errors = rules.values(data)
             if errors:
                 raise Refused({field(path): message for path, message in errors.items()})
             history.add(self.root, "before repair", {})
@@ -438,6 +519,7 @@ class Job:
         self.cancelled, self.started = False, None
         self.log = collections.deque(maxlen=400)
         self.steps, self.outcome, self.progress = [], {}, None
+        self.ended = lambda: None  # the server's own work after a job
 
     def running(self):
         return self.process is not None and self.code is None
@@ -469,7 +551,12 @@ class Job:
                     self._progress(line[2:])
                 else:
                     self.log.append(line.rstrip("\n"))
-        self.code = process.wait()
+        code = process.wait()
+        try:
+            if code == pipeline.CONFLICT:
+                self.ended()
+        finally:
+            self.code = code
 
     def _progress(self, line):
         """A line from pipeline.py: the state of a step, or part of the outcome."""
@@ -630,6 +717,7 @@ class Handler(BaseHTTPRequestHandler):
             "release": {**packages.locked(project.root)},
             "warnings": project.warnings(),
             "compat": compat.quick(project.root),
+            "switched": project.switched()["notices"],
             "history": project_history[:100],
             "custom": custom.state(project.root),
             "building": building.read(project.root),
@@ -752,7 +840,7 @@ class Handler(BaseHTTPRequestHandler):
             if method == "POST" and path == "/api/restore":
                 if job.running():
                     return self.answer(409, busy)
-                history.restore(project.root, str(json.loads(data).get("id", "")))
+                project.restore(str(json.loads(data).get("id", "")))
                 return self.answer(200, {})
             if method == "POST" and path == "/api/reset":
                 if job.running():
@@ -763,6 +851,13 @@ class Handler(BaseHTTPRequestHandler):
                 if job.running():
                     return self.answer(409, busy)
                 self.repair(json.loads(data).get("fixes"))
+                return self.answer(200, {})
+            if method == "POST" and path == "/api/compat/look":
+                return self.answer(200, project.look(json.loads(data)))
+            if method == "POST" and path in ("/api/compat/undo", "/api/compat/seen"):
+                if job.running():
+                    return self.answer(409, busy)
+                getattr(project, path.rsplit("/", 1)[1])(json.loads(data).get("id"))
                 return self.answer(200, {})
             if method == "POST" and path == "/api/check":
                 return self.begin("check", self.server.check_command, None)
@@ -846,6 +941,11 @@ class Handler(BaseHTTPRequestHandler):
     def begin(self, kind, argv, out):
         if self.server.job.running():
             return self.answer(409, {"errors": {"job": "something is already running"}})
+        if kind in ("export", "image", "check", "preview") and self.server.project.settle():
+            # Never without saying so: the person sees what changed, and starts the build again.
+            return self.answer(409, {"switched": True, "errors": {"job": "Some settings could not work together and were switched off. Look at them above, and start again"}})
+        if kind in ("export", "image", "check", "preview") and self.server.project.asks("image" if kind == "image" else "iso"):
+            return self.answer(409, {"switched": True, "errors": {"job": "Some settings cannot work together. Choose above what to keep, and start again"}})
         self.server.project.track()
         if not self.server.job.start(kind, argv, out):
             return self.answer(409, {"errors": {"job": "something is already running"}})
@@ -876,6 +976,8 @@ def make_server(root, token, port=8642, check_command=None, export_command=None,
     server.index = packages.Index(root)
     server.newest = builder.Newest(root)
     server.job = Job(Path(root))
+    # NixOS found packages that cannot be made: those go out of the list, and the page says so before the next try.
+    server.job.ended = lambda: server.job.repaired([one["id"] for one in server.project.settle(server.job.outcome.get("compat", []))])
     server.job_command = job_commands or (lambda *arguments: job_command(root, *arguments))
     server.check_command = check_command or server.job_command("check")
     server.export_command = export_command or (lambda out, *options: server.job_command("export", "--out", out, *options))

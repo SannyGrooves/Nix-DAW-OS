@@ -11,13 +11,15 @@
 | MacOS WhiteSur | MacOS Tahoe |
 | --- | --- |
 | [![MacOS WhiteSur in light mode, with a file window and the dock](site/img/macos-whitesur.jpg)](#icons-and-theme) | [![MacOS Tahoe in dark mode, with a file window and the dock](site/img/macos-tahoe.jpg)](#icons-and-theme) |
+| **Smooth, a second desktop** | **RustyFiles, the file manager** |
+| [![Smooth on DAW-OS, with Start open above its floating bar](site/img/smooth.jpg)](#smooth-a-second-desktop) | [![RustyFiles in the colours of MacOS WhiteSur](site/img/rustyfiles-whitesur.jpg)](#file-manager) |
 
-DAW-OS is built on NixOS 26.11. The audio settings are tuned for low latency from the first start, Windows programs run through Wine, and you choose the desktop: GNOME, if you like with a macOS look, KDE Plasma with a Windows 11 look, or XFCE for older computers.
+DAW-OS is built on NixOS 26.11. The audio settings are tuned for low latency from the first start, Windows programs run through Wine, and you choose the desktop: GNOME, if you like with a macOS look, KDE Plasma with a Windows 11 look, or XFCE for older computers. [Smooth](#smooth-a-second-desktop) can be added as a second desktop.
 
 > [!IMPORTANT]
 > **DAW-OS is an early version.** It is tested in virtual machines only, so not yet on a real PC, with an audio interface or with a commercial DAW. Do not put it on a computer you depend on. [What was tested](#what-was-tested)
 
-**Contents:** [What you get](#what-you-get) · [Installation guide](#installation-guide) · [Make and start your ISO](#make-and-start-your-iso) · [Icons and theme](#icons-and-theme) · [File manager](#file-manager) · [Windows plug-ins](#windows-plug-ins-many-at-once) · [Latency Checker](#latency-checker) · [Install on a disk](#install-on-a-disk) · [How it fits together](#how-it-fits-together) · [What was tested](#what-was-tested) · [Guides](#guides)
+**Contents:** [What you get](#what-you-get) · [Installation guide](#installation-guide) · [Make and start your ISO](#make-and-start-your-iso) · [Icons and theme](#icons-and-theme) · [Smooth](#smooth-a-second-desktop) · [File manager](#file-manager) · [Windows plug-ins](#windows-plug-ins-many-at-once) · [Latency Checker](#latency-checker) · [Install on a disk](#install-on-a-disk) · [How it fits together](#how-it-fits-together) · [What was tested](#what-was-tested) · [Guides](#guides)
 
 ## What you get
 
@@ -29,6 +31,7 @@ DAW-OS is built on NixOS 26.11. The audio settings are tuned for low latency fro
 | **Music software** | Ardour, Surge XT, LSP, Calf, x42 and Dragonfly Reverb, FFmpeg with the usual codecs, and any other package from NixOS |
 | **Windows programs** | Wine 11 with an ASIO driver, and yabridge for Windows VST2, VST3 and CLAP plug-ins in Linux programs |
 | **Your own look** | A theme editor with 28 colour schemes, the DAW-OS glass and dark icons, or your own icons from a .zip. The taskbar and menus can look like glass |
+| **A second desktop** | [Smooth](https://github.com/SannyGrooves/smooth-linux-), if you tick it in the builder: a floating bar, Start and quick settings, to choose on the sign-in screen |
 | **File manager** | RustyFiles, with the look of Windows Explorer, or KDE's Dolphin. It plays sound and video in its preview, and opens network shares |
 | **Your other devices** | [TwinDesk](https://github.com/SannyGrooves/NixOS-TwinDesk), if you tick it in the builder: one mouse and keyboard, clipboard and files for your computers and your phone |
 | **Older hardware** | Extra firmware, processor updates, and a start through UEFI or the older BIOS |
@@ -162,6 +165,23 @@ Open **Icons and theme** in the builder to change how the desktop looks. The pre
 
 Your colours are put into the desktop with [nixos-theme-sdk](https://github.com/SannyGrooves/nixos-theme-sdk). [Every setting is in guide 06](nixdaw/docs/06-desktop.md#icons-and-theme).
 
+## Smooth, a second desktop
+
+[Smooth](https://github.com/SannyGrooves/smooth-linux-) comes next to GNOME, KDE Plasma or XFCE and does not replace it. Tick **Smooth** in the builder, on the page **Desktop**. Then choose it on the sign-in screen; on GNOME it is behind the cogwheel. The live system signs in by itself, so sign out there first.
+
+![Smooth on DAW-OS: Start with pinned programs and all programs, above the floating bar](site/img/smooth.jpg)
+
+- **Floating bar:** free disk space, memory, processor, network, sound, clock and your pinned programs.
+- **Start:** search, pinned programs and all programs.
+- **Quick settings** include the audio buffer of PipeWire. With the JACK server `jack2`, the buffer and volume there do nothing.
+- **Your look:** it uses the icons, wallpaper, colours and pinned programs from the builder. The macOS themes and their dock stay on GNOME.
+
+![A Windows program's window on Smooth: Wine preparing itself at its first start](site/img/smooth-wine.jpg)
+
+*Wine at its first start, on Smooth*
+
+Smooth is off unless you choose it. It was tried in an emulator only, not with a sound card or a DAW. [Details and limits](nixdaw/docs/06-desktop.md#smooth)
+
 ## File manager
 
 Folders open in [RustyFiles](https://github.com/SannyGrooves/NixOS-rustyfiles), set to look like Windows Explorer. `Meta+E` starts it, and it is on the taskbar.
@@ -177,6 +197,12 @@ Folders open in [RustyFiles](https://github.com/SannyGrooves/NixOS-rustyfiles), 
 - **Find a file at once:** an index knows the names on all your drives. On KDE Plasma, `Meta+Space` opens quick search from any program while a RustyFiles window is open.
 - **Your colours:** on KDE Plasma it takes all colours of the theme that you chose in the builder.
 - **Tabs, two panes,** and columns for the artist, album or size of a picture. [Everything it can do](https://github.com/SannyGrooves/NixOS-rustyfiles#readme)
+
+With a macOS look, RustyFiles follows light or dark and shows the same icons as the rest of the desktop. Its window buttons move to the left but keep the shape of Windows.
+
+| On MacOS WhiteSur, light | On MacOS Tahoe, dark |
+| --- | --- |
+| ![RustyFiles on MacOS WhiteSur in light mode, above the dock](site/img/rustyfiles-whitesur.jpg) | ![RustyFiles on MacOS Tahoe in dark mode, above the dock](site/img/rustyfiles-tahoe.jpg) |
 
 ![A sound file playing in the preview pane, next to pictures of a video and a PDF file](site/img/rustyfiles-preview.jpg)
 
@@ -222,7 +248,7 @@ It can encrypt the disk; then you type a password at every start. Installing nex
 flowchart TB
   programs["<b>Programs</b><br/>Ardour, Surge XT, LSP, Calf<br/>Windows programs you add"]
   windows["<b>Windows support</b><br/>Wine 11, WineASIO, yabridge"]
-  desktop["<b>Desktop</b><br/>GNOME 51 or KDE Plasma 6,<br/>RustyFiles, your branding"]
+  desktop["<b>Desktop</b><br/>GNOME 51, KDE Plasma 6 or XFCE,<br/>Smooth if you add it,<br/>RustyFiles, your branding"]
   services["<b>System services</b><br/>PipeWire for ALSA, PulseAudio and JACK<br/>DAW mode"]
   kernel["<b>Linux 6.18, the standard NixOS build</b><br/>preempt=full, threadirqs, rcu_nocbs=all<br/>ntsync and a small example module"]
   hardware["<b>PC and audio interface</b>"]
@@ -278,7 +304,7 @@ flowchart TB
     direction TB
     linux["<b>Linux programs</b><br/>Ardour, LSP, Calf, Surge XT"]
     windows["<b>Windows programs</b><br/>DAWs and plug-ins you add"]
-    desktop["<b>Desktop</b><br/>GNOME 51 or KDE Plasma 6,<br/>RustyFiles"]
+    desktop["<b>Desktop</b><br/>GNOME 51, KDE Plasma 6 or XFCE,<br/>Smooth if you add it, RustyFiles"]
     wine["<b>Windows support</b><br/>Wine 11, WineASIO, yabridge"]
     sound["<b>Sound server</b><br/>PipeWire or JACK 2"]
     tools["<b>DAW-OS tools</b><br/>DAW mode, Latency Checker"]
@@ -414,7 +440,7 @@ The [architecture folder](architecture/) has the full schematic trees and a PDF.
 
 ## What was tested
 
-Last updated on 24 December 2026.
+Last updated on 28 December 2026.
 
 | Test | Result |
 | --- | --- |
@@ -436,6 +462,7 @@ Last updated on 24 December 2026.
 | The full start test on GNOME, in virtual machines [on GitHub](https://github.com/SannyGrooves/Nix-DAW-OS/actions/runs/51485095470): plain GNOME, MacOS WhiteSur (dark) and MacOS Tahoe (light), with RustyFiles and Wine. Theme, icons, mouse pointer, dock and blur are active at the first sign-in | GNOME 79 of 79, WhiteSur 82 of 82, Tahoe 82 of 82 |
 | Programs that install by themselves, on GNOME, four runs on GitHub | Everything installed each time (40 of 41 checks, once 41 of 41). In three runs a part of Wine crashed in the background |
 | RustyFiles with MacOS WhiteSur (light) and MacOS Tahoe (dark), looked at in an emulator | Right colours and icons, with the window buttons on the left. The buttons keep the shape of Windows |
+| Smooth, in a virtual machine: signing in, bar, Start, quick settings, tray and a first Wine window | All worked, with an earlier form of the same settings. A complete ISO with Smooth was not tried |
 | Real PCs, audio interfaces, measured round-trip latency, commercial DAWs, the realtime kernel | **Not tested** |
 
 ### Known problems

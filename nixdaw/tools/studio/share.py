@@ -2,7 +2,7 @@
 
 A custom.nix from a zip is never switched on here: see custom.py.
 
-The installers of plug-ins (payload/plugins/) are not in it."""
+The installers of plug-ins and the VST folders (payload/plugins/) are not in it."""
 import hashlib
 import io
 import json
@@ -33,6 +33,7 @@ def pack(project, out):
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
         # Plug-in installers stay out: gigabytes, and mostly not yours to pass on.
         profile.pop("plugins", None)
+        profile.pop("pluginFolders", None)
         archive.writestr("profile.json", json.dumps(profile, indent=2, ensure_ascii=False) + "\n")
         for name in wanted:
             if (project / name).is_file():
@@ -69,6 +70,7 @@ def unpack(project, source, sniff):
         if errors:
             raise rules.Refused(errors)
         profile.pop("plugins", None)
+        profile.pop("pluginFolders", None)
         needed = {"payload/" + app["file"] for app in profile.get("apps", [])}
         needed |= {"payload/files/" + name for name in profile.get("iso", {}).get("files", [])}
         needed |= {"branding/" + profile["branding"][k] for k in ("logo", "wallpaper", "bootImage") if profile.get("branding", {}).get(k)}

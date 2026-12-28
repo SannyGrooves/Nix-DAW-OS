@@ -619,6 +619,25 @@
     </div>
     <div class="card"><h3>Music programs</h3><div data-list="audio.daws" data-search></div></div>
     <div class="card"><h3>Plug-ins</h3><div data-list="audio.plugins" data-search></div></div>
+    <div class="card" id="vstCard">
+      <h3>Upload VST folder</h3>
+      <p>Choose a folder with plug-ins that work without an installer. Everything in it goes along: folders, presets and other files. DAW-OS looks inside each plug-in to see what it was made for.</p>
+      <div class="drop" id="vstDrop">
+        <button type="button" id="vstChoose">Upload VST folder</button>
+        <span>or drop a folder here. For .vst3, .dll, .so, .clap and .lv2.</span>
+        <input type="file" id="vstDir" webkitdirectory hidden>
+      </div>
+      <div class="progress" id="vstProgress" hidden><progress id="vstBar" max="100" aria-labelledby="vstText"></progress><p><span id="vstText"></span><button type="button" class="plain" id="vstStop">Stop</button></p></div>
+      <p class="result" id="vstResult" role="status"></p>
+      <details id="vstSkipped" hidden><summary>What was left out</summary><table id="vstSkippedList"></table></details>
+      <div class="ticks" id="vstFolders" hidden><table id="vstList"></table></div>
+      <ul class="hint">
+        <li><strong>Linux plug-ins</strong> are put in the plug-in folders of the system during the build. Music programs find them by themselves.</li>
+        <li><strong>Windows plug-ins</strong> are copied at the first sign-in. The bridge yabridge then shows them to Linux music programs. 64-bit only.</li>
+        <li><strong>Plug-ins for macOS</strong> do not work, and most .vst files are for macOS. A plug-in that needs its own installer, for example for a licence, goes under Windows programs.</li>
+      </ul>
+      <p class="hint">The files make the ISO larger. They stay on this computer and never go into git, but anyone who has the ISO can copy them, and most plug-ins may not be passed on.</p>
+    </div>
     <div class="card" data-when="audio.server=pipewire">
       <h3>My sound card</h3>
       <p class="hint">For a card that crackles, clicks or drifts. Change one thing at a time, and leave the rest as it is. An ISO for several computers needs none of this.</p>
@@ -1334,7 +1353,7 @@ async function refresh() {
   if (!ok) { message(data.errors?.connection || "Open the address that the tool printed in the terminal.", "bad"); return false; }
   state = data;
   $("version").textContent = state.builder;
-  fill(); touched(); drawApps(); drawFiles(); drawPlugins(); drawHistory(); drawCandidate(); drawProfiles();
+  fill(); touched(); drawApps(); drawFiles(); drawPlugins(); drawFolders(); drawHistory(); drawCandidate(); drawProfiles();
   return true;
 }
 
@@ -1787,14 +1806,14 @@ function plugFile(file) {
   const ending = file.name.match(INSTALLER)[0].toLowerCase();
   return (file.name.replace(INSTALLER, "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^[^A-Za-z0-9]+/, "").slice(0, 90) || "plugin") + ending;
 }
-function offer(files) {
+function offer(files, ticked = true) {
   const all = [...files], installers = all.filter((f) => INSTALLER.test(f.name));
   const folder = (f) => (f.path || "").split("/").slice(0, -1).join("/");
   const parts = new Set(all.filter((f) => f.path && /\.(bin|cab|7z|pak)$/i.test(f.name)).map(folder));
   const known = new Set(found.map((f) => `${f.file.path || f.file.name}:${f.file.size}`));
   for (const file of installers) {
     if (known.has(`${file.path || file.name}:${file.size}`)) continue;
-    found.push({ file, name: plugName(file), ticked: true, note: parts.has(folder(file)) ? "Has other files next to it. If it needs those, it will not work from the ISO." : "" });
+    found.push({ file, name: plugName(file), ticked, note: parts.has(folder(file)) ? "Has other files next to it. If it needs those, it will not work from the ISO." : "" });
   }
   $("plugResult").textContent = installers.length ? "" : "There is no .exe or .msi file in that.";
   $("plugResult").className = "result" + (installers.length ? "" : " bad");
@@ -1940,6 +1959,84 @@ $("plugDrop").ondrop = async (event) => {
   offer((await Promise.all(entries.map(dropped))).flat());
 };
 
+/* A whole folder with plug-ins. It is sent as one piece: a line with the names and sizes, and then the files. */
+const PLUGIN_ENDING = /\.(vst3|dll|so|clap|lv2)$/i, LEFT_OUT = { mac: "for macOS", 32: "32-bit", processor: "for another processor", aax: "for Pro Tools", lv2: "a Windows LV2 plug-in, which the bridge cannot use", unknown: "not a plug-in that DAW-OS knows" };
+let vstSending = null;
+function vstSay(text, tone = "") { $("vstResult").textContent = text; $("vstResult").className = `result ${tone}`; }
+async function uploadFolder(files) {
+  files = files.filter((f) => f.path && !/(^|\/)(\.DS_Store|Thumbs\.db|__MACOSX\/.*)$/i.test(f.path));
+  $("vstSkipped").hidden = true;
+  if (!files.some((f) => f.path.split("/").some((part) => PLUGIN_ENDING.test(part)))) return vstSay("There is no plug-in in that.", "bad");
+  // The chosen folder gives its name. When it is itself a plug-in, it has to stay a folder.
+  const roots = new Set(files.map((f) => f.path.split("/")[0])), root = [...roots][0];
+  const strip = roots.size === 1 && files.every((f) => f.path.includes("/")) && !/\.(vst3|lv2|clap|vst|component)$/i.test(root);
+  const list = files.map((f) => [strip ? f.path.slice(root.length + 1) : f.path, f.size]);
+  const name = roots.size === 1 ? root.replace(PLUGIN_ENDING, "") : "Plug-ins";
+  const body = new Blob([JSON.stringify(list) + "\n", ...files]);
+  const show = (sent) => {
+    $("vstBar").value = sent * 100 / body.size;
+    $("vstText").textContent = sent < body.size ? `Uploading ${files.length} files, ${size(body.size)}` : "Looking at the plug-ins";
+  };
+  vstSay("");
+  $("vstProgress").hidden = false; $("vstChoose").disabled = true;
+  show(0);
+  vstSending = send(`/api/folders?name=${encodeURIComponent(name)}`, body, show);
+  const { ok, stopped, data } = await vstSending.answer;
+  vstSending = null;
+  $("vstProgress").hidden = true; $("vstChoose").disabled = false;
+  await reload();
+  if (stopped) return vstSay("Stopped.");
+  if (!ok) return vstSay(problems(data), "bad");
+  const extra = data.installers.filter((path) => !/(^|\/)unins[^/]*$/i.test(path)), wanted = new Set(extra);
+  if (extra.length) offer(files.filter((f, i) => wanted.has(list[i][0])), false);
+  vstSay([data.already ? "This folder was on the list already." : data.folder ? `${data.plugins} plug-in${data.plugins === 1 ? "" : "s"} added.` : "There is no plug-in in that folder that works on DAW-OS.",
+    data.skippedCount ? `${data.skippedCount} left out.` : "",
+    extra.length ? `Installers in the folder: ${extra.length}. Choose which ones you want under Windows programs.` : ""].filter(Boolean).join("\n"), data.folder ? "good" : "bad");
+  $("vstSkipped").hidden = !data.skipped.length;
+  $("vstSkippedList").replaceChildren(...data.skipped.map((s) => node("tr", {}, node("td", { translate: "no" }, s.path), node("td", {}, LEFT_OUT[s.why]))));
+}
+function drawFolders() {
+  const list = state.pluginFolders;
+  $("vstFolders").hidden = !list.length;
+  $("vstList").replaceChildren(...list.map((f) => {
+    const parts = [f.linux ? `${f.linux} for Linux` : "", f.windows ? `${f.windows} for Windows` : ""].filter(Boolean).join(", ");
+    const info = node("td", { colspan: 2 }, f.name, node("small", { class: "kind" }, parts));
+    if (f.windows) {
+      const target = node("select", { "aria-label": `Where the Windows plug-ins of ${f.name} go` }, ...[["linux", "For Linux music programs"], ["windows", "For Windows programs"], ["both", "For both"]].map(([value, text]) => node("option", { value }, text)));
+      target.value = f.target;
+      target.onchange = () => folderChange("change", { files: [f.file], target: target.value });
+      info.append(node("div", { class: "itself" }, target));
+    }
+    if (f.plugins.length) info.append(node("details", {}, node("summary", {}, "Show the plug-ins"), node("p", { class: "hint", translate: "no" }, f.plugins.map((p) => `${p.name} (${p.format.toUpperCase()}, ${p.systems.join(" + ")})`).join("; "))));
+    return node("tr", {}, info, node("td", {}, f.present ? size(f.bytes) : "folder missing"),
+      node("td", {}, node("button", { type: "button", "aria-label": `Remove ${f.name}`, onclick: async () => {
+        if (await ask(`Remove ${f.name}?`, "The copy in the builder is deleted. Your own folder stays.", "Remove")) await folderChange("remove", { files: [f.file] });
+      } }, "Remove")));
+  }));
+}
+async function folderChange(what, body) {
+  const { ok, data } = await call("POST", `/api/folders/${what}`, JSON.stringify(body));
+  await reload();
+  vstSay(ok ? "" : problems(data), ok ? "" : "bad");
+}
+$("vstChoose").onclick = () => $("vstDir").click();
+$("vstStop").onclick = () => vstSending?.stop();
+$("vstDir").onchange = (event) => {
+  const files = [...event.target.files];
+  for (const file of files) file.path = file.webkitRelativePath;
+  event.target.value = "";
+  if (files.length) uploadFolder(files);
+};
+$("vstDrop").ondragover = (event) => { event.preventDefault(); $("vstDrop").classList.add("over"); };
+$("vstDrop").ondragleave = () => $("vstDrop").classList.remove("over");
+$("vstDrop").ondrop = async (event) => {
+  event.preventDefault();
+  $("vstDrop").classList.remove("over");
+  if (vstSending) return;
+  const entries = [...event.dataTransfer.items].map((i) => i.webkitGetAsEntry()).filter(Boolean);
+  uploadFolder((await Promise.all(entries.map(dropped))).flat());
+};
+
 /* After an upload the saved profile changes; keep what the person typed but did not save. */
 async function reload() {
   const { ok, data } = await call("GET", "/api/state");
@@ -1952,12 +2049,12 @@ async function reload() {
   }
   profile.icons = data.profile.icons;
   profile.iso = { ...profile.iso, files: data.profile.iso.files };
-  profile.apps = data.profile.apps; profile.plugins = data.profile.plugins; profile.branding = { ...profile.branding, ...Object.fromEntries(PICTURES.map(([k]) => [k, data.profile.branding[k]])) };
+  profile.apps = data.profile.apps; profile.plugins = data.profile.plugins; profile.pluginFolders = data.profile.pluginFolders; profile.branding = { ...profile.branding, ...Object.fromEntries(PICTURES.map(([k]) => [k, data.profile.branding[k]])) };
   if (!customChanged()) $("custom").value = data.custom.text;
   state = { ...data, profile };
   for (const [k] of PICTURES) branding[k] = data.profile.branding[k];
   stamp = Date.now();
-  drawApps(); drawFiles(); drawPlugins(); drawHistory(); drawCandidate(); drawProfiles(); touched();
+  drawApps(); drawFiles(); drawPlugins(); drawFolders(); drawHistory(); drawCandidate(); drawProfiles(); touched();
 }
 $("appChoose").onclick = () => $("appFile").click();
 function drawFiles() {
@@ -2195,9 +2292,9 @@ function buildPictureRows() {
 
 /* ---- jobs ---- */
 const STEPS = {
-  export: [["preflight", "Look at disk space"], ["save", "Save settings"], ["compat", "Look for settings that do not go together"], ["check", "Check settings"], ["plugins", "Add the plug-in installers"], ["build", "Build the system"], ["test", "Start it in an emulator"], ["publish", "Copy and compare"], ["record", "Write checksum and record"]],
-  update: [["preflight", "Look at disk space"], ["plugins", "Add the plug-in installers"], ["lock", "Look for newer packages"], ["compare", "Compare versions"], ["build", "Build the system"], ["test", "Start it in an emulator"]],
-  image: [["preflight", "Look at disk space"], ["save", "Save settings"], ["compat", "Look for settings that do not go together"], ["check", "Check settings"], ["plugins", "Add the plug-in installers"], ["build", "Build the system and the disk"], ["publish", "Copy and compare"]],
+  export: [["preflight", "Look at disk space"], ["save", "Save settings"], ["compat", "Look for settings that do not go together"], ["check", "Check settings"], ["plugins", "Add your plug-ins"], ["build", "Build the system"], ["test", "Start it in an emulator"], ["publish", "Copy and compare"], ["record", "Write checksum and record"]],
+  update: [["preflight", "Look at disk space"], ["plugins", "Add your plug-ins"], ["lock", "Look for newer packages"], ["compare", "Compare versions"], ["build", "Build the system"], ["test", "Start it in an emulator"]],
+  image: [["preflight", "Look at disk space"], ["save", "Save settings"], ["compat", "Look for settings that do not go together"], ["check", "Check settings"], ["plugins", "Add your plug-ins"], ["build", "Build the system and the disk"], ["publish", "Copy and compare"]],
   preview: [["compat", "Look for settings that do not go together"], ["check", "Check settings"], ["preview", "Work out the downloads"]],
   check: [["compat", "Look for settings that do not go together"], ["check", "Check settings"]], clean: [["clean", "Clean up"]],
 };
@@ -2232,7 +2329,7 @@ function showJob() {
   $("jobTitle").textContent = TITLES[job.kind];
   const marks = { done: "✓", running: "…", failed: "✕", skipped: "–", waiting: "" };
   const known = Object.fromEntries(job.steps.map((s) => [s.step, s]));
-  $("steps").replaceChildren(...(STEPS[job.kind] || []).filter(([id]) => id !== "plugins" || known[id] || state?.plugins.length).map(([id, title]) => {
+  $("steps").replaceChildren(...(STEPS[job.kind] || []).filter(([id]) => id !== "plugins" || known[id] || state?.plugins.length || state?.pluginFolders.length).map(([id, title]) => {
     let status = known[id]?.state || "waiting";
     if (status === "running" && !running) status = "failed";
     return node("li", { "data-state": status }, node("b", { "aria-label": status }, marks[status]), title, node("small", {}, known[id]?.note || ""));
@@ -2262,6 +2359,8 @@ function showJob() {
   else if (job.kind === "keep") { text = "The update is part of your project now. The earlier versions are in the history."; tone = "good"; }
   else if (job.kind === "discard") { text = "The update is gone. Your project did not change."; }
   if (o.field === "customModule" && !running) { customWrong(text); text = "Your own NixOS settings have a mistake. The page Expert says which one."; }
+  const lost = !running && Object.entries(r?.libraries || {});
+  if (lost?.length) text += "\n" + lost.map(([plugin, names]) => `${plugin} may not load: DAW-OS does not have ${names.join(", ")}.`).join("\n");
   $("result").textContent = text;
   $("result").className = `result ${tone}`;
   const parts = !running && r?.largest || [];

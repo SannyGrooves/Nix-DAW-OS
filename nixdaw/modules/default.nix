@@ -8,6 +8,7 @@
     ./devices.nix
     ./audio.nix
     ./audio-extras.nix
+    ./plugin-folders.nix
     ./performance.nix
     ./tray.nix
     ./windows.nix

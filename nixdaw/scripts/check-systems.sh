@@ -153,6 +153,21 @@ done
 # Combinations that stopped the build until docs/incompatability-settings-table.md was made.
 recipe() { echo "import os; p['customModule'] = 'custom.nix'; open(os.path.join(os.path.dirname(path), 'payload/custom.nix'), 'w').write('{ config, lib, pkgs, ... }:\n{\n' + '\n'.join(next(r['lines'] for r in json.load(open('lib/recipes.json')) if r['id'] == '$1')) + '\n}\n')"; }
 try empty-taskbar iso "p['taskbar']['pinned'] = []"
+# VST folders: Linux plug-ins are programs of the system, Windows ones are for nixdaw-plugins. The files are not needed for this.
+vst="p['pluginFolders'] = [dict(name=n, file=n, sha256=d * 64, linux=l, windows=w) for n, d, l, w in (('Linux', '1', 2, 0), ('Windows', '2', 0, 2), ('Both', '3', 1, 1))]"
+folders() { # name, system, changes to profile.json as Python, what is wanted
+  wanted "$1" || return 0
+  try "$1" "$2" "$3"
+  local got
+  got=$("${nix[@]}" eval --raw "path:$work/$1#nixosConfigurations.$2.config" --apply 'c:
+    let on = b: if b then "1" else "0"; in
+    "linux=${toString (builtins.length (builtins.filter (p: builtins.match "daw-os-vst-.*" (p.name or "") != null) c.environment.systemPackages))} windows=${on (c.environment.etc ? "nixdaw/plugins")} start=${on (c.environment.etc ? "xdg/autostart/nixdaw-first-start.desktop")}"')
+  [ "$got" = "$4" ] || { echo "FAILED  $1: $got"; return 1; }
+  echo "ok      $1: $got"
+}
+folders vst iso "$vst" "linux=2 windows=1 start=1"
+folders vst-installed installed "$vst" "linux=2 windows=1 start=1"
+folders vst-no-wine iso "$vst; p['windows']['enable'] = False" "linux=2 windows=0 start=0"
 try niri-plasma iso "$kde$(recipe niri)"
 try ssh-iso iso "$(recipe ssh)"
 try jack2 iso "p['audio']['server'] = 'jack2'"

@@ -147,17 +147,28 @@ let
       name = item.file;
       inherit (item) sha256;
     };
+  # VST folders with plug-ins for Windows. nixdaw-plugins copies them at the first start.
+  folders = lib.filter (item: item.windows > 0) profile.pluginFolders;
   pluginFiles = pkgs.linkFarm "nixdaw-plugins" (
     map (item: {
       name = item.file;
       path = pluginFile item;
     }) profile.plugins
+    ++ map (item: {
+      name = item.file;
+      path = pkgs.callPackage ../lib/outside-file.nix {
+        name = item.file;
+        inherit (item) sha256;
+        recursive = true;
+      };
+    }) folders
     ++ [
       {
         name = "names.json";
         path = pkgs.writeText "names.json" (
           builtins.toJSON {
             installers = profile.plugins;
+            inherit folders;
             inherit (profile.windows) parts;
           }
         );
@@ -167,7 +178,7 @@ let
   # The live system starts from nothing every time, so there it runs at every start.
   live = options ? isoImage;
   firstStart =
-    (profile.windows.parts != [ ] || lib.any (item: item.firstStart or false) profile.plugins)
+    (profile.windows.parts != [ ] || folders != [ ] || lib.any (item: item.firstStart or false) profile.plugins)
     && (!live || profile.windows.installLive);
 in
 lib.mkIf profile.windows.enable {
@@ -214,7 +225,7 @@ lib.mkIf profile.windows.enable {
       value.source = ../payload + "/${app.file}";
     }) profile.apps
   )
-  // lib.optionalAttrs (profile.plugins != [ ] || profile.windows.parts != [ ]) {
+  // lib.optionalAttrs (profile.plugins != [ ] || folders != [ ] || profile.windows.parts != [ ]) {
     "nixdaw/plugins".source = pluginFiles;
   }
   // lib.optionalAttrs firstStart {

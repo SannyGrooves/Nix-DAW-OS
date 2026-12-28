@@ -108,6 +108,8 @@
         kernel-config = kernel.configfile;
         kmod-nixdaw = installed.boot.kernelPackages.callPackage ./pkgs/kmod-nixdaw { };
         impossible-vm = pkgs.callPackage ./pkgs/impossible-vm.nix { };
+        # What the plug-ins in uploaded VST folders miss. The builder shows it after an export.
+        plugin-libraries = iso.daw.pluginLibraries;
         latency-tray = pkgs.callPackage ./pkgs/latency-tray { };
         rustyfiles = pkgs.callPackage "${self.inputs.rustyfiles}/nix/package.nix" { };
         ovmf = pkgs.OVMF.fd;

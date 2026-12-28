@@ -124,12 +124,13 @@ class Builder:
         """The files outside the settings that the settings name."""
         found = {f"payload/{app.get('file')}" for app in self.profile.get("apps", [])}
         found |= {f"payload/plugins/{plugin.get('file')}" for plugin in self.profile.get("plugins", [])}
+        found |= {f"payload/plugins/{folder.get('file')}" for folder in self.profile.get("pluginFolders", [])}
         if self.profile.get("icons", {}).get("set") == "import":
             found.add("payload/icons/icons.zip")
         return found
 
     def missing(self):
-        return [name for name in self.listed() if not (self.target / name).is_file()]
+        return [name for name in self.listed() if not (self.target / name).exists()]
 
     def only_here(self, folder):
         """Files of the user in a leftover folder that the builder itself does not have (any more)."""
@@ -176,8 +177,8 @@ class Builder:
             yield path, "upload that stopped"
         for folder in (self.target, self.target / "payload", self.target / "payload/plugins", self.target / "payload/icons", self.target / "branding", self.target / "profiles"):
             for path in sorted(folder.glob(".studio-*")):
-                if path.is_file():
-                    yield path, "file that was not finished"
+                if path.is_file() or path.is_dir() and not path.is_symlink():
+                    yield path, "file that was not finished" if path.is_file() else "folder that was not finished"
         candidate = self.studio / "candidate"
         if candidate.is_dir() and not (candidate / "candidate.json").is_file():
             yield candidate, "try of newer packages that stopped"
@@ -204,12 +205,12 @@ class Builder:
         return sorted(folders), isos
 
     def unused(self):
-        """Installers in the builder's folder that are not in the settings, so not on the next ISO."""
+        """Installers and VST folders in the builder's folder that are not in the settings, so not on the next ISO."""
         there = [p for p in (self.target / "payload").glob("*") if p.suffix.lower() in (".exe", ".msi")]
         there += (self.target / "payload/plugins").glob("*")
         there += (self.target / "payload/icons").glob("*.zip")
         listed = self.listed()
-        return [p for p in sorted(there) if p.is_file() and not p.is_symlink() and not p.name.startswith(".")
+        return [p for p in sorted(there) if (p.is_file() or p.is_dir() and p.parent.name == "plugins") and not p.is_symlink() and not p.name.startswith(".")
                 and str(p.relative_to(self.target)) not in listed]
 
     def old_folders(self):
@@ -350,14 +351,14 @@ def main():
         unused = [(path, "") for path in builder.unused()]
         if unused:
             found = True
-            show("Installers that are not in your settings, so they do not go on the next ISO:", unused)
+            show("Installers and VST folders that are not in your settings, so they do not go on the next ISO:", unused)
             print("  Going back to older settings in the history can need them.")
-            lost = not builder.profile.get("plugins") and any(p.parent.name == "plugins" for p, _ in unused)
+            lost = not builder.profile.get("plugins") and not builder.profile.get("pluginFolders") and any(p.parent.name == "plugins" for p, _ in unused)
             if lost:
                 print("  Your settings have no plug-in at all. If that is not right, the settings were lost: keep these files.")
             if lost and options.yes:
                 print("  They stay. Run this without --yes to decide.")
-            elif may("Delete these installers for good?", options.unused, "DELETE" if lost else None):
+            elif may("Delete these for good?", options.unused, "DELETE" if lost else None):
                 freed += sum(remove(path) for path, _ in unused)
 
     # 4. The Nix store. It can hold the last copy of a plug-in installer.

@@ -2,7 +2,9 @@
 import hashlib
 import io
 import json
+import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -19,12 +21,15 @@ from pathlib import Path
 import test_studio  # noqa: F401  (puts the tool on the path)
 import compat
 import custom
+import folders
 import history
 import packages
 import pipeline
 import rules
 import share
 import studio
+
+from test_ready import MAC, SO, dll  # in pkgs/plugin-installer
 
 REPO = Path(__file__).resolve().parents[3]
 EXE = b"MZ" + b"\0" * 40
@@ -179,7 +184,7 @@ class Rules(unittest.TestCase):
     def test_every_new_setting_has_a_control_on_the_page(self):
         page = (REPO / "tools/studio/static/index.html").read_text()
         for path, _ in rules.flatten(rules.DEFAULTS):
-            if path in ("schema", "apps", "plugins", "icons.sha256", "branding.logo", "branding.wallpaper", "branding.bootImage", "theme.colors", "boot.entries", "iso.files"):
+            if path in ("schema", "apps", "plugins", "pluginFolders", "icons.sha256", "branding.logo", "branding.wallpaper", "branding.bootImage", "theme.colors", "boot.entries", "iso.files"):
                 continue  # these have a part of the page of their own
             self.assertRegex(page, rf'data-(key|list|set)="{re.escape(path)}"', path)
         for path in ("kernel", "iso.compression", "boot.splashTheme"):
@@ -493,6 +498,64 @@ class Tool(unittest.TestCase):
         self.assertEqual(self.saved(), before)
         change(["setup.exe", "pad.exe"], firstStart=False, switches="", target="linux")
         self.assertEqual(set(self.saved()["plugins"][0]), {"name", "file", "sha256"})
+
+    def folder(self, files, name="My VST"):
+        body = json.dumps([[path, len(content)] for path, content in files.items()]).encode() + b"\n" + b"".join(files.values())
+        return self.ask("POST", "/api/folders", body, name=name)
+
+    FILES = {"Maker/Synth.dll": dll("VSTPluginMain"), "Maker/bänk 1.fxb": b"bank", "Eq.vst3/Contents/x86_64-linux/Eq.so": SO, "Old.vst": MAC, "setup.exe": EXE + b"Inno Setup Setup Data"}
+
+    def test_a_vst_folder_goes_in_as_a_whole(self):
+        code, told = self.folder(self.FILES)
+        self.assertEqual((code, told["folder"], told["plugins"], told["skippedCount"], told["installers"]), (200, "My-VST", 2, 1, ["setup.exe"]))
+        self.assertEqual([(s["path"], s["why"]) for s in told["skipped"]], [("Old.vst", "mac")])
+        place = self.root / "payload/plugins/My-VST"
+        self.assertEqual({p.relative_to(place).as_posix() for p in place.rglob("*") if p.is_file()}, {"Maker/Synth.dll", "Maker/bänk 1.fxb", "Eq.vst3/Contents/x86_64-linux/Eq.so"})
+        entry = self.saved()["pluginFolders"][0]
+        self.assertEqual({k: v for k, v in entry.items() if k != "sha256"}, {"name": "My VST", "file": "My-VST", "linux": 1, "windows": 1})
+        shown = self.ask("GET", "/api/state")[1]["pluginFolders"][0]
+        self.assertEqual((shown["present"], shown["target"], [p["name"] for p in shown["plugins"]]), (True, "linux", ["Eq", "Synth"]))
+        self.assertTrue(self.folder(self.FILES, "Other")[1]["already"])
+        self.assertEqual(self.folder({"a.clap": SO})[1]["folder"], "My-VST-2")
+        self.assertEqual(self.ask("POST", "/api/folders/change", {"files": ["My-VST"], "target": "both"})[0], 200)
+        self.assertEqual(self.saved()["pluginFolders"][0]["target"], "both")
+        for path, asked in (("change", {"files": ["My-VST"], "target": "mac"}), ("change", {"files": ["../.."], "target": "both"}), ("remove", {"files": ["../.."]}), ("remove", {})):
+            self.assertEqual(self.ask("POST", f"/api/folders/{path}", asked)[0], 400, asked)
+        self.assertEqual(self.ask("POST", "/api/folders/remove", {"files": ["My-VST"]})[0], 200)
+        self.assertEqual([p.name for p in (self.root / "payload/plugins").iterdir()], ["My-VST-2"])
+
+    def test_a_vst_folder_that_is_refused_leaves_nothing_behind(self):
+        before = self.saved()
+        for path in ("../x.clap", "/x.clap", "a//x.clap", "a/../../x.clap", "a\\x.clap", "x\n.clap", ""):
+            self.assertEqual(self.folder({path: SO})[0], 400, path)
+        self.assertEqual(self.folder({"a": SO, "a/x.clap": SO})[0], 400)
+        for body in (b"", b"{}\n", b"[]\n", b"[[1, 2]]\n", b'[["x.clap", 900]]\n' + SO, b'[["x.clap", -1]]\n', b'[["x.clap", 0], ["x.clap", 0]]\n', b'[["\\ud800.clap", 0]]\n'):
+            self.assertEqual(self.ask("POST", "/api/folders", body, name="x")[0], 400, body[:40])
+        code, told = self.folder({"a.vst": MAC, "read me.txt": b""})
+        self.assertEqual((code, told["folder"], told["skipped"][0]["why"]), (200, None, "mac"))
+        self.assertEqual(self.ask("PUT", "/api/profile", {"pluginFolders": []})[0], 400)
+        self.assertEqual(self.saved(), before)
+        self.assertEqual(list((self.root / "payload/plugins").glob("*")), [])
+
+    def test_the_names_of_vst_folders(self):
+        for name, file in (("Ünïcode & more!", "n-code-more"), ("...", "Plug-ins"), ("x.exe", "x"), ("A" * 200, "A" * 70)):
+            self.assertEqual(self.folder({"a.clap": SO + name.encode()}, name)[1]["folder"], file)
+
+    def test_rules_for_vst_folders(self):
+        good = {"name": "Mine", "file": "Mine", "sha256": "0" * 64, "linux": 1, "windows": 0}
+        self.assertIsNone(rules.plugin_folders([good, {**good, "file": "other", "target": "both"}]))
+        for bad in ({"file": "../x"}, {"file": "x.exe"}, {"file": ".x"}, {"sha256": "x"}, {"linux": 0}, {"linux": True}, {"windows": -1}, {"target": "mac"}, {"name": ""}, {"more": 1}):
+            self.assertIsNotNone(rules.plugin_folders([{**good, **bad}]), bad)
+        self.assertIsNotNone(rules.plugin_folders([good, {**good, "file": "MINE"}]))
+
+    @unittest.skipUnless(shutil.which("nix"), "Nix is not here")
+    def test_the_checksum_of_a_folder_is_the_one_of_nix(self):
+        self.folder(self.FILES)
+        folder = self.root / "payload/plugins/My-VST"
+        os.symlink("Maker", folder / "link")
+        (folder / "Maker/Synth.dll").chmod(0o755)
+        said = subprocess.run(["nix", "--extra-experimental-features", "nix-command", "hash", "path", "--type", "sha256", "--base16", str(folder)], capture_output=True, text=True)
+        self.assertEqual(folders.sha256(folder), said.stdout.strip(), said.stderr)
 
     def test_windows_parts(self):
         self.assertEqual(self.ask("PUT", "/api/profile", {"windows": {"parts": ["vcrun2022", "dxvk"]}})[0], 200)

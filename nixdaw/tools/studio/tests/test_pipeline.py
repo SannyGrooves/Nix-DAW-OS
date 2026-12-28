@@ -38,6 +38,7 @@ case "$*" in
   *--dry-run*) cat "$FAKE/dry-run" >&2 ;;
   *#ovmf*|*#qemu*|*toplevel*) echo "$FAKE" ;;
   *"store gc"*) ;;
+  *#plugin-libraries*) echo "$FAKE/libraries" ;;
   *#image-*) echo building; mkdir -p result-image && printf 'a disk' > result-image/demo-1.0-raw-efi.img ;;
   *" build "*) [ ! -e "$FAKE/slow" ] || { touch "$FAKE/started"; sleep 30; }
      mkdir -p result-iso/iso && printf 'an image' > result-iso/iso/demo-1.0-x86_64.iso ;;
@@ -45,6 +46,8 @@ esac
 """
 NIX_STORE = r"""#!/usr/bin/env bash
 echo "nix-store $*" >> "$FAKE/calls"
+[ ! -e "$FAKE/same" ] || { echo "$FAKE/libraries"; exit 0; }
+if [ "$2" = --recursive ]; then echo "$1"; exit 0; fi
 case "$1" in
   --print-fixed-path) echo "$FAKE/store-$3-$4" ;;
   --check-validity) [ -e "$2" ] ;;
@@ -126,6 +129,26 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(self.run_job("plugins"), 0, self.text)
         self.assertEqual(self.run_job("export", "--out", str(self.out)), 0, self.text)
         self.assertEqual((self.fake / "calls").read_text().count("--add-fixed"), 2)
+
+    def test_a_vst_folder_reaches_nix_as_a_folder(self):
+        entry = {"name": "Mine", "file": "Mine", "sha256": "0" * 64, "linux": 0, "windows": 1}
+        (self.root / "payload/plugins/Mine").mkdir(parents=True)
+        (self.root / "payload/plugins/Mine/a.dll").write_bytes(b"MZ")
+        for windows, calls in ((False, 0), (True, 1)):
+            (self.root / "profile.json").write_text(json.dumps({"schema": 1, "branding": {"fileName": "demo"}, "windows": {"enable": windows}, "pluginFolders": [entry]}))
+            self.run_job("plugins")
+            self.assertEqual((self.fake / "calls").read_text().count("--print-fixed-path --recursive sha256 " + "0" * 64) if calls else 0, calls)
+        self.assertIn("The folder Mine changed after you added it", self.text)
+
+    def test_the_export_names_libraries_that_plug_ins_miss(self):
+        (self.root / "payload/plugins/Mine").mkdir(parents=True)
+        (self.fake / "libraries").write_text('{"Synth.so": ["libold.so.1"]}')
+        (self.fake / "same").touch()
+        (self.root / "profile.json").write_text(json.dumps({"schema": 1, "branding": {"fileName": "demo"}, "pluginFolders": [
+            {"name": "Mine", "file": "Mine", "sha256": "0" * 64, "linux": 1, "windows": 0}]}))
+        self.assertEqual(self.export(), 0, getattr(self, "text", ""))
+        self.assertIn("Synth.so may not load: DAW-OS does not have libold.so.1.", self.text)
+        self.assertEqual(next(m["result"] for m in self.messages if "result" in m)["libraries"], {"Synth.so": ["libold.so.1"]})
 
     def test_a_missing_or_changed_installer_stops_before_the_build(self):
         folder = self.installers("a.exe")

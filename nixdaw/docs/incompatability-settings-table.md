@@ -16,7 +16,7 @@ This is the research behind the builder's check of the settings. The builder use
 
 | What | How many |
 |---|---|
-| Settings in `profile.json` | 145 |
+| Settings in `profile.json` | 146 |
 | Ready-made pieces of your own NixOS settings | 35 |
 | Choices on the page Build | 4 |
 | Separate things to choose, because a list has one switch for each entry | 292 |
@@ -26,6 +26,8 @@ This is the research behind the builder's check of the settings. The builder use
 | Rows in the table | 87: 32 block the build, 20 do not work, 26 work with limits, 9 not verified |
 
 **How the pairs were compared.** One system holds one value of every setting, so it tests 42,486 pairs at the same time. 130 such systems were chosen so that each pair of values is in at least one of them, and NixOS evaluated each one as an ISO, as an installed system or as a disk image. A system that failed gave the clash. 23 pairs of values clash and cannot be in one system; those were evaluated one by one, and are in the table.
+
+**Added later: `pluginFolders`** (the VST folders of builder 1.23.0). The numbers of things, pairs and systems above are from before it. It reaches three places: `environment.systemPackages`, `/etc/nixdaw/plugins` and the first start, which it shares with `plugins`. The settings that touch the same places were compared with it, and 27 systems with Linux plug-ins, Windows plug-ins and both were evaluated: as an ISO, installed and as a disk image, on each desktop, with Windows programs on and off, and with and without the bridge. All of them evaluate. What it adds is in WIN-01, WIN-02 and FIL-03.
 
 **Settings with endless values** have a few values that stand for the rest: the default, the lowest, the highest and a strange one. A text, a colour or a number of pixels is checked by itself in `tools/studio/rules.py`.
 
@@ -127,8 +129,8 @@ This is the research behind the builder's check of the settings. The builder use
 
 | ID | Settings and values | Result | Why | Keep on, and switch off | Evidence |
 |---|---|---|---|---|---|
-| WIN-01 | `windows.enable` off × `apps`, `plugins`, `windows.parts` or `windows.manager` filled | Works with limits | The lists stay as they are, but nothing of them is on the ISO. | Keep both, so that nothing is lost. Advice: turn Windows programs on. | `modules/windows.nix`: `mkIf profile.windows.enable` |
-| WIN-02 | `windows.vstBridge` off × `plugins` for Linux programs | Works with limits | The installers then put the plug-ins in the folder for Windows programs, where Linux programs do not look. | Keep both. Advice: turn the bridge on. | `pkgs/plugin-installer/plugins.py`: `t if t != "linux" or has_yabridge() else "windows"` |
+| WIN-01 | `windows.enable` off × `apps`, `plugins`, `windows.parts` or `windows.manager` filled, or Windows plug-ins in `pluginFolders` | Works with limits | The lists stay as they are, but nothing of them is on the ISO. Linux plug-ins in a VST folder are. | Keep both, so that nothing is lost. Advice: turn Windows programs on. | `modules/windows.nix`: `mkIf profile.windows.enable` |
+| WIN-02 | `windows.vstBridge` off × `plugins`, or Windows plug-ins in `pluginFolders`, for Linux programs | Works with limits | The plug-ins then go in the folder for Windows programs, where Linux programs do not look. | Keep both. Advice: turn the bridge on. | `pkgs/plugin-installer/plugins.py`: `t if t != "linux" or has_yabridge() else "windows"` |
 
 ### Packages
 
@@ -149,7 +151,7 @@ This is the research behind the builder's check of the settings. The builder use
 |---|---|---|---|---|---|
 | FIL-01 | `iso.files` with a driver as `.deb`, `.rpm` or `.run` × every kernel and graphics driver | Doesn't work | It is for another kernel, and for folders that NixOS does not have, such as /usr/lib/x86_64-linux-gnu. | Keep NVIDIA's driver and Mesa on. Switch off the file: it leaves the list and stays on the computer until Undo. | `xserver-xorg-video-nvidia-620_620.73.04-0ubuntu0.24.04.1_amd64.deb` holds `usr/lib/x86_64-linux-gnu/nvidia/xorg/nvidia_drv.so`; Ubuntu's kernel part is named for `7.3.0-28-generic`, DAW-OS has 6.18.70 or 7.3.10 |
 | FIL-02 | `iso.files` with another `.deb` or `.rpm` | Works with limits | DAW-OS cannot install it, but the stick can carry it to another computer. | Keep it. Advice: search for the program under Linux programs. | `hosts/iso.nix` only copies the file to the folder Files; no `dpkg` or `rpm` is on the ISO |
-| FIL-03 | `apps`, `plugins` or `iso.files` with a file that is missing | Blocks the build | The build looks for the file and stops. | The builder asks, because the file may only have to be added again. | `modules/windows.nix`, `hosts/iso.nix` |
+| FIL-03 | `apps`, `plugins`, `pluginFolders` or `iso.files` with a file or folder that is missing | Blocks the build | The build looks for the file and stops. | The builder asks, because the file may only have to be added again. | `modules/windows.nix`, `hosts/iso.nix` |
 | FIL-04 | `branding.logo`, `.wallpaper` or `.bootImage` with a picture that is missing | Blocks the build | As FIL-03. | The builder asks. | `modules/branding.nix` |
 | FIL-05 | `icons.set` = import × no imported icons | Blocks the build | As FIL-03. | The builder asks. | `lib/outside-file.nix` |
 
@@ -388,6 +390,7 @@ Default is what a new project starts with. An option in the last column is what 
 | `unfree` | off, on | off | `nixpkgs.config.allowUnfree` |
 | `apps` | a list | empty | `environment.etc`, `environment.systemPackages` |
 | `plugins` | a list | empty | `environment.etc` |
+| `pluginFolders` | a list | empty | `environment.systemPackages`, `environment.etc` |
 | `iso.compression` | release, balanced, fast, none | release | `isoImage.squashfsCompression` |
 | `iso.manuals` | off, on | on | `documentation` |
 | `iso.rescueTools` | off, on | on | `environment.defaultPackages` |

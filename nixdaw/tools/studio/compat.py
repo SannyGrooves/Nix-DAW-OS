@@ -194,12 +194,16 @@ def programs(profile):
 def files(profile, project):
     """What is in the settings has to be there as a file too."""
     root = Path(project)
-    for path, folder, page in (("apps", "payload", "windows"), ("plugins", "payload/plugins", "windows"), ("iso.files", "payload/files", "export")):
+    for path, folder, page in (("apps", "payload", "windows"), ("plugins", "payload/plugins", "windows"), ("pluginFolders", "payload/plugins", "audio"), ("iso.files", "payload/files", "export")):
         if path == "plugins" and not profile["windows"]["enable"]:
             continue
         for item in get(profile, path):
             name = item if isinstance(item, str) else item["file"]
-            if not (root / folder / name).is_file():
+            if path == "pluginFolders":
+                if not (root / folder / name).is_dir() and (item["linux"] or profile["windows"]["enable"]):
+                    yield finding(f"file-{path}-{name}", "FIL-03", "stop", f"The VST folder {name} is missing", "It is in your settings, so the build looks for it and stops. Upload the folder again, or remove it from the list.",
+                                  page, fix(f"Remove {name} from the list", ["remove", path, item]))
+            elif not (root / folder / name).is_file():
                 yield finding(f"file-{path}-{name}", "FIL-03", "stop", f"The file {name} is missing", "It is in your settings, so the build looks for it and stops. Add the file again, or remove it from the list.",
                               page, fix(f"Remove {name} from the list", ["remove", path, item]))
     for picture in ("logo", "wallpaper", "bootImage"):
@@ -400,12 +404,12 @@ def sound(profile):
 def windows(profile):
     wine = profile["windows"]
     if not wine["enable"]:
-        if any(get(profile, path) for path in ("apps", "plugins", "windows.parts", "windows.manager")):
-            yield finding("windows-off", "WIN-01", "advice", "Windows programs are off, but some are chosen", "Your Windows programs, plug-in installers and Windows parts are not on the ISO while Windows programs are off. Your list stays as it is.",
+        if any(get(profile, path) for path in ("apps", "plugins", "windows.parts", "windows.manager")) or any(item["windows"] for item in profile["pluginFolders"]):
+            yield finding("windows-off", "WIN-01", "advice", "Windows programs are off, but some are chosen", "Your Windows programs, Windows plug-ins and Windows parts are not on the ISO while Windows programs are off. Your list stays as it is.",
                           "windows", fix("Turn Windows programs on", ["set", "windows.enable", True]))
         return
-    if not wine["vstBridge"] and any(item.get("target", "linux") != "windows" for item in profile["plugins"]):
-        yield finding("no-bridge", "WIN-02", "advice", "Windows plug-ins for Linux programs need the bridge, which is off", "Without yabridge, their installers put them in the folder for Windows programs, and Linux programs do not find them.",
+    if not wine["vstBridge"] and any(item.get("target", "linux") != "windows" for item in [*profile["plugins"], *(f for f in profile["pluginFolders"] if f["windows"])]):
+        yield finding("no-bridge", "WIN-02", "advice", "Windows plug-ins for Linux programs need the bridge, which is off", "Without yabridge they go in the folder for Windows programs, and Linux programs do not find them.",
                       "windows", fix("Turn the bridge on", ["set", "windows.vstBridge", True]))
     if wine["wine"] in ("ableton", "cubase"):
         yield finding("wine", "ONE-03", "advice", f"The Wine for {wine['wine'].capitalize()} is compiled on this computer", "The first build takes an hour or more, and needs much memory. The standard Wine is ready-made.",
